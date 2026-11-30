@@ -19,20 +19,29 @@ const { createForgeTray } = require('./tray.cjs');
 const { createSampler } = require('./metrics.cjs');
 const { captureArea, captureScreen, showCaptureCard, prune } = require('./capture.cjs');
 
-// Rodando do código (não empacotado) é o FORGE DEV: nome, pasta de dados, logs e trava de instância única próprios, para abrir ao lado do FORGE instalado sem tocar nele.
-const APP_NAME = app.isPackaged ? 'FORGE' : 'FORGE DEV';
-app.setName(APP_NAME);
-app.setPath('userData', path.join(app.getPath('appData'), APP_NAME)); // explícito: a pasta de dados não depende de como o Electron deriva o nome
+// Três identidades do mesmo app, cada uma com nome, pasta de dados, logs e trava de instância única próprios:
+//   FORGE        pacote instalado, o "normal" (recebe as mudanças quando o usuário manda)
+//   FORGE DEV    cópia do mesmo pacote, a versão do dia a dia de quem desenvolve o FORGE: dados do usuário, só muda quando ele manda atualizar.
+//                É DEV se o executável se chama "FORGE DEV.exe" ou recebe --forge-dev (um clique no executável nunca abre o DEV com os dados do normal)
+//   FORGE TESTE  rodando do código (não empacotado): banco descartável, para experimentar código ainda não enviado
+const FORGE_DEV = app.isPackaged && (process.argv.includes('--forge-dev') || /^FORGE DEV/i.test(path.basename(process.execPath)));
+const MODE = !app.isPackaged ? 'teste' : FORGE_DEV ? 'dev' : 'normal';
+const APP_NAME = { normal: 'FORGE', dev: 'FORGE DEV', teste: 'FORGE TESTE' }[MODE];
 const SMOKE = process.env.ORCH_DESKTOP_SMOKE || null; // só para verificação do pacote: sobe, confere as rotas e sai com um código
+app.setName(APP_NAME);
+// explícito: a pasta de dados não depende de como o Electron deriva o nome. Na verificação do pacote (SMOKE) tudo vai para a pasta temporária dos dados, nunca a real.
+app.setPath('userData', SMOKE && process.env.ORCH_DESKTOP_DATA ? path.dirname(path.resolve(process.env.ORCH_DESKTOP_DATA)) : path.join(app.getPath('appData'), APP_NAME));
 const RES = app.isPackaged ? process.resourcesPath : path.join(__dirname, 'stage');
 const IS_WIN = process.platform === 'win32';
 const APP_DIR = path.join(RES, 'orchestrator'), NODE_EXE = IS_WIN ? path.join(RES, 'node', 'node.exe') : path.join(RES, 'node', 'bin', 'node'); // macOS/Linux: layout oficial do Node (bin/node + lib/node_modules/npm)
-// Identidade visual do FORGE DEV (selo "DEV" em laranja; arte por scripts/make-dev-icon.cjs). O id próprio impede o Windows de agrupar a janela com a do app instalado.
-const DEV_APP_ID = 'local.forge-dev.source';
-const DEV_ICON = path.join(__dirname, 'build', process.platform === 'win32' ? 'icon-dev.ico' : 'icon-dev.png');
-const DEV_LOGO_CSS = ".fx-brand::after, .fx-setup-brand::after { content: 'DEV';padding: 1px 5px; border: 1px solid #ff7a1a; border-radius: 4px; color: #ff7a1a; font-size: 10px; font-weight: 800; letter-spacing: .06em; }"; // injetado pela casca: o cliente é o mesmo nas duas versões
-if (!app.isPackaged && process.platform === 'win32') app.setAppUserModelId(DEV_APP_ID);
-const DATA_DIR = (app.isPackaged || SMOKE ? process.env.ORCH_DESKTOP_DATA : null) || path.join(app.getPath('userData'), 'data'); // no DEV a variável herdada não vale
+// Identidade visual das versões que não são o "normal" (selo em laranja; arte por scripts/make-dev-icon.cjs). O id próprio impede o Windows de agrupar a janela com a do FORGE normal.
+const VARIANT = MODE !== 'normal', BADGE = MODE === 'dev' ? 'DEV' : 'TESTE';
+const DEV_APP_ID = MODE === 'dev' ? 'local.forge-dev' : 'local.forge-teste';
+const ART_DIR = app.isPackaged ? process.resourcesPath : path.join(__dirname, 'build'); // ícones: no pacote ficam em resources, no código em build
+const DEV_ICON = path.join(ART_DIR, process.platform === 'win32' ? 'icon-dev.ico' : 'icon-dev.png');
+const DEV_LOGO_CSS = `.fx-brand::after, .fx-setup-brand::after { content: '${BADGE}'; padding: 1px 5px; border: 1px solid #ff7a1a; border-radius: 4px; color: #ff7a1a; font-size: 10px; font-weight: 800; letter-spacing: .06em; }`; // injetado pela casca: o cliente é o mesmo em todas
+if (VARIANT && process.platform === 'win32') app.setAppUserModelId(DEV_APP_ID);
+const DATA_DIR = (SMOKE ? process.env.ORCH_DESKTOP_DATA : null) || path.join(app.getPath('userData'), 'data'); // só a verificação do pacote (SMOKE) redireciona os dados: em uso normal a variável herdada não vale
 const LOG_FILE = path.join(app.getPath('userData'), 'logs', 'server.log');
 
 const logWriter = createLogWriter({ file: LOG_FILE }); // rotaciona em 5 MB (server.log.1, .2)
@@ -79,10 +88,10 @@ async function capture(kind) {
 }
 function setupTray() {
   try {
-    tray = createForgeTray({ name: app.isPackaged ? 'Forge' : APP_NAME, Tray, Menu, nativeImage, iconsDir: path.join(ART, !app.isPackaged && process.platform !== 'darwin' ? 'tray-dev' : 'tray'), prefsFile: path.join(app.getPath('userData'), 'desktop-prefs.json'), api, showWindow, capture, getWindow: () => win,
+    tray = createForgeTray({ name: MODE === 'normal' ? 'Forge' : APP_NAME, Tray, Menu, nativeImage, iconsDir: path.join(ART, VARIANT && process.platform !== 'darwin' ? 'tray-dev' : 'tray'), prefsFile: path.join(app.getPath('userData'), 'desktop-prefs.json'), api, showWindow, capture, getWindow: () => win,
       sampler: (onSample) => createSampler({ onSample, memInfo: () => process.getSystemMemoryInfo() }), quit: () => app.quit() });
   } catch (e) { log(`--- bandeja indisponível: ${e?.message || e}`); } // Linux sem área de notificação: o app segue sem ela
-  if (app.isPackaged) try { globalShortcut.register('CommandOrControl+Shift+2', () => capture('area')); } catch { /* atalho em uso por outro app */ } // o FORGE DEV não disputa o atalho global com o instalado
+  if (MODE !== 'teste') try { globalShortcut.register('CommandOrControl+Shift+2', () => capture('area')); } catch { /* atalho em uso por outro app (o primeiro FORGE aberto fica com ele) */ } // o FORGE TESTE não disputa o atalho global
   if (process.platform === 'darwin' && app.dock) app.dock.setMenu(Menu.buildFromTemplate([{ label: 'Capturar área da tela…', click: () => capture('area') }, { label: 'Capturar tela inteira', click: () => capture('screen') }]));
   if (IS_WIN && win) { // botões na miniatura da janela na barra de tarefas
     const icon = nativeImage.createFromPath(path.join(ART, 'tray', 'tray.png'));
@@ -101,9 +110,11 @@ function startServer() {
   const env = { ...process.env, PORT: String(port), ORCH_DATA_DIR: DATA_DIR, ORCH_API_TOKEN: API_TOKEN };
   if (!IS_WIN) env.PATH = buildMacPath({ home: require('node:os').homedir(), pathEnv: env.PATH }); // app aberto pelo Finder não herda o PATH do shell (git do usuário na frente; claude/node do usuário no fim)
   delete env.ELECTRON_RUN_AS_NODE; delete env.NODE_OPTIONS; // o servidor roda no Node do pacote, nunca como Electron
-  if (!app.isPackaged) { // FORGE DEV aberto de um terminal do app instalado: nada que aponte para ele (contas, arquivos de pane) segue adiante. O stage não tem .git, então a limpeza é aqui
-    const installed = path.join(app.getPath('appData'), 'FORGE').toLowerCase();
-    for (const [k, v] of Object.entries(env)) { const t = String(v).toLowerCase(); if (/^FORGE_MCP_/i.test(k) || t === installed || t.startsWith(installed + path.sep)) delete env[k]; }
+  { // aberto de um terminal de outro FORGE (o DEV abre o normal, ou o contrário): nada que aponte para as pastas de dados dos outros (contas, arquivos de pane) nem credenciais de pane segue adiante
+    const own = path.resolve(app.getPath('userData')).toLowerCase();
+    const roots = ['FORGE', 'FORGE DEV', 'FORGE TESTE'].map((n) => path.resolve(app.getPath('appData'), n).toLowerCase()).filter((r) => r !== own);
+    const inside = (v) => { if (typeof v !== 'string' || !path.isAbsolute(v)) return false; const t = path.resolve(v).toLowerCase(); return roots.some((r) => t === r || t.startsWith(r + path.sep)); };
+    for (const [k, v] of Object.entries(env)) if (/^FORGE_MCP_/i.test(k) || inside(v)) delete env[k];
   }
   child = spawn(NODE_EXE, [path.join(APP_DIR, 'server', 'index.js')], { cwd: APP_DIR, env, windowsHide: true, detached: !IS_WIN, stdio: ['ignore', 'pipe', 'pipe'] }); // fora do Windows o servidor lidera o próprio grupo de processos (permite encerrar a árvore)
   lastPid = child.pid;
@@ -140,7 +151,7 @@ function pidAlive(pid) { try { process.kill(pid, 0); return true; } catch (e) { 
 
 /** Primeira execução depois da troca de nome: copia os dados de "AI Dev Orchestrator" para "FORGE". Com dados explícitos (verificação do pacote) não mexe em nada. */
 function runMigration() {
-  if (!app.isPackaged || SMOKE || process.env.ORCH_DESKTOP_DATA) return; // FORGE DEV e verificação do pacote: nunca tocam os dados reais
+  if (MODE !== 'normal' || SMOKE) return; // só o FORGE normal herda os dados do nome antigo; DEV, TESTE e a verificação do pacote nunca tocam dados reais
   const r = migrateUserData({ appData: app.getPath('appData') });
   if (r.status === 'migrated') {
     fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true });
@@ -184,6 +195,15 @@ async function waitReady() {
   throw new Error('O servidor não respondeu em 30 s.');
 }
 
+/** FORGE DEV no Windows: mantém o atalho do menu Iniciar apontando para ESTE executável (ícone com o selo e o mesmo id da janela, para fixar na barra de tarefas). Melhor esforço. */
+function ensureDevShortcut() {
+  if (!IS_WIN || /\.(prev|new)$/i.test(path.dirname(process.execPath))) return; // uma cópia de reserva ("FORGE DEV.prev") aberta à mão não rouba o atalho
+  try {
+    const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'FORGE DEV.lnk');
+    shell.writeShortcutLink(lnk, 'create', { target: process.execPath, args: '--forge-dev', cwd: path.dirname(process.execPath), icon: DEV_ICON, iconIndex: 0, appUserModelId: DEV_APP_ID, description: 'FORGE DEV: a sua versão do dia a dia, para desenvolver o próprio FORGE' });
+  } catch (e) { log(`--- atalho do FORGE DEV não atualizado: ${e?.message || e}`); }
+}
+
 function createWindow() {
   const origin = `http://127.0.0.1:${port}`;
   // Título da janela: "FORGE <versão>". No macOS a faixa da janela é desenhada pela própria interface (titleBarStyle hidden): os botões de fechar, minimizar e ampliar ficam à esquerda e o texto da faixa vem logo depois deles.
@@ -191,11 +211,12 @@ function createWindow() {
   win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#000000', title, autoHideMenuBar: true, show: false,
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 9 } } : {}),
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged, preload: path.join(__dirname, 'preload.cjs'), additionalArguments: [`--forge-version=${app.getVersion()}`] } });
-  if (!app.isPackaged) {
+  if (VARIANT) {
     win.setIcon(DEV_ICON);
     win.webContents.on('did-finish-load', () => { win?.webContents.insertCSS(DEV_LOGO_CSS).catch(() => {}); });
-    // fixar a janela na barra de tarefas reabre pelo mesmo lançador do atalho (sem isto o Windows fixaria o electron.exe puro)
-    if (IS_WIN) win.setAppDetails({ appId: DEV_APP_ID, appIconPath: DEV_ICON, appIconIndex: 0, relaunchDisplayName: APP_NAME, relaunchCommand: `powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Minimized -File "${path.join(__dirname, 'scripts', 'forge-dev-launcher.ps1')}"` });
+    // fixar a janela na barra de tarefas reabre o próprio executável com a mesma identidade
+    if (IS_WIN && MODE === 'dev') win.setAppDetails({ appId: DEV_APP_ID, appIconPath: DEV_ICON, appIconIndex: 0, relaunchDisplayName: APP_NAME, relaunchCommand: `"${process.execPath}" --forge-dev` });
+    if (MODE === 'dev') ensureDevShortcut();
   }
   win.on('page-title-updated', (e) => e.preventDefault()); // o título da página ("FORGE") não substitui o da janela, que leva a versão
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [`${origin}/*`] }, (details, cb) => { details.requestHeaders['x-orch-token'] = API_TOKEN; cb({ requestHeaders: details.requestHeaders }); });
@@ -222,7 +243,7 @@ if (!lock) { app.quit(); } else {
       port = await freePort(); startServer(); await waitReady();
       if (SMOKE) {
         const index = await get('/'), state = await get('/api/state'), ws = await get('/api/workspaces'), terms = await get('/api/terminals'), mcp = await get('/mcp'); // terminais (PTY) e /mcp: o /mcp tem de responder 405, nunca o HTML do cliente
-        fs.writeFileSync(SMOKE, JSON.stringify({ ok: index.status === 200 && /<div id="root">/.test(index.text) && state.status === 200 && ws.status === 200 && terms.status === 200 && mcp.status === 405, port, indexStatus: index.status, stateStatus: state.status, terminalsStatus: terms.status, mcpStatus: mcp.status, dataDir: DATA_DIR, node: NODE_EXE, system: JSON.parse(state.text).system }));
+        fs.writeFileSync(SMOKE, JSON.stringify({ ok: index.status === 200 && /<div id="root">/.test(index.text) && state.status === 200 && ws.status === 200 && terms.status === 200 && mcp.status === 405, port, indexStatus: index.status, stateStatus: state.status, terminalsStatus: terms.status, mcpStatus: mcp.status, app: APP_NAME, mode: MODE, dataDir: DATA_DIR, node: NODE_EXE, system: JSON.parse(state.text).system }));
         quitting = true; await gracefulStop(); app.exit(0); return;
       }
       createWindow(); setupTray();

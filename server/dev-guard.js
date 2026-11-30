@@ -1,17 +1,17 @@
-// Separação entre o FORGE pessoal (instalado) e o FORGE DEV (este código rodado do repositório).
-// Os terminais abertos por um FORGE instalado herdavam o ambiente do servidor dele (ORCH_DATA_DIR, PORT): um `npm test` ou `npm run server`
-// rodado ali abriria o banco pessoal. A regra: código que roda de um checkout Git NUNCA abre a pasta de dados do app instalado.
+// Separação entre os FORGE empacotados (o normal e o FORGE DEV, que guarda os dados do dia a dia) e o código-fonte deste repositório.
+// Os terminais abertos por um FORGE herdavam o ambiente do servidor dele (ORCH_DATA_DIR, PORT): um `npm test` ou `npm run server`
+// rodado ali abriria o banco real. A regra: código que roda de um checkout Git NUNCA abre a pasta de dados de um app empacotado.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-/** Pastas do app instalado (a atual e a do nome antigo, "AI Dev Orchestrator"). "FORGE DEV" não entra. */
+/** Pastas de dados dos apps empacotados: o normal (FORGE, e o nome antigo "AI Dev Orchestrator") e o FORGE DEV, que guarda os dados do dia a dia do usuário. "FORGE TESTE" (banco descartável) não entra. */
 export function installedAppRoots({ env = process.env, platform = process.platform, home = os.homedir() } = {}) {
   const base = platform === 'win32' ? env.APPDATA || path.join(home, 'AppData', 'Roaming')
     : platform === 'darwin' ? path.join(home, 'Library', 'Application Support')
       : env.XDG_CONFIG_HOME || path.join(home, '.config');
   const bases = platform === 'win32' ? [base, path.join(home, 'AppData', 'Roaming')] : [base]; // APPDATA alterado não esconde a pasta real
-  return [...new Set(bases)].flatMap((b) => ['FORGE', 'AI Dev Orchestrator'].map((name) => path.join(b, name)));
+  return [...new Set(bases)].flatMap((b) => ['FORGE', 'FORGE DEV', 'AI Dev Orchestrator'].map((name) => path.join(b, name)));
 }
 
 /** Caminho real (resolve links e nomes curtos do Windows); o trecho que ainda não existe é mantido como veio. */
@@ -31,7 +31,7 @@ export function isInstalledAppPath(target, opts = {}) {
 /** Lança se um checkout (`codeRoot` com .git; o app instalado e o stage do desktop não têm) for abrir dados do app instalado. */
 export function assertDevDataDir(dataDir, { codeRoot, ...opts }) {
   if (!fs.existsSync(path.join(codeRoot, '.git')) || !isInstalledAppPath(dataDir, opts)) return;
-  throw new Error('FORGE DEV recusou abrir a pasta de dados do FORGE instalado (ORCH_DATA_DIR herdado de um terminal do app?). '
+  throw new Error('O código-fonte recusou abrir a pasta de dados de um FORGE instalado (normal ou DEV; ORCH_DATA_DIR herdado de um terminal do app?). '
     + 'Use `npm run server`, `npm run forge-dev` ou `npm test`, que limpam o ambiente herdado. Nada foi lido nem gravado.');
 }
 

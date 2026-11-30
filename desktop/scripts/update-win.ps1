@@ -9,15 +9,10 @@ $Repo = Split-Path -Parent $Desktop
 $Dest = Join-Path $env:LOCALAPPDATA 'Programs\FORGE'
 $Src = Join-Path $Desktop 'release\win-unpacked'
 
-# Substituir um app aberto corrompe a cópia e o servidor segura a trava do banco.
-if (Get-Process -Name FORGE -ErrorAction SilentlyContinue) {
+# Substituir um app aberto corrompe a cópia e o servidor segura a trava do banco. Só conta o app deste caminho:
+# o FORGE DEV ("FORGE DEV.exe", em outra pasta) pode ficar aberto. Para atualizar os DOIS de uma vez, use `npm run enviar`.
+if (Get-Process -Name FORGE -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith("$Dest\", [StringComparison]::OrdinalIgnoreCase) }) {
   Write-Error 'O FORGE está aberto. Feche-o (todas as janelas) e rode de novo.'
-}
-
-# O FORGE DEV aberto usa o desktop\stage que o build apaga e recria.
-$StageDir = Join-Path $Desktop 'stage'
-if (Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($StageDir, [StringComparison]::OrdinalIgnoreCase) }) {
-  Write-Error 'O FORGE DEV está aberto. Feche-o e rode de novo.'
 }
 
 if (-not $SemPull) {

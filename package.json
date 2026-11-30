@@ -7,7 +7,8 @@
   "description": "Central local de operações para coordenar agentes de IA em desenvolvimento de software",
   "scripts": {
     "server": "node scripts/forge-dev.mjs server",
-    "forge-dev": "node scripts/forge-dev.mjs app",
+    "forge-teste": "node scripts/forge-dev.mjs app",
+    "enviar": "npm --prefix desktop run enviar --",
     "client": "npm --prefix client run dev",
     "dev": "concurrently -n api,ui -c gray,blue \"npm run server\" \"npm run client\"",
     "build": "npm --prefix client run build",

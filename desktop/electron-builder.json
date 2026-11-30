@@ -33,6 +33,14 @@
     {
       "from": "build/tray",
       "to": "tray"
+    },
+    {
+      "from": "build/tray-dev",
+      "to": "tray-dev"
+    },
+    {
+      "from": "build/icon-dev.ico",
+      "to": "icon-dev.ico"
     }
   ],
   "asar": true,

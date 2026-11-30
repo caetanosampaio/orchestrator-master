@@ -1,8 +1,8 @@
-// Comandos do FORGE DEV, isolados do FORGE instalado (mesmo quando rodados de um terminal dele):
+// Comandos de desenvolvimento do código-fonte, isolados dos FORGE empacotados (mesmo quando rodados de um terminal deles):
 //   server : API em 127.0.0.1:4317 com o banco de desenvolvimento (data/ do repositório)
-//   app    : janela "FORGE DEV" (monta desktop/stage com o código atual e abre o Electron; dados em %APPDATA%\FORGE DEV)
+//   app    : janela "FORGE TESTE" (monta desktop/stage com o código atual e abre o Electron; banco DESCARTÁVEL em %APPDATA%\FORGE TESTE, nunca os dados do FORGE DEV)
 //   test   : a suíte (ou os arquivos passados) com um banco temporário, apagado no fim
-// Nenhum deles atualiza o app instalado: isso é só `npm run update:win` em desktop/.
+// Nenhum deles toca o FORGE normal nem o FORGE DEV: levar o código até eles é só `npm run enviar`.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -42,25 +42,25 @@ if (mode === 'server') {
   let electron;
   try { electron = createRequire(path.join(ROOT, 'desktop', 'package.json'))('electron'); }
   catch { console.error('[forge-dev] Electron não encontrado: rode "npm install" em desktop/.'); process.exit(1); }
-  // Montar o stage apaga a pasta que um FORGE DEV aberto está usando: confere antes a trava do servidor dele.
+  // Montar o stage apaga a pasta que um FORGE TESTE aberto está usando: confere antes a trava do servidor dele.
   const appData = process.platform === 'win32' ? env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming') : process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support') : env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
   let holder = null;
-  try { holder = JSON.parse(fs.readFileSync(path.join(appData, 'FORGE DEV', 'data', 'server.lock'), 'utf8')).pid; } catch { /* sem trava: fechado */ }
-  if (Number.isInteger(holder) && holder > 0 && pidAlive(holder)) { console.error('[forge-dev] o FORGE DEV já está aberto. Feche-o e rode de novo.'); process.exit(3); } // 3 = já aberto/abrindo (o lançador do atalho explica)
+  try { holder = JSON.parse(fs.readFileSync(path.join(appData, 'FORGE TESTE', 'data', 'server.lock'), 'utf8')).pid; } catch { /* sem trava: fechado */ }
+  if (Number.isInteger(holder) && holder > 0 && pidAlive(holder)) { console.error('[forge-dev] o FORGE TESTE já está aberto. Feche-o e rode de novo.'); process.exit(3); } // 3 = já aberto/abrindo (o lançador do atalho explica)
   // Dois cliques no atalho durante a montagem: o segundo apagaria o stage que o primeiro está criando.
   const buildLock = path.join(os.tmpdir(), 'forge-dev-build.lock');
   const takeLock = () => { try { fs.writeFileSync(buildLock, String(process.pid), { flag: 'wx' }); return true; } catch { return false; } };
   if (!takeLock()) {
     let other = 0;
     try { other = Number(fs.readFileSync(buildLock, 'utf8')); } catch { /* sumiu: tenta de novo */ }
-    if (other > 0 && pidAlive(other)) { console.error('[forge-dev] o FORGE DEV já está sendo montado. Aguarde a janela abrir.'); process.exit(3); }
+    if (other > 0 && pidAlive(other)) { console.error('[forge-dev] o FORGE TESTE já está sendo montado. Aguarde a janela abrir.'); process.exit(3); }
     fs.rmSync(buildLock, { force: true }); // sobra de uma montagem interrompida
-    if (!takeLock()) { console.error('[forge-dev] o FORGE DEV já está sendo montado. Aguarde a janela abrir.'); process.exit(3); }
+    if (!takeLock()) { console.error('[forge-dev] o FORGE TESTE já está sendo montado. Aguarde a janela abrir.'); process.exit(3); }
   }
   let stage;
   try { stage = spawnSync(process.execPath, [path.join(ROOT, 'desktop', 'scripts', 'prepare.mjs')], { cwd: ROOT, env, stdio: 'inherit' }); }
   finally { fs.rmSync(buildLock, { force: true }); }
-  if (stage.status !== 0) { console.error('[forge-dev] falha ao montar o desktop/stage. Se o FORGE DEV já está aberto, feche-o e rode de novo.'); process.exit(1); }
+  if (stage.status !== 0) { console.error('[forge-dev] falha ao montar o desktop/stage. Se o FORGE TESTE já está aberto, feche-o e rode de novo.'); process.exit(1); }
   process.exitCode = await run(electron, [path.join(ROOT, 'desktop')]);
 } else {
   console.error('uso: node scripts/forge-dev.mjs <server|app|test> [argumentos]');

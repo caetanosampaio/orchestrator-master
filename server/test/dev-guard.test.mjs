@@ -31,13 +31,14 @@ after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryD
 const appData = path.join(tmp, 'appdata');
 const fake = { env: { APPDATA: appData, XDG_CONFIG_HOME: appData }, platform: process.platform === 'darwin' ? 'darwin' : process.platform, home: tmp };
 const personal = path.join(installedAppRoots(fake)[0], 'data');
-const devApp = path.join(path.dirname(installedAppRoots(fake)[0]), 'FORGE DEV', 'data');
+const devData = path.join(path.dirname(installedAppRoots(fake)[0]), 'FORGE DEV', 'data'), testeData = path.join(path.dirname(installedAppRoots(fake)[0]), 'FORGE TESTE', 'data');
 
-test('reconhece a pasta do app instalado (e a antiga), mas não a do FORGE DEV nem uma vizinha', () => {
+test('reconhece as pastas dos apps empacotados (FORGE, FORGE DEV e a antiga), mas não a do FORGE TESTE nem uma vizinha', () => {
   assert.equal(isInstalledAppPath(personal, fake), true);
   assert.equal(isInstalledAppPath(installedAppRoots(fake)[0], fake), true);
   assert.equal(isInstalledAppPath(path.join(installedAppRoots(fake)[1], 'data'), fake), true);
-  assert.equal(isInstalledAppPath(devApp, fake), false);
+  assert.equal(isInstalledAppPath(devData, fake), true, 'o FORGE DEV guarda os dados do dia a dia');
+  assert.equal(isInstalledAppPath(testeData, fake), false);
   assert.equal(isInstalledAppPath(`${installedAppRoots(fake)[0]}-outra`, fake), false);
   assert.equal(isInstalledAppPath(path.join(tmp, 'qualquer'), fake), false);
   assert.equal(isInstalledAppPath(undefined, fake), false);
@@ -47,11 +48,12 @@ test('Windows e macOS não diferenciam maiúsculas', { skip: process.platform !=
   assert.equal(isInstalledAppPath(personal.toUpperCase(), fake), true);
 });
 
-test('checkout Git recusa os dados do instalado; código sem .git (o app empacotado) abre normalmente', () => {
+test('checkout Git recusa os dados dos apps empacotados; código sem .git (o app empacotado) abre normalmente', () => {
   const checkout = path.join(tmp, 'checkout'), packaged = path.join(tmp, 'packaged');
   fs.mkdirSync(path.join(checkout, '.git'), { recursive: true }); fs.mkdirSync(packaged);
-  assert.throws(() => assertDevDataDir(personal, { codeRoot: checkout, ...fake }), /FORGE DEV recusou/);
-  assert.doesNotThrow(() => assertDevDataDir(devApp, { codeRoot: checkout, ...fake }));
+  assert.throws(() => assertDevDataDir(personal, { codeRoot: checkout, ...fake }), /recusou abrir a pasta de dados/);
+  assert.throws(() => assertDevDataDir(devData, { codeRoot: checkout, ...fake }), /recusou/);
+  assert.doesNotThrow(() => assertDevDataDir(testeData, { codeRoot: checkout, ...fake }));
   assert.doesNotThrow(() => assertDevDataDir(personal, { codeRoot: packaged, ...fake }));
 });
 
@@ -59,7 +61,7 @@ test('importar o store com ORCH_DATA_DIR do app instalado falha antes de criar q
   const env = { ...process.env, APPDATA: appData, XDG_CONFIG_HOME: appData, HOME: tmp, ORCH_DATA_DIR: process.platform === 'darwin' ? path.join(tmp, 'Library', 'Application Support', 'FORGE', 'data') : personal };
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(new URL('../store.js', import.meta.url).href)})`], { env, encoding: 'utf8', windowsHide: true });
   assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /FORGE DEV recusou/);
+  assert.match(r.stderr, /recusou abrir a pasta de dados/);
   assert.equal(fs.existsSync(env.ORCH_DATA_DIR), false);
 });
 

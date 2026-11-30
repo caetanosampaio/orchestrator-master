@@ -109,15 +109,22 @@ No menu **Ajuda** (no Windows, pressione `Alt` para exibir o menu) use **Copiar 
 
 ```bash
 npm run install:all       # dependências da raiz e do client
-npm run forge-dev         # janela "FORGE DEV" com o código atual (dados próprios; pede npm install em desktop/)
+npm run enviar            # Windows: monta e verifica um pacote, instala no FORGE normal e no FORGE DEV e reinicia o DEV (ver abaixo)
+npm run forge-teste       # janela "FORGE TESTE" com o código atual e banco DESCARTÁVEL (pede npm install em desktop/)
 npm run server            # API em 127.0.0.1:4317 (usa o banco de desenvolvimento em data/)
 npm run dev               # servidor + Vite (mesmo banco de data/)
 npm run build             # gera client/dist, que o servidor serve
 ```
 
-No Windows, `powershell -ExecutionPolicy Bypass -File desktop\scripts\make-dev-shortcut.ps1` cria o atalho **FORGE DEV** no menu Iniciar (ícone com o selo "DEV"; a arte é refeita com `npx electron scripts/make-dev-icon.cjs` em `desktop/`). Ele aponta para esta pasta: se ela mudar de lugar, crie o atalho de novo.
+**FORGE DEV x FORGE normal (Windows).** Quem desenvolve o FORGE usa o **FORGE DEV** no dia a dia, com os próprios dados (banco, contas, missões, terminais). Ele é uma cópia empacotada (`%LOCALAPPDATA%\Programs\FORGE DEV`, dados em `%APPDATA%\FORGE DEV`, ícone com o selo "DEV" em laranja e atalho no menu Iniciar), então editar o código nunca o altera enquanto está aberto. O **FORGE normal** (`%LOCALAPPDATA%\Programs\FORGE`) recebe as mudanças quando você manda:
 
-**FORGE instalado x FORGE DEV.** Dá para usar o app instalado no dia a dia e desenvolver o FORGE ao mesmo tempo: o DEV tem pasta de dados, logs e instância próprios, e código rodado de um checkout Git se recusa a abrir os dados do instalado. O app instalado só muda quando você o atualiza: feche-o e rode, num terminal fora do FORGE, `npm run update:win -- -SemPull` em `desktop/` (usa o código desta pasta como está; sem `-SemPull`, faz `git pull` antes).
+```powershell
+npm run enviar                              # atualiza os dois e reinicia o DEV (os dados do DEV são mantidos)
+npm run enviar -- -CopiarMeusDados          # só na 1ª vez: copia os dados do normal para o DEV (a pasta original vira backup)
+npm run enviar -- -SoConstruir              # monta e verifica o pacote, sem instalar nem fechar nada
+```
+
+O comando monta **um** pacote, o verifica subindo-o com um banco temporário (se falhar, nada é tocado) e pede confirmação. Depois, em segundo plano, fecha os dois apps (só de forma graciosa), instala por cópia ao lado e troca de pasta (a versão anterior fica em `FORGE.prev` e `FORGE DEV.prev`) e reabre o DEV. Reiniciar encerra os processos dos terminais: eles voltam pela restauração automática do workspace; missões em andamento esperam o **Retomar**. Código rodado de um checkout Git se recusa a abrir os dados do normal e do DEV, e `npm run forge-teste` usa um banco descartável à parte. `npm run update:win` (em `desktop/`) atualiza só o FORGE normal. A arte do selo é refeita com `npx electron scripts/make-dev-icon.cjs` em `desktop/`.
 
 **Testes** (a suíte completa leva alguns minutos). `npm test` cria um banco temporário e o apaga no fim; para um arquivo, `npm test -- server/test/<arquivo>.test.mjs`.
 
