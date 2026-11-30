@@ -32,7 +32,7 @@ export function isInstalledAppPath(target, opts = {}) {
 export function assertDevDataDir(dataDir, { codeRoot, ...opts }) {
   if (!fs.existsSync(path.join(codeRoot, '.git')) || !isInstalledAppPath(dataDir, opts)) return;
   throw new Error('O código-fonte recusou abrir a pasta de dados de um FORGE instalado (normal ou DEV; ORCH_DATA_DIR herdado de um terminal do app?). '
-    + 'Use `npm run server`, `npm run forge-dev` ou `npm test`, que limpam o ambiente herdado. Nada foi lido nem gravado.');
+    + 'Use `npm run server`, `npm run forge-teste` ou `npm test`, que limpam o ambiente herdado. Nada foi lido nem gravado.');
 }
 
 /** O servidor já leu ORCH_DATA_DIR e PORT: tira do próprio ambiente para nenhum processo filho (terminais, logins, preparo) herdar. */
