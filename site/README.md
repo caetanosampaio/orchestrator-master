@@ -18,11 +18,11 @@ O `site/dist` não vai para o Git.
 
 ## Estrutura
 
-- `index.html` + `src/main.jsx` + `src/App.jsx`: a landing. As seções ficam em `src/sections/`, na ordem de `App.jsx`: Hero, faixa de IAs, Como funciona, Recursos, Golem de liga, Quem faz cada tarefa, Fluxos, Comparação, Segurança, Planos (some com `PLANOS` vazio), Perguntas, Chamada final e Rodapé. Cada seção tem o `id` usado pelo menu.
+- `index.html` + `src/main.jsx` + `src/App.jsx`: a landing. As seções ficam em `src/sections/`, na ordem de `App.jsx`: Hero, faixa de IAs, Como funciona, Recursos, O ferreiro, Quem faz cada tarefa, Fluxos, Comparação, Segurança, Planos (some com `PLANOS` vazio), Perguntas, Chamada final e Rodapé. Cada seção tem o `id` usado pelo menu.
 - `src/index.css`: tema do Tailwind (grafite, "metal derretido" como destaque e as cores de estado do app), fontes Geist e classes da marca (`.text-molten`, `.beam`, `.glass`, `.panel`, `.dot-*`).
 - `src/components/ui/`: botões, ícones (sprite em `src/sprite.svg`), cartão com holofote, faixa em loop, botões de download e utilitários de animação (`Reveal`, `SectionHeading`, `CountUp`).
 - `src/components/bg/`: fundo animado (brasas em canvas, aurora e grade).
-- `src/components/golem/Golem.jsx`: o golem de liga **do próprio app**. A grade em pixel art, a paleta, as fases e a liga vêm de `client/src/pixel-golem.js` e `client/src/golem.js`, e as animações de `client/src/golem.css` (alias `@forge` no `vite.config.js`). Mudou o golem no app, o site acompanha.
+- `src/components/smith/Smith.jsx`: o ferreiro **do próprio app**. O desenho, a paleta, os níveis e a animação vêm de `client/src/pixel-smith.js`, `smith-gear.js` (roupas e joias), `smith-frames.js`, `smith-player.js` e `smith.js` (alias `@forge` no `vite.config.js`). Mudou o ferreiro no app, o site acompanha.
 - `src/data.js`: downloads, menu, IAs (lidas de `client/src/provider-catalog.js`), planos, perguntas e comparação.
 - `termos.html`, `privacidade.html`, `reembolso.html` + `src/legal.css`: páginas legais em HTML estático (o build as inclui).
 - `public/assets/`: favicon, logos e fontes, servidos como estão.
@@ -46,7 +46,7 @@ Os textos descrevem o produto como ele deve ser quando a cobrança existir: o ap
 | No site | Fonte no código |
 |---|---|
 | IAs disponíveis e "em breve" | `CATALOG` em `client/src/provider-catalog.js` (importado) |
-| Golem de liga (fases, metais, liga, desenho e animação) | `client/src/golem.js`, `client/src/pixel-golem.js`, `client/src/golem.css` (importados) |
+| Ferreiro (níveis, roupas, desenho e animação) | `client/src/smith.js`, `pixel-smith.js`, `smith-gear.js`, `smith-frames.js`, `smith-player.js` (importados) |
 | Modelos e esforços | `server/providers/claude.js`, `server/providers/codex.js` (copiados à mão) |
 | Tabela "Quem faz cada tarefa" | `TASK_TYPES` e `PILOT_DEFAULT` em `server/harness.js` (copiados à mão) |
 | Limites dos fluxos (12 etapas, 4 em paralelo, `continueFrom`) | `server/flows.js` |

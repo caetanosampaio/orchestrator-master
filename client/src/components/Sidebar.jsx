@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api, nav } from '../api.js';
 import { useStore } from '../store.jsx';
-import { environments, wsTone, wsAlert, paneState, pendingPanes } from '../env-view.js';
+import { environments, friendlyNames, wsTone, wsAlert, paneState, pendingPanes } from '../env-view.js';
 import { Icon } from './ui.jsx';
 import ProviderLogo from './ProviderLogo.jsx';
 import StatusGlyph from './StatusGlyph.jsx';
@@ -9,10 +9,12 @@ import { elapsed, shortPath } from '../forge-shell.js';
 import { flowsActivity } from '../flows-view.js';
 import { withoutFlowTerminals } from '../flow-terminals.js';
 import { logoSvg } from '../forge-logo.mjs';
-import GolemSprite from './GolemSprite.jsx';
-import { useGolem } from '../use-golem.js';
-import { fmtTokens } from '../golem.js';
-import '../golem.css';
+import SmithSprite from './SmithSprite.jsx';
+import SmithPanel from './SmithPanel.jsx';
+import { useLevelUp } from './SmithLevelUp.jsx';
+import { useSmith, smithActions } from '../use-smith.js';
+import { shownIndex, STAGES } from '../smith.js';
+import '../smith.css';
 
 const BRAND = logoSvg({ variant: 'mark', ink: 'currentColor', stroke: 3 }); // SVG fixo gerado do código (nenhum dado externo entra nele)
 
@@ -115,15 +117,16 @@ export const HomeIcon = () => <svg width={15} height={15} viewBox="0 0 24 24" fi
  * (Início, Missões, Terminais, Sessões) e os WORKSPACES em cartões, cada um com os seus terminais aninhados (glifo de estado em tempo real, agente, modelo e tempo).
  * Embaixo, as Configurações e "Arquivos" (abrir, trocar ou adicionar workspace). Em telas estreitas vira uma gaveta modal. Tudo vem de /api/state e /api/terminals.
  */
-/** O golem na barra lateral, acima do rodapé: só ele (a forma escolhida), animado conforme o que acontece no Cockpit — martela enquanto há tokens sendo gastos,
- * vai parando aos poucos quando eles param, comemora quando um trabalho termina, solta vapor, olha em volta, cochila, e mostra "!" quando um agente espera você
- * (os estados em golem.js > liveMood; o desenho em GolemSprite.jsx). O clique dá um pulinho e abre um painel com o nível (a fase atual, não a forma
- * exibida), o total de tokens e a barra até o próximo nível; "Ver detalhes" leva a Configurações > Golem. Esc ou clique fora fecha. */
-function SideGolem({ onOpen }) {
-  const g = useGolem();
+/** O ferreiro na barra lateral, acima do rodapé: um cartão pequeno no canto esquerdo, com ele (na roupa do nível escolhido) e o nível atual acima da cabeça, animado conforme o que acontece no Cockpit — martela enquanto há tokens sendo gastos,
+ * fica em pé quando eles param, comemora quando um trabalho termina, cochila se nada acontece, e mostra "!" quando um agente espera você
+ * (os estados em smith.js > liveMood; o desenho em pixel-smith.js). O clique faz ele comemorar e abre o painel (SmithPanel: nível, tokens e os workspaces gastando agora);
+ * Esc ou clique fora fecha. Quando sobe de nível, a luz cai sobre ele com o número (SmithLevelUp), uma vez só: o nível já mostrado fica no servidor. */
+const SIDE_SCALE = 1.5;
+function SideSmith({ onOpen, workspaces }) {
+  const g = useSmith();
   const [open, setOpen] = useState(false), [poke, setPoke] = useState(0);
   const wrap = useRef(null), btn = useRef(null);
-  useEffect(() => { if (!poke) return undefined; const t = setTimeout(() => setPoke(0), 600); return () => clearTimeout(t); }, [poke]); // o pulinho do clique
+  useEffect(() => { if (!poke) return undefined; const t = setTimeout(() => setPoke(0), 1300); return () => clearTimeout(t); }, [poke]); // a comemoração do clique
   useEffect(() => {
     if (!open) return undefined;
     const down = (e) => { if (!wrap.current?.contains(e.target)) setOpen(false); };
@@ -131,24 +134,21 @@ function SideGolem({ onOpen }) {
     document.addEventListener('mousedown', down); document.addEventListener('keydown', key, true);
     return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key, true); };
   }, [open]);
+  const names = useMemo(() => friendlyNames(Array.isArray(workspaces) ? workspaces : []), [workspaces]);
+  const lu = useLevelUp(STAGES, SIDE_SCALE, (u) => smithActions.markSeen(u.to));
+  useEffect(() => { // sem dependências: confere a cada atualização (com a janela escondida espera ela voltar, para a luz não tocar sem ninguém ver)
+    if (lu.up || !g.loaded || g.scanning || document.hidden || g.seenStage === null || g.index <= g.seenStage) return;
+    setOpen(false); setPoke(0); lu.start(g.seenStage, g.index);
+  });
   if (!g.loaded) return null;
-  const level = g.index + 1, pctNow = Math.round(g.progress * 100);
+  const level = (lu.up && !lu.hit ? lu.up.from : g.index) + 1, stage = lu.up && !lu.hit ? shownIndex(g.chosen, lu.up.from) : g.shown;
   return (
-    <div className="fx-golem-wrap" ref={wrap}>
-      {open && (
-        <div id="fx-golem-info" className="fx-golem-pop" role="dialog" aria-label="Nível do golem">
-          <div className="gm-row"><span>Nível {level} de {g.stages.length}</span><b>{g.stage.label}</b></div>
-          <div className="gm-row"><span>Tokens gastos</span><b>{fmtTokens(g.total)}</b></div>
-          {g.next ? <>
-            <div className="gm-bar" role="progressbar" aria-label={`Progresso até o nível ${level + 1} (${g.next.label})`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctNow}><u style={{ width: `${pctNow}%` }} /></div>
-            <p className="gm-note">{pctNow}% · faltam <b>{fmtTokens(g.toNext)}</b> para o nível {level + 1} ({g.next.label}).</p>
-          </> : <p className="gm-note">Nível máximo.</p>}
-          <button type="button" className="gm-link" onClick={() => { setOpen(false); onOpen?.(); }}>Ver detalhes</button>
-        </div>
-      )}
-      <button ref={btn} type="button" className="fx-golem" onClick={() => { setOpen((v) => !v); setPoke(Date.now()); }} aria-expanded={open} aria-controls={open ? 'fx-golem-info' : undefined}
-        aria-label={`Golem: nível ${level}, ${g.stage.label}${g.waiting > 0 ? `; ${g.waiting === 1 ? 'um agente espera' : `${g.waiting} agentes esperam`} você` : ''}. Mostrar progresso`}>
-        <GolemSprite key={poke || 'live'} stage={g.shown} colors={g.alloy.colors} mood={poke ? 'cheer' : g.mood} burst={g.burst} alert={g.waiting > 0} className={poke ? 'gl-poke' : ''} scale={3} />
+    <div className="fx-smith-wrap" ref={wrap}>
+      {open && <SmithPanel g={g} names={names} onOpen={() => { setOpen(false); onOpen?.(); }} />}
+      <button ref={btn} type="button" className="fx-smith" onClick={() => { setOpen((v) => !v); setPoke(Date.now()); }} aria-expanded={open} aria-controls={open ? 'fx-smith-info' : undefined}
+        aria-label={`Ferreiro: nível ${level}, ${g.stage.label}${g.waiting > 0 ? `; ${g.waiting === 1 ? 'um agente espera' : `${g.waiting} agentes esperam`} você` : ''}. Mostrar progresso`}>
+        <span className="fx-smith-lv" style={lu.up ? { opacity: 0 } : undefined} aria-hidden="true">Nível <b>{level}</b></span>
+        <span className="smith-stage"><SmithSprite key={poke || 'live'} stage={stage} mood={poke || lu.up ? 'cheer' : g.mood} burst={g.burst} alert={g.waiting > 0 && !lu.up} scale={SIDE_SCALE} />{lu.node}</span>
       </button>
     </div>
   );
@@ -253,7 +253,7 @@ export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOp
           : <ul>{shown.map((e) => <EnvCard key={e.id} env={e} terms={termsOf.get(e.id) ?? []} now={now} editing={editId === e.id} onPick={pick} onEdit={setEditId} onSave={(t) => save(e, t)} onCancel={() => setEditId(null)} onOpenTerm={openTerm} />)}</ul>}
       </nav>
 
-      <SideGolem onOpen={() => onOpenSettings?.('golem')} />
+      <SideSmith onOpen={() => onOpenSettings?.('ferreiro')} workspaces={workspaces} />
       <div className="fx-side-foot">
         <button type="button" className={`fx-ibtn${view === 'settings' ? ' on' : ''}`} onClick={() => onOpenSettings?.()} aria-label="Configurações" title="Configurações"><Icon name="gear" size={15} /></button>
         <button type="button" className="fx-ibtn" onClick={onOpenWorkspaces} aria-label="Arquivos: abrir, trocar ou adicionar workspace" title="Arquivos: abrir, trocar ou adicionar workspace"><Icon name="folderOpen" size={15} /></button>

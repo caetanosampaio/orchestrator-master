@@ -10,8 +10,7 @@ import Setup from './pages/Setup.jsx';
 import WorkspaceDialog from './components/WorkspaceDialog.jsx';
 import SessionsDialog from './components/SessionsDialog.jsx';
 import { useStore } from './store.jsx';
-import { startGolem, useGolemLive } from './use-golem.js';
-import { liveCounts } from './golem.js';
+import { startSmith, useSmithLive } from './use-smith.js';
 import { nav } from './api.js';
 import { useFlows } from './use-flows.js';
 import { createTerminalStream } from './terminal-stream.js';
@@ -46,7 +45,7 @@ export default function App() {
   const [focusReq, setFocusReq] = useState(null); // terminal clicado na sidebar: o Cockpit o amplia assim que ele é do workspace aberto
   const desktop = desktopInfo()?.platform === 'darwin';
   const [dialog, setDialog] = useState(null); // 'workspaces' | 'sessions' | null (as Configurações são uma página: view 'settings')
-  const [settingsTab, setSettingsTab] = useState(() => /^#\/settings\/([a-z-]+)/.exec(location.hash)?.[1] ?? 'perfil'), [settingsKey, setSettingsKey] = useState(0); // #/settings/<seção> abre direto na seção (ex.: #/settings/golem) // a chave refaz a página para ela abrir na aba pedida
+  const [settingsTab, setSettingsTab] = useState(() => /^#\/settings\/([a-z-]+)/.exec(location.hash)?.[1] ?? 'perfil'), [settingsKey, setSettingsKey] = useState(0); // #/settings/<seção> abre direto na seção (ex.: #/settings/ferreiro) // a chave refaz a página para ela abrir na aba pedida
   const [ui] = useUi();
   const narrow = useNarrow();
   const menuRef = useRef(null);
@@ -58,9 +57,8 @@ export default function App() {
   useEffect(() => { if (view === 'home' || view === 'cockpit') cockpitFrom.current = view; }, [view]);
   // Missões v2 (flows): um único polling serve a página Missões e o indicador da barra lateral (visível em qualquer página). `flowsSeenAt` = quando você viu Missões pela última vez: run que termina depois disso aparece como "concluída/falhou" na sidebar até você abrir a página.
   const flowsData = useFlows({ intervalMs: 2500 });
-  useEffect(() => { startGolem(); }, []); // o golem de liga: cresce com os tokens de todas as IAs (com o histórico) e reage ao trabalho ao vivo
-  const golemLive = useMemo(() => liveCounts(terminals?.sessions, workingIds), [terminals, workingIds]);
-  useGolemLive({ working: golemLive.working, waiting: golemLive.waiting, workEnds, sessions: terminals?.sessions, notify }); // martela enquanto há tokens sendo gastos (agente executando ou consumo subindo), vai parando aos poucos, comemora no fim e avisa quando evolui
+  useEffect(() => { startSmith(); }, []); // o ferreiro: sobe de nível com os tokens de todas as IAs (com o histórico) e reage ao trabalho ao vivo
+  useSmithLive({ sessions: terminals?.sessions, workingIds, workEnds, notify }); // martela enquanto há trabalho, fica em pé quando para, comemora no fim e avisa quando sobe de nível
   const [flowsSeenAt, setFlowsSeenAt] = useState(() => Date.now());
   useEffect(() => { if (view === 'missions') setFlowsSeenAt(Date.now()); }, [view, flowsData.flows]);
   const flowTermIds = useMemo(() => flowTerminalIds(flowsData.flows), [flowsData.flows]); // terminais das missões: só aparecem na página Missões

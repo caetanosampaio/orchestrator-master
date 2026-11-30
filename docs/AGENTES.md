@@ -127,7 +127,7 @@ A integração foi validada contra o Codex real com um modelo simulado localment
 
 - **Nenhuma foi rodada de verdade** (nenhuma está instalada na máquina de desenvolvimento): tudo foi conferido na documentação oficial (nov/2026) e testado com terminal simulado. Só o Claude Code e o Codex CLI foram abertos de verdade (ver "Verificado no Windows" abaixo).
 - Retomar e bifurcar conversas (um terminal interrompido volta como terminal novo), loadouts e contas do FORGE (o login é feito na própria CLI).
-- **Tokens:** além do Claude e do Codex, só o **OpenCode** aparece na Home e no golem (ver "Tokens do OpenCode" abaixo). Custo por terminal e limites de conta só existem para Claude e Codex. Gemini, Cursor, Copilot, Antigravity, Kimi, Kiro e Grok não aparecem: o formato em disco de cada uma só pode ser conferido com a CLI instalada e usada uma vez, e o FORGE não lê formato que não verificou (um leitor de memória poderia somar errado sem ninguém perceber).
+- **Tokens:** além do Claude e do Codex, só o **OpenCode** aparece na Home e no ferreiro (ver "Tokens do OpenCode" abaixo). Custo por terminal e limites de conta só existem para Claude e Codex. Gemini, Cursor, Copilot, Antigravity, Kimi, Kiro e Grok não aparecem: o formato em disco de cada uma só pode ser conferido com a CLI instalada e usada uma vez, e o FORGE não lê formato que não verificou (um leitor de memória poderia somar errado sem ninguém perceber).
 - No Windows: o hook do papel do Gemini assume que o shell do hook é o PowerShell (a linha de comando foi verificada no PowerShell 5.1, mas não qual shell o Gemini usa; PowerShell 7 não testado).
 
 ## Tokens do OpenCode

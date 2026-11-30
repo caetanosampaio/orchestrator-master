@@ -583,7 +583,7 @@ html[data-motion="reduced"] .fx-app *, html[data-motion="reduced"] .fx-app *::be
 /* =========================================================================================================================================
    9d. Configurações — camada final de design (no fim do forge.css, a última camada). Um só sistema para a página inteira: tokens próprios, barra lateral,
    cabeçalho, blocos, cartões e linhas, botões, campos, interruptor, deslizador, etiquetas e as caixas de cada seção (Contas, Times, Quem faz
-   cada tarefa, Skills, Golem). Limpo e discreto: superfícies quase planas, contornos de 1px bem suaves, cantos de 12px (caixas) e 8px
+   cada tarefa, Skills, Ferreiro). Limpo e discreto: superfícies quase planas, contornos de 1px bem suaves, cantos de 12px (caixas) e 8px
    (controles), um único destaque claro (bone) para o que está ligado ou selecionado. Nenhuma funcionalidade muda: só aparência e movimento.
    Movimento curto e suave; nada anima com "Animações reduzidas" ligadas ou com prefers-reduced-motion.
    ========================================================================================================================================= */
@@ -646,7 +646,7 @@ html[data-motion="reduced"] .fx-app *, html[data-motion="reduced"] .fx-app *::be
 .fx-app .set-body > p, .fx-app .set-body > .dim, .fx-app .set-body .set-lead { max-width: 72ch; color: var(--dim); font: 400 13px/1.6 var(--sans); }
 
 /* ---------- caixas: o mesmo cartão em todas as seções ---------- */
-.fx-app .set-page :is(.set-card, .ep, .tc-row, .tc-default, .tc-empty, .tc-instr, .hz-intro, .sk-stat, .sk-card, .acc-card, .acc-add, .gm-progress, .gm-track, .gm-card) {
+.fx-app .set-page :is(.set-card, .ep, .tc-row, .tc-default, .tc-empty, .tc-instr, .hz-intro, .sk-stat, .sk-card, .acc-card, .acc-add) {
   border: 1px solid var(--s-line) !important; border-radius: var(--s-r-box) !important; background: var(--s-card) !important; box-shadow: none !important;
 }
 .fx-app .set-page :is(.tc-row, .acc-card) { transition: border-color var(--s-mid) ease, background-color var(--s-mid) ease !important; }

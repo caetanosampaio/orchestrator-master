@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { AiLogo, Icon } from '../../components/ui/Icon.jsx';
 import Button from '../../components/ui/Button.jsx';
 import { CountUp } from '../../components/ui/motion.jsx';
-import Golem from '../../components/golem/Golem.jsx';
+import Smith from '../../components/smith/Smith.jsx';
 import { StateChip, TermCard, Spinner } from '../hero/shared.jsx';
 
 /**
@@ -287,8 +287,8 @@ function Report({ onReplay }) {
             <span className="flex items-center gap-1" aria-label="IAs usadas: Claude e Codex"><AiLogo id="claude" className="size-4" /><AiLogo id="codex" className="size-4 text-fg-2" /></span>
           </div>
         </div>
-        <div className="hidden h-[84px] items-end sm:flex">
-          <Golem stage={4} mix={[{ id: 'claude', tokens: 70 }, { id: 'codex', tokens: 30 }]} mood={ready ? 'cheer' : 'working'} scale={2} />
+        <div className="hidden h-[104px] items-end sm:flex">
+          <Smith stage={4} mood={ready ? 'cheer' : 'working'} scale={2} />
         </div>
       </div>
       <ul className="divide-y divide-white/[.05] font-mono text-[12.5px]">

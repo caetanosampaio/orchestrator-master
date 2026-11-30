@@ -2,12 +2,12 @@ import React, { memo, useCallback, useEffect, useMemo, useReducer, useRef, useSt
 import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react';
 import { AiLogo, Icon } from '../../components/ui/Icon.jsx';
 import Button from '../../components/ui/Button.jsx';
-import Golem, { STAGES, MOOD_LABEL, alloyOf } from '../../components/golem/Golem.jsx';
+import Smith, { STAGES, MOOD_LABEL } from '../../components/smith/Smith.jsx';
 import { STATE_META, StateChip, TokenCount, Spinner, relRect, beamBetween } from './shared.jsx';
 import { heroScript } from './script.js';
 
 /**
- * Janela simulada do FORGE (a peça central do hero): barra lateral com o golem de liga, abas, 4 terminais com saída digitada por
+ * Janela simulada do FORGE (a peça central do hero): barra lateral com o ferreiro, abas, 4 terminais com saída digitada por
  * roteiro, feixes do Maestro até os agentes quando ele envia tarefas, aprovação clicável e barra de status com o uso das assinaturas.
  * O roteiro (script.js) só anda com a janela na tela; com movimento reduzido mostra direto o estado final.
  */
@@ -18,8 +18,6 @@ const PANES = [
   { id: 'review', role: 'Revisor', ai: 'claude', model: 'Sonnet', foot: 'Sonnet' },
 ];
 const IDS = PANES.map((p) => p.id);
-const MIX = [{ id: 'claude', tokens: 70 }, { id: 'codex', tokens: 30 }];
-const ALLOY = alloyOf(MIX).name;
 const STAGE = 4;
 const CANCEL = Symbol('cancel');
 const HEX = { ember: '#ffa057', emberHi: '#ffe2b8', ok: '#4fbf7f', okHi: '#c9f5da' };
@@ -57,8 +55,8 @@ function summarize(panes) {
   return { g, work: c('work'), text: parts.join(' · ') };
 }
 
-/** Humor do golem como no app: martela com agentes trabalhando, diminui o ritmo ao parar, comemora na entrega e depois esfria. */
-function useGolemMood(working, delivered) {
+/** Humor do ferreiro como no app: martela com agentes trabalhando, diminui o ritmo ao parar, comemora na entrega e depois esfria. */
+function useSmithMood(working, delivered) {
   const [mood, setMood] = useState('idle');
   useEffect(() => {
     if (delivered) { setMood('cheer'); const t = setTimeout(() => setMood('cooling'), 4000); return () => clearTimeout(t); }
@@ -194,11 +192,10 @@ function Sidebar({ led, mood, burst }) {
         </ul>
       </div>
       <div className="mt-auto rounded-xl border border-white/[.07] bg-white/[.02] p-3">
-        <div className="flex h-[96px] items-end justify-center">
-          <Golem stage={STAGE} mix={MIX} mood={mood} burst={burst} scale={2} />
+        <div className="flex h-[104px] items-end justify-center">
+          <Smith stage={STAGE} mood={mood} burst={burst} scale={2} />
         </div>
         <p className="mt-2 text-[12px] font-[600] text-fg">{STAGES[STAGE].label}</p>
-        <p className="font-mono text-[10.5px] text-fg-4">{ALLOY}</p>
         <p className="mt-1 font-mono text-[10.5px] text-ember-300">{MOOD_LABEL[mood]}</p>
       </div>
     </aside>
@@ -295,13 +292,13 @@ export default function HeroDemo() {
   const refs = useMemo(() => Object.fromEntries(IDS.map((id) => [id, (el) => { paneEls.current[id] = el; }])), []);
 
   const sum = summarize(s.panes);
-  const mood = useGolemMood(sum.work > 0, s.panes.maestro.state === 'ok');
+  const mood = useSmithMood(sum.work > 0, s.panes.maestro.state === 'ok');
   const claudeTok = s.panes.maestro.tokens + s.panes.scout.tokens + s.panes.review.tokens;
   const codexTok = s.panes.builder.tokens;
 
   return (
     <figure ref={rootRef} className={`relative m-0 ${inView ? '' : 'fx-paused'}`}
-      aria-label="Demonstração simulada do FORGE: o Maestro divide um pedido entre três agentes, você aprova, eles trabalham em paralelo, outro agente revisa e a entrega fica pronta. O golem de liga da barra lateral martela enquanto há agentes trabalhando.">
+      aria-label="Demonstração simulada do FORGE: o Maestro divide um pedido entre três agentes, você aprova, eles trabalham em paralelo, outro agente revisa e a entrega fica pronta. O ferreiro da barra lateral martela enquanto há agentes trabalhando.">
       <div className="rounded-2xl">
         <div className="overflow-hidden rounded-2xl border border-white/10 bg-ink-900/95 shadow-[0_1px_0_rgb(255_255_255/.06)_inset,0_50px_120px_-40px_rgb(0_0_0/.9)] backdrop-blur">
           {/* barra de título */}

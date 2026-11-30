@@ -1,10 +1,8 @@
 import React from 'react';
 import DownloadButtons from '../components/ui/DownloadButtons.jsx';
 import { Reveal, SectionHeading } from '../components/ui/motion.jsx';
-import ForgeStage from './golem/ForgeStage.jsx';
+import ForgeStage from './smith/ForgeStage.jsx';
 
-/** Liga do golem final: Claude (Cobre) e Codex (Cobalto). */
-const MIX = [{ id: 'claude', tokens: 60 }, { id: 'codex', tokens: 40 }];
 const REQS = [
   ['Windows 10/11 x64', 'instalador ou portátil'],
   ['macOS', 'Intel; Apple Silicon em validação'],
@@ -12,13 +10,13 @@ const REQS = [
   ['Git instalado', 'para as cópias isoladas'],
 ];
 
-/** Chamada final (#baixar, alvo dos botões de download): o Titã da forja PARADO, em pose de vitória sobre a bigorna, e os botões. */
+/** Chamada final (#baixar, alvo dos botões de download): o ferreiro PARADO, de braço erguido ao lado da bigorna, e os botões. */
 export default function FinalCta() {
   return (
     <section id="baixar" aria-labelledby="baixar-title" className="section overflow-hidden border-t border-white/[.06]">
       <div className="wrap relative grid items-center gap-12 lg:grid-cols-[1fr_1.05fr] lg:gap-16">
         <Reveal className="relative">
-          <ForgeStage stage={5} mix={MIX} still maxH={360} title="O golem Titã da forja, de braços erguidos sobre a bigorna" />
+          <ForgeStage stage={4} still maxH={260} title="O ferreiro do FORGE, de braço erguido ao lado da bigorna" />
         </Reveal>
 
         <div className="flex flex-col gap-8">

@@ -4,7 +4,7 @@ import Button from '../components/ui/Button.jsx';
 import { Icon } from '../components/ui/Icon.jsx';
 import { Reveal, SectionHeading, motion, useReducedMotion } from '../components/ui/motion.jsx';
 import { PLANOS } from '../data.js';
-import { RadioGroup } from './golem/controls.jsx';
+import { RadioGroup } from './smith/controls.jsx';
 import { MATRIX } from './pricing/matrix.js';
 
 const ease = [0.2, 0.8, 0.2, 1];

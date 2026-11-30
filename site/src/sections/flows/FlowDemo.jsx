@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react';
 import { AiLogo, Icon } from '../../components/ui/Icon.jsx';
-import Golem from '../../components/golem/Golem.jsx';
+import Smith from '../../components/smith/Smith.jsx';
 import Button from '../../components/ui/Button.jsx';
 import { StateChip, relRect, useResize } from '../hero/shared.jsx';
 import { FLOWS, FLOW_KEYS, PROV, MODELS, EFFORTS, ROLE, MAX_PARALLEL, phasesOf, edgesOf } from './data.js';
@@ -14,7 +14,6 @@ import { FLOWS, FLOW_KEYS, PROV, MODELS, EFFORTS, ROLE, MAX_PARALLEL, phasesOf, 
 const ACTIVE = new Set(['running', 'waiting']);
 const CHIP = { pending: ['pending', 'na fila'], running: ['work', 'executando'], waiting: ['wait', 'aguardando você'], completed: ['ok', 'concluída'] };
 const BAR = { pending: 'bg-white/20', running: 'bg-gradient-to-r from-ember-600 to-ember-300', waiting: 'bg-st-wait', completed: 'bg-st-ok' };
-const GOLEM_MIX = [{ id: 'claude', tokens: 60 }, { id: 'codex', tokens: 40 }];
 const WAIT_S = 2.6; // sem clique em "Permitir", a demonstração segue sozinha depois disso
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -92,11 +91,11 @@ function Node({ id, step, n, nodeRef, barRef, onAllow }) {
         <span className="font-mono text-[11px] text-fg-4">{step ? id : 'entrega'}</span>
         <StateChip state={chip} label={label} className="ml-auto" />
       </div>
-      <b className={`mt-1.5 line-clamp-2 text-[14px] font-[600] leading-snug text-fg ${step ? '' : 'pr-12'}`}>{step ? step.title : 'Relatório da missão'}</b>
-      {/* o golem mora na entrega: cochila esperando as etapas, martela enquanto rodam e comemora quando o relatório sai */}
+      <b className={`mt-1.5 line-clamp-2 text-[14px] font-[600] leading-snug text-fg ${step ? '' : 'pr-20'}`}>{step ? step.title : 'Relatório da missão'}</b>
+      {/* o ferreiro mora na entrega: cochila esperando as etapas, martela enquanto rodam e comemora quando o relatório sai */}
       {!step && (
-        <span aria-hidden="true" className="absolute right-3 top-9">
-          <Golem stage={2} mix={GOLEM_MIX} mood={n.state === 'completed' ? 'cheer' : n.state === 'pending' ? 'idle' : 'working'} scale={2} />
+        <span aria-hidden="true" className="absolute right-2 top-7">
+          <Smith stage={3} mood={n.state === 'completed' ? 'cheer' : n.state === 'pending' ? 'idle' : 'working'} scale={1} />
         </span>
       )}
       <p className="mt-1 flex items-center gap-1.5 truncate text-[11.5px] text-fg-3">

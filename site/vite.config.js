@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 
-// O golem do site é o MESMO do app: importa a lógica pura de client/src (pixel-golem.js, golem.js) por @forge,
+// O ferreiro do site é o MESMO do app: importa a lógica pura de client/src (pixel-smith.js, smith.js...) por @forge,
 // sem copiar. Por isso o servidor de dev lê client/src, e SÓ ele fora de site/: o repositório tem dados reais do
 // usuário (data/db.json) que nunca podem ser servidos, nem em desenvolvimento.
 export default defineConfig({

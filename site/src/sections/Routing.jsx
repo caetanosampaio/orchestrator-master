@@ -19,7 +19,7 @@ function Effort({ level }) {
 
 /**
  * Rotas e fluxos numa seção só (antes eram "Quem faz cada tarefa" e "Fluxos"): uma amostra da tabela de rotas que o Maestro
- * consulta e, embaixo, um fluxo em etapas rodando (FlowDemo), com o golem na entrega.
+ * consulta e, embaixo, um fluxo em etapas rodando (FlowDemo), com o ferreiro na entrega.
  */
 export default function Routing() {
   return (

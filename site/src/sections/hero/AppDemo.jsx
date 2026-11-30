@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react';
 import { AiLogo, Icon } from '../../components/ui/Icon.jsx';
-import Golem, { STAGES, MOOD_LABEL, alloyOf } from '../../components/golem/Golem.jsx';
+import Smith, { STAGES, MOOD_LABEL } from '../../components/smith/Smith.jsx';
 import { STATE_META, StateChip, TokenCount, Spinner } from './shared.jsx';
 import { appScript } from './app-script.js';
 
@@ -19,8 +19,6 @@ const AGENTS = {
 };
 const IDS = Object.keys(AGENTS);
 const SUBS = [['a1', 'task_a1'], ['a2', 'task_b2'], ['scout', 'task_c3'], ['review', 'task_d4']];
-const MIX = [{ id: 'claude', tokens: 55 }, { id: 'codex', tokens: 25 }, { id: 'gemini', tokens: 20 }];
-const ALLOY = alloyOf(MIX).name;
 const STAGE = 4;
 const CANCEL = Symbol('cancel');
 const ASK = {
@@ -98,12 +96,11 @@ function Sidebar({ agents, mood, burst }) {
           <li className="flex items-center gap-2 px-2.5 py-1.5"><span className="dot dot-idle size-1.5" />app-mobile<span className="ml-auto font-mono text-[10.5px] text-fg-4">parado</span></li>
         </ul>
       </div>
-      <div className="mt-auto flex items-center gap-3 rounded-xl border border-white/[.07] bg-white/[.02] p-2.5">
-        <div className="flex h-[72px] w-[64px] shrink-0 items-end justify-center"><Golem stage={STAGE} mix={MIX} mood={mood} burst={burst} scale={2} /></div>
-        <div className="min-w-0">
+      <div className="mt-auto rounded-xl border border-white/[.07] bg-white/[.02] p-2.5">
+        <div className="flex h-[104px] items-end justify-center"><Smith stage={STAGE} mood={mood} burst={burst} scale={2} /></div>
+        <div className="mt-2 min-w-0">
           <p className="truncate text-[12px] font-[600] text-fg">{STAGES[STAGE].label}</p>
-          <p className="truncate font-mono text-[10px] text-fg-4">{ALLOY}</p>
-          <p className="mt-0.5 font-mono text-[10.5px] text-fg-3">{MOOD_LABEL[mood]}</p>
+          <p className="truncate font-mono text-[10px] text-fg-4">{MOOD_LABEL[mood]}</p>
         </div>
       </div>
     </aside>
@@ -246,8 +243,8 @@ function Usage({ ai, five }) {
   );
 }
 
-/** Humor do golem como no app: martela com agentes trabalhando, comemora na entrega e depois esfria. */
-function useGolemMood(working, delivered) {
+/** Humor do ferreiro como no app: martela com agentes trabalhando, comemora na entrega e depois esfria. */
+function useSmithMood(working, delivered) {
   const [mood, setMood] = useState('idle');
   useEffect(() => {
     if (delivered) { setMood('cheer'); const t = setTimeout(() => setMood('cooling'), 4000); return () => clearTimeout(t); }
@@ -333,7 +330,7 @@ export default function AppDemo() {
   const answer = useCallback(() => askFn.current?.(), []);
 
   const working = IDS.filter((x) => s.agents[x] === 'work').length;
-  const mood = useGolemMood(working > 0, s.done);
+  const mood = useSmithMood(working > 0, s.done);
   const pct = (base, n) => Math.min(96, base + Math.round(n / 1800));
 
   return (
@@ -353,7 +350,7 @@ export default function AppDemo() {
           <span className="ml-auto shrink-0"><StateChip state={s.status[1]} label={s.status[0].toLowerCase()} /></span>
         </div>
 
-        <div className="flex h-[520px] sm:h-[560px]">
+        <div className="flex h-[520px] sm:h-[560px] lg:h-[656px]">
           <Sidebar agents={s.agents} mood={mood} burst={working >= 3} />
 
           {/* a sessão do Maestro */}

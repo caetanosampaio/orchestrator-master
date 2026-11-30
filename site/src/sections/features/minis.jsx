@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AiLogo, Icon, ForgeGlyph } from '../../components/ui/Icon.jsx';
 import Marquee from '../../components/ui/Marquee.jsx';
-import Golem from '../../components/golem/Golem.jsx';
-import { RadioGroup } from '../golem/controls.jsx';
+import Smith from '../../components/smith/Smith.jsx';
+import { RadioGroup } from '../smith/controls.jsx';
 import { useLive } from './useLive.js';
 
 /* Mini-visuais vivos do bento de Recursos. Tudo é desenho em HTML (nada de imagem), anima só na tela e para com movimento reduzido.
@@ -33,11 +33,10 @@ const LAYOUTS = [
   { value: 'linhas', label: 'Linhas', grid: 'grid-cols-1 grid-rows-4' },
   { value: 'foco', label: 'Foco', grid: 'grid-cols-[2fr_1fr] grid-rows-3' },
 ];
-const GOLEM_MOOD = { work: 'working', wait: 'idle', ok: 'cheer', err: 'idle' };
-const GOLEM_MIX = [{ id: 'claude', tokens: 70 }, { id: 'codex', tokens: 30 }];
+const SMITH_MOOD = { work: 'working', wait: 'idle', ok: 'cheer', err: 'idle' };
 const PANES = [
   { id: 'm', role: 'Maestro', ai: 'claude', model: 'Opus · Alto', seq: ['work', 'work', 'wait', 'work'], log: ['list_panes · 4 agentes', 'send_task ×3 · pendentes', 'list_tasks · 2 em andamento'] },
-  { id: 'a1', golem: true, role: 'Construtor', ai: 'claude', model: 'Sonnet · Médio', seq: ['work', 'work', 'work', 'ok'], log: ['Lendo src/checkout/total.js', 'Criando src/checkout/coupon.js', '$ npm test · 9 passando'] },
+  { id: 'a1', smith: true, role: 'Construtor', ai: 'claude', model: 'Sonnet · Médio', seq: ['work', 'work', 'work', 'ok'], log: ['Lendo src/checkout/total.js', 'Criando src/checkout/coupon.js', '$ npm test · 9 passando'] },
   { id: 'a2', role: 'Construtor', ai: 'codex', model: 'modelo da conta · Médio', seq: ['work', 'wait', 'work', 'work'], log: ['Criando test/coupon.test.mjs', 'permitir "npm test"?', '5 passando · commit na a2'] },
   { id: 'r', role: 'Revisor', ai: 'claude', model: 'Sonnet · Médio', seq: ['wait', 'work', 'work', 'ok'], log: ['git diff main...a1 a2', 'Conferindo o limite de uso', '0 bloqueadores · 1 sugestão'] },
 ];
@@ -68,9 +67,12 @@ export function TerminalsMini() {
                   {s === 'work' && live && <span className="inline-block h-3 w-1.5 translate-y-0.5 bg-fg-3 animate-blink" />}
                 </div>
               </motion.div>
-              {/* o golem num dos terminais: martela enquanto o construtor trabalha e comemora quando termina */}
-              {p.golem && layout !== 'linhas' && (
-                <span className="pointer-events-none absolute bottom-2 right-2"><Golem stage={3} mix={GOLEM_MIX} mood={GOLEM_MOOD[s]} scale={2} /></span>
+              {/* o ferreiro num dos terminais: martela enquanto o construtor trabalha e comemora quando termina */}
+              {p.smith && layout !== 'linhas' && (
+                <span className="pointer-events-none absolute bottom-1 right-1">
+                  <span className={layout === 'grade' ? 'hidden lg:block' : 'hidden'}><Smith stage={3} mood={SMITH_MOOD[s]} scale={2} /></span>
+                  <span className={layout === 'grade' ? 'lg:hidden' : ''}><Smith stage={3} mood={SMITH_MOOD[s]} scale={1} /></span>
+                </span>
               )}
             </motion.div>
           );

@@ -26,7 +26,7 @@ export const PersistenceNote = ({ incident }) => (incident ? (
 
 // Ícones de traço único (24x24), usados em toda a interface. Decorativos (aria-hidden): o texto ao lado sempre diz o mesmo.
 const ICONS = {
-  // Configurações (traço 1.6, 24x24, no mesmo desenho dos demais): IAs, contas, golem, roteamento, skills, orquestração, worktrees e visualização
+  // Configurações (traço 1.6, 24x24, no mesmo desenho dos demais): IAs, contas, ferreiro, roteamento, skills, orquestração, worktrees e visualização
   cpu: 'M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM9.5 9.5h5v5h-5zM9 1.5V4M15 1.5V4M9 20v2.5M15 20v2.5M1.5 9H4M1.5 15H4M20 9h2.5M20 15h2.5',
   key: 'M15 15a6 6 0 1 0-5.66-4L3 17.34V21h3.5v-2.2h2.2v-2.2h2.2l1.3-1.3A6 6 0 0 0 15 15zM16.5 7.5h.01',
   flame: 'M12 21.5c4 0 6.8-2.7 6.8-6.4 0-3.5-2.5-5.4-3.7-8-.4 1.7-1.4 2.7-2.7 3.2.3-3-.8-5.8-3.4-7.3.2 3.5-2 5.6-3.4 7.7A7.6 7.6 0 0 0 5.2 15c0 3.8 2.8 6.5 6.8 6.5zM12 21.5c-1.7 0-2.8-1.2-2.8-2.8 0-1.8 1.5-2.5 2.2-4 .9 1.2 3.4 2.1 3.4 4 0 1.6-1.1 2.8-2.8 2.8z',

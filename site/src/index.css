@@ -1,9 +1,9 @@
 /* Site do FORGE: Tailwind 4 com os tokens da marca. Grafite do app (client/src/forge.css) como base e creme/areia como destaque,
-   sem brilho nem neon: o site é sóbrio e deixa o produto (terminais e golem) aparecer. Cores de ESTADO (executando, aguardando, concluído, falha)
+   sem brilho nem neon: o site é sóbrio e deixa o produto (terminais e ferreiro) aparecer. Cores de ESTADO (executando, aguardando, concluído, falha)
    continuam as mesmas do app e sempre vêm com texto. */
 @import "tailwindcss";
-/* Animações do golem em pixel art: as MESMAS do app (classes .gl / .px-*). */
-@import "@forge/golem.css";
+/* O ferreiro em pixel art: o mesmo estilo do app (classe .smith-px). */
+@import "@forge/smith.css";
 
 @font-face { font-family: 'Geist'; src: url('/assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: 'Geist Mono'; src: url('/assets/fonts/geist-mono.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
@@ -28,7 +28,7 @@
   --color-paper-ink: #161514;
 
   /* destaque do site: escala do papel da logo (creme -> areia). O nome "ember" ficou do laranja antigo, para não mexer em
-     todas as seções; o calor de verdade fica só no golem e nas cores de estado. */
+     todas as seções; o calor de verdade fica só no ferreiro e nas cores de estado. */
   --color-ember-200: #f4f1ea;
   --color-ember-300: #e4ddd0;
   --color-ember-400: #cbc2b2;
@@ -134,9 +134,8 @@
   .sr-only-svg { position: absolute; width: 0; height: 0; overflow: hidden; }
 }
 
-/* golem do site: pixels nítidos e, com movimento reduzido, parado */
-.gl { image-rendering: pixelated; }
+/* com movimento reduzido, tudo parado (o ferreiro cuida disso sozinho: smith-player.js) */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .gl *, .text-molten, .beam::before, .dot-work, .dot-wait, [class*="animate-"] { animation: none !important; }
+  .text-molten, .beam::before, .dot-work, .dot-wait, [class*="animate-"] { animation: none !important; }
 }

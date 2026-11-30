@@ -17,7 +17,7 @@ Central local para coordenar agentes de IA no desenvolvimento de software. O FOR
 
 Quando falta algo, o FORGE abre o popup **"Antes de começar"** (com o fundo escurecido) explicando o que fazer: nenhuma IA encontrada (bloqueia o uso até você instalar alguma das IAs suportadas), nenhuma conta conectada e Git não encontrado. O FORGE não depende de uma IA específica: basta **uma** conta conectada de **alguma** IA. Com pelo menos uma IA instalada nada bloqueia; o aviso de conta é só informativo.
 
-**Custos:** cada agente é uma sessão da CLI na **sua** conta, então o uso consome o **seu** plano ou os seus créditos. O FORGE mostra tokens e custo estimado por terminal **do Claude Code** (o custo usa a tabela de preços que você informa em `pricing.json`; não há preços embutidos). Para terminais do Codex ainda não há custo por terminal. A Home e o golem somam os tokens do Claude, do Codex e do OpenCode (no OpenCode o consumo por dia é estimado: a CLI só guarda o total de cada sessão); as outras 7 IAs ainda não aparecem ali, e custo por terminal e limites de conta só existem para Claude e Codex.
+**Custos:** cada agente é uma sessão da CLI na **sua** conta, então o uso consome o **seu** plano ou os seus créditos. O FORGE mostra tokens e custo estimado por terminal **do Claude Code** (o custo usa a tabela de preços que você informa em `pricing.json`; não há preços embutidos). Para terminais do Codex ainda não há custo por terminal. A Home e o ferreiro somam os tokens do Claude, do Codex e do OpenCode (no OpenCode o consumo por dia é estimado: a CLI só guarda o total de cada sessão); as outras 7 IAs ainda não aparecem ali, e custo por terminal e limites de conta só existem para Claude e Codex.
 
 ## Instalação
 
@@ -30,7 +30,7 @@ Quando falta algo, o FORGE abre o popup **"Antes de começar"** (com o fundo esc
 2. Confira as contas em **Configurações > Contas**. O login que este computador já usa em cada IA aparece como a conta **"deste computador"** (no primeiro uso o FORGE vincula sozinho as CLIs instaladas; uma CLI instalada depois entra pelo botão **Adicionar conta deste computador**). No Claude Code dá para adicionar outras contas isoladas (por exemplo, a do trabalho ao lado da pessoal) com **Adicionar conta > Entrar**: o FORGE abre o navegador e detecta sozinho quando a conta conecta. No Codex o login é feito com `codex login` num terminal. Não existe conta "padrão": com uma conta só, ela é usada; com várias da mesma IA, você escolhe (o FORGE pré-seleciona a última usada).
 3. Clique em **+** ao lado de *Workspaces* para escolher a pasta do seu projeto.
 4. Escolha a IA dos terminais novos e abra uma equipe (Dupla, Squad, Squad de 6 ou Construtor). Cada terminal é uma sessão da CLI escolhida naquela pasta; com *Worktree* ligado, cada equipe trabalha numa cópia isolada do código. Se a IA tiver mais de uma conta, a barra do workspace mostra um seletor com a conta dos próximos terminais.
-5. O golem da barra lateral martela enquanto houver agentes trabalhando e para aos poucos quando eles terminam. Clique nele para ver o nível.
+5. O ferreiro da barra lateral martela enquanto houver agentes trabalhando e para aos poucos quando eles terminam. Clique nele para ver o nível.
 
 > **Atenção:** os agentes leem e **executam comandos** na pasta do projeto com as permissões do seu usuário. Abra no FORGE apenas projetos em que você confia, e revise o que o agente pede para fazer.
 

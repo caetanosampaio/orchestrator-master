@@ -227,7 +227,7 @@ setupWorkspaceTabs(app, { db });
 setupTopics(app, { db });
 setupLoadouts(app, { loadouts }); // skills por papel: GET/PUT /api/loadouts
 setupUiSettings(app, { db }); // preferências da interface (db.settings.ui): GET/PUT /api/ui
-setupGolem(app, { db }); // golem de liga (db.golem: nome e a última fase vista); ele cresce com os tokens de GET /api/provider-activity, calculado no cliente
+setupGolem(app, { db }); // o ferreiro (db.golem: nome e o último nível visto); ele sobe de nível com os tokens de GET /api/provider-activity, calculado no cliente
 setupLayouts(app, { db }); // layout da grade por workspace
 setupHarness(app, { db }); // "Quem faz cada tarefa": a tabela de tipos de tarefa, o piloto (Maestro) e os agentes do usuário: /api/harness
 setupTeamTemplates(app, { db }); // squads salvos (equipes nomeadas com o agente de cada vaga): GET/POST /api/team-templates, PUT/DELETE /api/team-templates/:id

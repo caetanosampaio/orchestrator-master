@@ -1,4 +1,5 @@
-// Golem de liga (Configurações > Golem): o golem cresce com os tokens de todas as IAs (calculado no cliente a partir de GET /api/provider-activity) e
+// O ferreiro (Configurações > Ferreiro; a rota e db.golem guardam o nome do mascote anterior, o golem de liga, para o nome e os níveis já gravados continuarem valendo):
+// ele sobe de nível com os tokens de todas as IAs (calculado no cliente a partir de GET /api/provider-activity) e
 // aqui só se guarda o que é do usuário: o NOME, a última fase que ele já viu (`seenStage`, para a animação de evolução tocar uma vez só, mesmo trocando de navegador
 // ou de porta do app) e a forma que ele escolheu exibir (`shownStage`; null = a fase atual). Exibir só uma forma JÁ desbloqueada é conferido no cliente, que sabe os tokens. Validação estrita; falha ao gravar desfaz (padrão saveOrThrow + rollback).
 import * as store from './store.js';
@@ -49,7 +50,7 @@ export function setupGolem(app, { db, save = store.saveOrThrow } = {}) {
     db.golem = { ...readGolem(db), ...v.patch };
     try { save(); } catch {
       if (had) db.golem = prev; else delete db.golem;
-      return res.status(500).json({ error: 'Não foi possível gravar o golem: o banco não pôde ser gravado; nada foi alterado.' });
+      return res.status(500).json({ error: 'Não foi possível gravar o ferreiro: o banco não pôde ser gravado; nada foi alterado.' });
     }
     return res.json(readGolem(db));
   });
