@@ -1,0 +1,6 @@
+/* Feixe que corre pelos fios da tabela de rotas (prefixo rtb-). Os caminhos usam pathLength="100", então o traço é em %. */
+@keyframes rtb-run { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.rtb-run { stroke-dasharray: 16 84; animation: rtb-run 1.6s linear infinite; }
+.rtb-run.rtb-slow { animation-duration: 2.4s; }
+.rtb-paused .rtb-run { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .rtb-run { animation: none; stroke-dasharray: none; } }

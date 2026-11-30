@@ -22,6 +22,7 @@ data/*.tmp
 # Dependencies and build output
 node_modules/
 client/dist/
+site/dist/
 
 # Test workspaces
 .test-workspace/

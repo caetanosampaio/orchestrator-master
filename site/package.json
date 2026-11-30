@@ -1,0 +1,23 @@
+{
+  "name": "forge-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Site do FORGE (landing e páginas legais). React + Vite + Tailwind; independente do app e do servidor.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "motion": "^14.14.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^5.2.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^7.3.8"
+  }
+}
