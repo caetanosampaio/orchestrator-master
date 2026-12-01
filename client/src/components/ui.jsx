@@ -1,5 +1,6 @@
 import React from 'react';
 import { AGENT_SIZE, agentPath } from '../agent-mark.mjs';
+import { pixelPath, gridFor } from '../pixel/icons.js';
 const AGENT_D = agentPath();
 
 import { STATUS, statusLabel } from '../labels.js';
@@ -50,13 +51,17 @@ const ICONS = {
   gear: 'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', terminal: 'M4 5h16v14H4zM8 10l3 2-3 2M13 15h3', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4', layers: 'M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5',
   restore: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', folderPlus: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 11v5M9.5 13.5h5', sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  home: 'M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10', flag: 'M6 21V3.5M6 4h12l-3 4.5 3 4.5H6', merge: 'M6 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 8v8M8 6c5 0 8 2 8 4',
   pencil: 'M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17zM14 7l3 3',
   briefcase: 'M4 8h16v11H4zM9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M4 13h16',
   refresh: 'M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5', external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5', globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18',
 };
-export const Icon = ({ name, size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={ICONS[name]} /></svg>
-);
+/** O ícone em pixel art (pixel/icons.js), na cor do texto; sem canvas, o traço original. */
+export const Icon = ({ name, size = 18 }) => {
+  const px = pixelPath(ICONS[name], size), n = gridFor(size);
+  if (px) return <svg className="px-ico" width={n} height={n} viewBox={`0 0 ${n} ${n}`} fill="currentColor" shapeRendering="crispEdges" aria-hidden="true" focusable="false"><path d={px} /></svg>;
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={ICONS[name]} /></svg>;
+};
 
 /** Três barras que sobem e descem: há saída sendo produzida AGORA (dado real: a saída do pane cresceu na última consulta). Parada sob prefers-reduced-motion. */
 /** Glifo de atividade da sidebar: 3 células verticais; um ponto brilhante desce topo → meio → base em passos (animação em oc.css). Decorativo: o estado real vai no aria-label da linha. */

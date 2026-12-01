@@ -110,7 +110,7 @@ export function NavItem({ icon, label, on, onClick, badge = null, title }) {
     </button>
   );
 }
-export const HomeIcon = () => <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10" /></svg>;
+export const HomeIcon = () => <Icon name="home" size={15} />;
 
 /**
  * Barra lateral do FORGE no formato do Orca: a marca e o botão de recolher no topo (área de arrastar a janela no app desktop), a busca (⌘K), a navegação principal

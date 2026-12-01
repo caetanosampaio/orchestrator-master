@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { edgePathDown, NOT_INFORMED } from '../flows-view.js';
+import { Icon } from './ui.jsx';
 import StatusGlyph from './StatusGlyph.jsx';
 import ProviderLogo from './ProviderLogo.jsx';
 import { toneGlyph } from './FlowHeader.jsx';
@@ -16,9 +17,8 @@ const reducedMotion = () => document.documentElement.dataset.motion === 'reduced
 const INT_BADGE = { pending: 'pendente', integrating: 'integrando', integrated: 'integrada', empty: 'sem alterações', conflict: 'conflito', blocked: 'bloqueada', error: 'erro' };
 const intBadge = (n) => (n.kind === 'step' && INT_BADGE[n.integration?.state] ? { text: INT_BADGE[n.integration.state], tone: n.integration.tone, label: n.integration.label } : null);
 
-const svg = { width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: 'false' };
-const FlagIcon = ({ size = 12 }) => <svg {...svg} width={size} height={size}><path d="M6 21V3.5" /><path d="M6 4h12l-3 4.5 3 4.5H6z" fill="currentColor" fillOpacity=".35" /></svg>; // chegada: a Entrega
-const MergeIcon = () => <svg {...svg} width={11} height={11}><circle cx="6" cy="6" r="2" /><circle cx="6" cy="18" r="2" /><circle cx="18" cy="12" r="2" /><path d="M6 8v8M8 6c5 0 8 2 8 4" /></svg>;
+const FlagIcon = ({ size = 12 }) => <Icon name="flag" size={size} />; // chegada: a Entrega
+const MergeIcon = () => <Icon name="merge" size={12} />;
 
 function ariaOf(n) {
   const parts = [`${n.kind === 'delivery' ? 'Entrega' : 'Etapa'} ${n.title}: ${n.stateLabel}`];

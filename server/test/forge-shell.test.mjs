@@ -84,7 +84,8 @@ test('shell: barra lateral com marca, busca, navegação e workspaces com termin
 
 test('identidade: tokens neutros (sem cor de marca nem por papel), glifos animados que respeitam "Animações reduzidas" e mascotes só nas Configurações', () => {
   const css = src('forge.css'), main = src('main.jsx'), grid = src('components/TerminalGrid.jsx'), home = src('pages/Home.jsx');
-  assert.ok(main.trim().split('\n').filter((l) => l.startsWith("import './")).at(-1).includes('forge.css'), 'forge.css é a última camada');
+  const layers = main.trim().split('\n').filter((l) => l.startsWith("import './"));
+  assert.ok(layers.at(-2).includes('forge.css'), 'forge.css é a identidade do app'); assert.ok(layers.at(-1).includes('pixel.css'), 'só o toque de pixel art (fonte, ícones e botões) vem depois');
   const roles = /--c-builder: (#[0-9a-f]{6}); --c-pilot: (#[0-9a-f]{6}); --c-review: (#[0-9a-f]{6}); --c-scout: (#[0-9a-f]{6}); --c-tower: (#[0-9a-f]{6});/i.exec(css);
   assert.ok(roles && new Set(roles.slice(1)).size === 1, 'todos os papéis no mesmo cinza');
   assert.match(css, /\.tc-m, \.sh-row, \.td-card[^{]*\{ --role: #8a8a8a !important; \}/, 'a cor do papel inline é neutralizada');

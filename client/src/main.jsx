@@ -1,6 +1,5 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import App from './App.jsx';
 import { StoreProvider } from './store.jsx';
@@ -23,7 +22,8 @@ import './harness.css'; // Configurações > Quem faz cada tarefa e o mascote do
 import './skills.css'; // Configurações > Skills
 import './home.css'; // página Início (atividade de tokens, workspaces recentes)
 import './cockpit-ui.css'; // Cockpit na estrutura das Configurações (barra lateral e topo dos terminais): a última camada
-import './forge.css'; // identidade visual no formato do Orca (sidebar, abas, painel Live, barra de status, glifos animados): a ÚLTIMA camada, vence todas as anteriores
+import './forge.css'; // estrutura visual do shell (sidebar, abas, painel Live, barra de status)
+import './pixel.css'; // toque de pixel art (fonte, ícones e botões): a ÚLTIMA camada, curta de propósito
 
 getLayouts().start(); // layout da grade por workspace (db.settings.layouts)
 getUi().start(); // preferências: cache local já aplicado; o servidor (db.settings.ui) é lido e vence o cache
