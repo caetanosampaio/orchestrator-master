@@ -19,7 +19,7 @@ export const NAV = Object.freeze([
     item('perfil', 'Perfil', 'user', 'O nome que aparece na barra lateral. Fica salvo só neste computador.', ['nome', 'conta']),
     item('geral', 'Preferências gerais', 'sliders', 'Como os novos terminais são abertos.', ['isolar', 'worktree']),
     item('visualizacao', 'Visualização', 'grid', 'Como os terminais do workspace aberto são organizados na tela.', ['grade', 'colunas', 'linhas', 'foco', 'layout']),
-    item('aparencia', 'Aparência', 'sun', 'Tema, animações e a fonte dos terminais.', ['tema', 'animações', 'fonte', 'movimento']),
+    item('aparencia', 'Aparência', 'sun', 'Tema, animações e a fonte dos terminais.', ['tema', 'animações', 'fonte', 'movimento', 'claro', 'escuro', 'preto', 'branco', 'anoitecer', 'bigorna', 'obsidiana', 'marfim', 'crepúsculo', 'brasa', 'musgo', 'pergaminho']),
     item('arquivos', 'Arquivos', 'folderOpen', 'Os workspaces: as pastas de projeto onde os agentes trabalham.', ['pasta', 'projeto', 'workspace']),
   ]),
 ]);

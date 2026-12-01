@@ -45,9 +45,9 @@
 .ai-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
 .ai-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; min-width: 0; padding: 18px 10px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease; }
 .ai-card .prov-mark, .ai-detail-h .prov-mark { color: var(--strong); } /* ícones monocromáticos (Cursor, OpenCode, Copilot, Kimi, Grok, Antigravity) na cor do texto forte */
-.ai-card:hover { border-color: var(--line-strong); background: color-mix(in srgb, var(--card) 92%, #ffffff 3%); }
+.ai-card:hover { border-color: var(--line-strong); background: color-mix(in srgb, var(--card) 92%, rgb(var(--tint)) 3%); }
 .ai-card:focus-visible { outline: 2px solid var(--focus, var(--line-strong)); outline-offset: 2px; }
-.ai-card.on { border-color: color-mix(in srgb, var(--strong) 38%, transparent); background: color-mix(in srgb, var(--card) 88%, #ffffff 5%); box-shadow: 0 0 0 3px color-mix(in srgb, var(--strong) 7%, transparent); }
+.ai-card.on { border-color: color-mix(in srgb, var(--strong) 38%, transparent); background: color-mix(in srgb, var(--card) 88%, rgb(var(--tint)) 5%); box-shadow: 0 0 0 3px color-mix(in srgb, var(--strong) 7%, transparent); }
 .ai-card-n { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .fx-app .ai-cards .ai-card-n { color: var(--dim); font: 500 11.5px var(--sans); letter-spacing: .01em; }
 .fx-app .ai-card.on .ai-card-n, .fx-app .ai-card:hover .ai-card-n { color: var(--strong); }
@@ -109,7 +109,7 @@
 /* etiquetas marcáveis (skills) */
 .ep-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ep-chips button { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 10px 0 6px; border: 1px solid var(--line-strong); background: transparent; color: var(--dim); font: 500 11px var(--mono); cursor: pointer; transition: border-color 140ms ease, color 140ms ease; }
-.ep-chips button i { display: grid; place-items: center; width: 14px; height: 14px; border: 1px solid var(--line-strong); font-style: normal; font-size: 10px; line-height: 1; color: #000; }
+.ep-chips button i { display: grid; place-items: center; width: 14px; height: 14px; border: 1px solid var(--line-strong); font-style: normal; font-size: 10px; line-height: 1; color: var(--ink); }
 .ep-chips button:hover:not(:disabled), .ep-chips button:focus-visible { border-color: var(--dim); outline: none; } .ep-chips button:disabled { opacity: .45; cursor: default; }
 .ep-chips button.on { color: var(--strong); border-color: var(--brand); } .ep-chips button.on i { background: var(--strong); border-color: var(--strong); }
 

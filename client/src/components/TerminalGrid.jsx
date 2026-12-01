@@ -22,13 +22,13 @@ import { useSquads } from '../use-squads.js';
 import { launchPlan } from '../squads.js';
 import { PRESETS } from '../team-view.js';
 import { withoutFlowTerminals } from '../flow-terminals.js';
+import { getPrefs } from '../prefs.js';
+import { termOptions } from '../themes.js';
 
 // Presets de equipe (team-view.js): o mesmo fluxo abre 2, 4 ou 6 terminais do Claude Code em paralelo, cada um com o seu papel. Os ids gravados continuam duo/squad/full; só o rótulo do squad de quatro virou "Squad".
 export const SQUADS = PRESETS.filter((p) => p.id !== 'builder');
 const MAX_CHUNK = 60_000; // o servidor aceita até 64 KB por entrada
 const FONT_FAMILY = "'Geist Mono Variable', 'Geist Mono', 'Cascadia Mono', Consolas, monospace";
-// Tema do xterm no tom do editor do shell (forge.css: --term-bg): grafite neutro, cursor claro, seleção discreta e ANSI dessaturado.
-const THEME = { background: '#1c1c1c', foreground: '#d6d6d6', cursor: '#e8e8e8', cursorAccent: '#1c1c1c', selectionBackground: 'rgba(255, 255, 255, .16)', black: '#2a2a2a', brightBlack: '#6e6e6e', red: '#e06c6c', brightRed: '#f08080', green: '#7cc48a', brightGreen: '#98d4a3', yellow: '#d9b45a', brightYellow: '#e8c878', blue: '#7aa2e0', brightBlue: '#9ab9ea', magenta: '#c08bd8', brightMagenta: '#d2a6e4', cyan: '#6fc1c8', brightCyan: '#8fd2d8', white: '#d6d6d6', brightWhite: '#f4f4f4' };
 const STATE_LABEL = { working: 'executando', idle: 'ocioso', done: 'concluído', waiting: 'aguardando', exited: 'encerrado', failed: 'falhou', boot: 'iniciando' };
 
 /** Um pane = um terminal xterm ligado ao PTY do servidor: saída por SSE, entrada e tamanho por POST (nunca WebSocket: passa pela checagem de Host/Origin). */
@@ -56,7 +56,7 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
 
   useEffect(() => {
     const host = hostRef.current; if (!host) return undefined;
-    const term = new Terminal({ fontFamily: FONT_FAMILY, fontSize, lineHeight: 1.2, cursorBlink: true, scrollback: 5000, theme: THEME, allowProposedApi: false });
+    const term = new Terminal({ fontFamily: FONT_FAMILY, fontSize, lineHeight: 1.2, cursorBlink: true, scrollback: 5000, ...termOptions(getPrefs().theme), allowProposedApi: false });
     const fit = new FitAddon(); term.loadAddon(fit); term.open(host);
     termRef.current = term; fitRef.current = fit;
     const doFit = () => { try { if (host.clientWidth > 40 && host.clientHeight > 40) fit.fit(); } catch { /* sem layout ainda */ } };
@@ -109,6 +109,10 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
     term.options.fontSize = fontSize;
     try { fitRef.current?.fit(); } catch { /* sem layout */ }
   }, [fontSize]);
+
+  // tema: vale na hora, sem recriar o terminal (a tela já impressa é repintada)
+  const [{ theme }] = usePrefs();
+  useEffect(() => { const term = termRef.current; if (term) Object.assign(term.options, termOptions(theme)); }, [theme]);
 
   // ao maximizar/restaurar o espaço muda: reajusta depois do layout
   useEffect(() => { const t = setTimeout(() => window.dispatchEvent(new Event('resize')), 60); return () => clearTimeout(t); }, [maximized]);

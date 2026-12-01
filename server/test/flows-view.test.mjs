@@ -1097,7 +1097,7 @@ test('Missões: estados com o glifo do shell (sem caixa alta), "acesso total" em
   for (const [n, s] of [['cabeçalho', head], ['painel', panel], ['histórico', runs]]) assert.ok(s.includes('<StateTag tone='), `${n} usa o StateTag`);
   assert.ok(head.includes('<span className="fl-chip warn" title="Os terminais desta missão sobem sem pedir confirmação de permissão."><Icon name="alert" size={11} />acesso total</span>'), 'acesso total: selo neutro + ícone');
   const rule = (sel) => { const at = css.indexOf(`\n${sel} {`); return at < 0 ? '' : css.slice(at, css.indexOf('}', at)); }; // corpo da regra que começa a linha com o seletor
-  assert.ok(rule('.fl-chip').includes('background: rgba(255, 255, 255, .04)') && !/background:[^;]*(245, 158, 11|240, 140, 58)/.test(rule('.fl-chip.warn')), 'o selo de aviso não é preenchido de âmbar');
+  assert.ok(rule('.fl-chip').includes('background: rgb(var(--tint) / .04)') && !/background:[^;]*(245, 158, 11|240, 140, 58)/.test(rule('.fl-chip.warn')), 'o selo de aviso não é preenchido de âmbar');
   assert.ok(!/text-transform: uppercase/.test(css), 'sem caixa alta gritante');
   assert.ok(wf.includes('className="fl-rail"') && wf.includes('<FlagIcon') && wf.includes('<ProviderLogo id={a.provider} size={12} />') && wf.includes('edgePathDown(x1, y1 + 3, x2, y2 - 3, my, 12)'), 'trilha, bandeira, logo do agente e curvas suaves');
   assert.ok(css.includes('.fl-wf .mwf-node { position: relative;') && css.includes('.fl-wf .fl-e-done path') && css.includes('.fl-wf .fl-node-meter'), 'desenho escopado em .fl-wf');

@@ -6,6 +6,8 @@ import { StoreProvider } from './store.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { getUi } from './ui-state.js';
 import { getLayouts } from './layout-state.js';
+import { getPrefs, subscribePrefs } from './prefs.js';
+import { applyTheme } from './themes.js';
 import './tokens.css';
 import './styles.css';
 import './shell.css';
@@ -22,16 +24,22 @@ import './harness.css'; // Configurações > Quem faz cada tarefa e o mascote do
 import './skills.css'; // Configurações > Skills
 import './home.css'; // página Início (atividade de tokens, workspaces recentes)
 import './cockpit-ui.css'; // Cockpit na estrutura das Configurações (barra lateral e topo dos terminais): a última camada
+import './themes.css'; // temas: um bloco de tokens por tema (html[data-theme])
 import './forge.css'; // estrutura visual do shell (sidebar, abas, painel Live, barra de status)
 import './pixel.css'; // toque de pixel art (fonte, ícones e botões): a ÚLTIMA camada, curta de propósito
 
+applyTheme(getPrefs().theme); subscribePrefs(() => applyTheme(getPrefs().theme)); // tema: o cache local vale antes do 1º quadro; o do servidor chega em seguida
 getLayouts().start(); // layout da grade por workspace (db.settings.layouts)
-getUi().start(); // preferências: cache local já aplicado; o servidor (db.settings.ui) é lido e vence o cache
+const ready = getUi().start(); // preferências: cache local já aplicado; o servidor (db.settings.ui) é lido e vence o cache
 
-createRoot(document.getElementById('root')).render(
+// No app desktop a porta muda a cada abertura e o cache, que é por origem, chega vazio: sem esperar a resposta, quem usa outro tema veria um lampejo do padrão.
+// A espera é curta e tem teto: com o servidor lento ou fora do ar a tela abre do mesmo jeito.
+const BOOT_WAIT_MS = 600;
+const mount = () => createRoot(document.getElementById('root')).render(
   <ErrorBoundary>
     <StoreProvider>
       <App />
     </StoreProvider>
   </ErrorBoundary>,
 );
+Promise.race([Promise.resolve(ready).catch(() => {}), new Promise((r) => setTimeout(r, BOOT_WAIT_MS))]).then(mount);

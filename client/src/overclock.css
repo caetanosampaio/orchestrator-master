@@ -20,7 +20,7 @@ html:not([data-motion="reduced"]) .oc-app .wsi-work .wsi-pix, html:not([data-mot
 .oc-side { background: #000; border-right: 1px solid var(--line); }
 .oc-side .oc-env:not(.oc-env-add):not(.oc-env-edit)::after { display: none; }
 .oc-side .oc-env { border-radius: 4px; }
-.oc-side .oc-env:hover { background: rgba(255, 255, 255, .04); box-shadow: none; }
+.oc-side .oc-env:hover { background: rgb(var(--tint) / .04); box-shadow: none; }
 .oc-side .oc-env.on, .oc-env.on { background: rgba(140, 36, 42, .10); box-shadow: none; color: #fff; }
 .oc-env::before { display: none; }
 .oc-side-title { color: #7c8494; font-weight: 600; } /* #7c8494 = 5,2:1 sobre o preto (o #6b7280 do Overclock dá 4,3:1: abaixo de AA para texto pequeno) */

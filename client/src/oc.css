@@ -2,7 +2,7 @@
    laranja como ação e "executando", vermelho para falha e alerta, verde só para saudável. Cores e fontes vêm de tokens.css; aqui só layout e movimento.
    Movimento: curto, só opacidade/transform/cor; desligado por prefers-reduced-motion e pela preferência "Animações reduzidas" (html[data-motion="reduced"]). */
 
-:root { --coal-1: #000000; --coal-2: #0a0a0a; --coal-3: #121212; --coal-line: rgba(255, 255, 255, .08); --dur-ui: 160ms; }
+:root { --coal-1: #000000; --coal-2: #0a0a0a; --coal-3: #121212; --coal-line: rgb(var(--tint) / .08); --dur-ui: 160ms; }
 
 /* ---------- casca ---------- */
 .oc-app { display: flex; height: 100%; background: var(--bg); }
@@ -331,7 +331,7 @@ html[data-motion="reduced"] .oc-gear:hover svg, html[data-motion="reduced"] .oc-
 .oc-side .oc-env { min-height: 42px; font-size: var(--fs-md); transition: background-color var(--dur-ui) ease, box-shadow var(--dur-3) ease, color var(--dur-ui) ease; }
 .oc-side .oc-env-name { font-weight: 660; letter-spacing: .005em; }
 .oc-side .oc-env[aria-expanded="true"] { color: var(--text); }
-.oc-side .oc-env:hover { background: linear-gradient(90deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .018)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); color: var(--strong); }
+.oc-side .oc-env:hover { background: linear-gradient(90deg, rgb(var(--tint) / .06), rgb(var(--tint) / .018)); box-shadow: inset 0 0 0 1px rgb(var(--tint) / .06); color: var(--strong); }
 .oc-side .oc-env:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .oc-side .oc-env.on { background: linear-gradient(90deg, rgba(95, 163, 119, .18), rgba(95, 163, 119, .05) 68%, transparent); box-shadow: inset 0 0 0 1px var(--brand-line), 0 0 18px -8px rgba(95, 163, 119, .55); color: var(--strong); }
 .oc-side .oc-env-ico { width: 30px; height: 30px; border-radius: var(--r-2); box-shadow: inset 0 0 0 1px var(--coal-line); transition: color var(--dur-ui) ease, background-color var(--dur-ui) ease, box-shadow var(--dur-3) ease, transform var(--dur-3) var(--ease); }
@@ -346,7 +346,7 @@ html[data-motion="reduced"] .oc-gear:hover svg, html[data-motion="reduced"] .oc-
 .oc-envgroup:has(> .oc-envrow-head .oc-env.on) ul.tp-in { border-left-color: rgba(95, 163, 119, .3); }
 .tp { min-height: 28px; gap: var(--sp-2); padding: 0 var(--sp-2); border-radius: var(--r-1); font-size: 12.5px; color: var(--dim); }
 .tp::before { top: 6px; bottom: 6px; }
-.tp:hover { background: rgba(255, 255, 255, .04); color: var(--strong); }
+.tp:hover { background: rgb(var(--tint) / .04); color: var(--strong); }
 .tp.on { background: rgba(95, 163, 119, .075); color: var(--strong); }
 .tp-name { font-weight: 520; }
 .tp.on .tp-name { font-weight: 620; }
@@ -399,7 +399,7 @@ html[data-motion="reduced"] .oc-scan i { animation: none; } html[data-motion="re
 .oc-side { --ws-idle: var(--led-idle); --ws-work: var(--run); --ws-attn: #7a2e34; --ws-attn-text: #d98080; }
 .oc-side .oc-env { min-height: 34px; padding: 0 var(--sp-2); gap: var(--sp-3); font-size: 13px; letter-spacing: 0; border-radius: var(--r-1); }
 .oc-side .oc-env-name { font-weight: 600; }
-.oc-side .oc-env:hover { background: rgba(255, 255, 255, .045); box-shadow: none; }
+.oc-side .oc-env:hover { background: rgb(var(--tint) / .045); box-shadow: none; }
 .oc-side .oc-env.on { background: rgba(95, 163, 119, .09); box-shadow: none; color: var(--strong); }
 .oc-side .oc-env.on::before { top: 7px; bottom: 7px; box-shadow: none; }
 .oc-envs { gap: 2px; }
@@ -447,7 +447,7 @@ html[data-motion="reduced"] .wsi, html[data-motion="reduced"] .wsi svg { animati
 .prereq-issue h3 { margin: 0 0 var(--sp-2); font-family: var(--mono); font-size: 12.5px; font-weight: 660; letter-spacing: .04em; color: var(--strong); }
 .prereq-issue p { margin: 0 0 var(--sp-2); overflow-wrap: anywhere; }
 .prereq-issue ol { margin: 0; padding-left: 1.25em; display: flex; flex-direction: column; gap: 2px; }
-.prereq-issue code { font-family: var(--mono); padding: 1px 5px; border-radius: var(--r-1); background: rgba(255, 255, 255, .08); color: var(--strong); }
+.prereq-issue code { font-family: var(--mono); padding: 1px 5px; border-radius: var(--r-1); background: rgb(var(--tint) / .08); color: var(--strong); }
 .prereq-issue a { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .prereq-hint { margin: 0; }
 .prereq-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-3); }

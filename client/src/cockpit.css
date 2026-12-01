@@ -227,7 +227,7 @@
 .tp::before { content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2px; border-radius: 2px; background: var(--brand); transform: scaleY(0); transition: transform var(--dur-3) var(--ease); }
 .tp:hover { background: var(--coal-2); color: var(--strong); }
 .tp.on { background: var(--brand-bg); color: var(--strong); } .tp.on::before { transform: scaleY(1); }
-.tp-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--coal-line); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
+.tp-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--coal-line); box-shadow: inset 0 0 0 1px rgb(var(--tint) / .12); }
 .tp.tone-live .tp-dot { background: var(--ok); box-shadow: none; } .tp.tone-work .tp-dot { background: var(--run); box-shadow: 0 0 6px var(--run); }
 .tp.tone-warn .tp-dot { background: var(--warn); box-shadow: 0 0 6px var(--warn); } .tp.tone-err .tp-dot { background: var(--err); box-shadow: 0 0 6px var(--err); }
 .tp-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }

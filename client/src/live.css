@@ -15,7 +15,7 @@
 .lv-br { color: var(--dim); font: 400 11px var(--mono); text-transform: none; letter-spacing: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .lv-mt { margin: 2px 0 6px; color: var(--text); font: 550 12.5px var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lv-bar { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.lv-bar { height: 4px; border-radius: 2px; background: rgb(var(--tint) / .1); overflow: hidden; }
 .lv-bar > i { display: block; height: 100%; background: var(--st-ok); transition: width var(--dur-3) var(--ease); }
 .lv-steps { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .lv-step { display: flex; align-items: center; gap: 7px; min-width: 0; font: 400 12px var(--sans); color: var(--text); }
@@ -42,7 +42,7 @@
 .lv-msg.err { color: var(--danger-text); }
 .lv-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .lv-f { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 26px; padding: 2px 4px; border-radius: var(--r-2); }
-.lv-f:hover { background: rgba(255, 255, 255, .035); }
+.lv-f:hover { background: rgb(var(--tint) / .035); }
 .lv-mark { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; border: 1px solid currentColor; font: 600 10px/1 var(--mono); }
 .lv-mark.t-ok { color: var(--ok-text); }
 .lv-mark.t-work { color: var(--run-text); }

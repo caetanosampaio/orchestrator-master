@@ -3,6 +3,7 @@ import { useStore } from '../../store.jsx';
 import { usePrefs, useLayoutMode } from '../../hooks.js';
 import { LAYOUT_MODES } from '../../env-view.js';
 import { FONT_RANGE } from '../../prefs.js';
+import { THEMES } from '../../themes.js';
 import { Btn, Icon } from '../ui.jsx';
 import { Row, Switch, Card, Segmented } from './SettingsUi.jsx';
 
@@ -56,11 +57,31 @@ export function LayoutSection() {
   );
 }
 
+/** Os temas, cada um com uma miniatura nas cores dele (themes.css vale também em .thm-prev). Rádios de verdade: as setas trocam o tema, que vale na hora e fica salvo. */
+function ThemePicker({ value, onChange }) {
+  return (
+    <fieldset className="thm-grid" aria-label="Tema do FORGE">
+      {THEMES.map((t) => (
+        <label key={t.id} className="thm">
+          <input type="radio" name="forge-theme" value={t.id} checked={value === t.id} onChange={() => onChange(t.id)} />
+          <span className="thm-prev" data-theme={t.id} aria-hidden="true">
+            <span className="thm-prev-s"><i className="on" /><i /><i /><i /></span>
+            <span className="thm-prev-m"><b /><span /><span /><span className="thm-prev-f"><u /><i /><i /></span></span>
+          </span>
+          <span className="thm-t"><b>{t.name}</b><Icon name="check" size={14} /></span>
+          <span className="thm-h">{t.hint}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 export function AppearanceSection() {
   const [prefs, setPref] = usePrefs();
   return (
+    <>
+    <ThemePicker value={prefs.theme} onChange={(id) => setPref('theme', id)} />
     <Card>
-      <Row title="Tema" hint="Escuro (grafite e preto). Ainda não há outro tema."><span className="oc-pill">Escuro</span></Row>
       <Row title="Animações" hint="Automático segue a preferência do sistema por menos movimento, exceto os ícones de estado dos workspaces, que sempre animam; Reduzidas desliga todas as animações da interface, inclusive esses ícones.">
         <Segmented label="Animações" value={prefs.motion} onChange={(v) => setPref('motion', v)} options={[['auto', 'Automático'], ['reduced', 'Reduzidas']]} />
       </Row>
@@ -69,6 +90,7 @@ export function AppearanceSection() {
         <input type="range" min={FONT_RANGE.min} max={FONT_RANGE.max} step="1" value={prefs.fontSize} onChange={(e) => setPref('fontSize', Number(e.target.value))} aria-label="Tamanho da fonte dos terminais" className="oc-range" />
       </Row>
     </Card>
+    </>
   );
 }
 

@@ -6,7 +6,7 @@
 .lm-bar { position: relative; display: block; height: 4px; background: var(--line-strong); overflow: hidden; }
 .lm-bar u { position: absolute; inset: 0 auto 0 0; display: block; width: 0; transition: width .6s ease, background-color .6s ease; }
 .lm-t { font: 700 11.5px var(--mono); color: var(--dim); font-variant-numeric: tabular-nums; min-width: 2ch; }
-.lm-btn.band-warn .lm-t { color: var(--warn-text, #d1a24c); } .lm-btn.band-crit .lm-t { color: #f06a6a; }
+.lm-btn.band-warn .lm-t { color: var(--warn-text, #d1a24c); } .lm-btn.band-crit .lm-t { color: var(--danger-text, #f06a6a); }
 .lm-sep { flex: none; width: 1px; height: 14px; margin: 0 2px; background: var(--line-strong); }
 .lm-empty .lm-t { color: var(--faint); }
 /* o botão do status global: LED + faixa de limites (os contadores de agentes foram para o painel) */
@@ -23,7 +23,7 @@
 .lm-win-h { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }
 .lm-w-n { font: 600 11px var(--mono); letter-spacing: var(--caps-track); text-transform: uppercase; color: var(--dim); }
 .lm-win-h b { font: 700 20px/1 var(--mono); color: var(--strong); font-variant-numeric: tabular-nums; }
-.lm-win.band-warn .lm-win-h b { color: var(--warn-text, #d1a24c); } .lm-win.band-crit .lm-win-h b { color: #f06a6a; }
+.lm-win.band-warn .lm-win-h b { color: var(--warn-text, #d1a24c); } .lm-win.band-crit .lm-win-h b { color: var(--danger-text, #f06a6a); }
 .lm-track { position: relative; display: block; height: 9px; background: var(--line-strong); overflow: hidden; } .lm-track u { position: absolute; inset: 0 auto 0 0; display: block; transition: width .6s ease, background-color .6s ease; }
 .lm-win p { margin: 5px 0 0; } .lm-win.off { opacity: .7; }
 .lm-note { margin: 0; } .lm-foot { margin: 10px 0 0; }
