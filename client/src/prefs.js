@@ -1,7 +1,9 @@
 // Preferências da interface (nome exibido, isolamento padrão, papel padrão, fonte dos terminais, movimento). A fonte principal é o servidor (db.settings.ui, ver ui-state.js); aqui fica o cache no localStorage:
 // (localStorage; vale por origem, e o Electron muda de porta a cada abertura). Núcleo puro (sem React): o hook usePrefs está em hooks.js. Valores inválidos voltam ao padrão, nunca quebram a tela.
+import { DEFAULT_THEME, themeId } from './themes.js';
+
 const KEY = 'orch.prefs.v1';
-export const DEFAULT_PREFS = Object.freeze({ name: '', isolate: false, role: 'builder', provider: 'claude', autoRestore: true, liveAutoOpen: true, fontSize: 13, motion: 'auto', setupDone: false });
+export const DEFAULT_PREFS = Object.freeze({ name: '', isolate: false, role: 'builder', provider: 'claude', autoRestore: true, liveAutoOpen: true, fontSize: 13, motion: 'auto', theme: DEFAULT_THEME, setupDone: false });
 export const FONT_RANGE = Object.freeze({ min: 11, max: 18 });
 
 /** Aceita qualquer coisa; devolve sempre um objeto completo e válido. */
@@ -17,6 +19,7 @@ export function sanitizePrefs(raw) {
     liveAutoOpen: r.liveAutoOpen !== false, // padrão LIGADO (abre o painel Live quando a equipe começa a trabalhar): só um false explícito desliga
     fontSize: Number.isFinite(fs) ? Math.min(FONT_RANGE.max, Math.max(FONT_RANGE.min, Math.round(fs))) : DEFAULT_PREFS.fontSize,
     motion: r.motion === 'reduced' ? 'reduced' : 'auto',
+    theme: themeId(r.theme),
     setupDone: r.setupDone === true,
   };
 }

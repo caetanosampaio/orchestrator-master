@@ -61,18 +61,18 @@ test('banco sem settings.ui: GET devolve o padrão com persisted=false e NÃO gr
 });
 
 test('PUT grava (parcial) e GET devolve; o disco tem settings.ui', async () => {
-  let r = await put({ fontSize: 16, sidebarCollapsed: true, name: '  Ana  ', role: 'reviewer', isolate: true, motion: 'reduced' }); assert.equal(r.status, 200);
+  let r = await put({ fontSize: 16, sidebarCollapsed: true, name: '  Ana  ', role: 'reviewer', isolate: true, motion: 'reduced', theme: 'marfim' }); assert.equal(r.status, 200);
   const j = await r.json(); assert.equal(j.persisted, true); assert.equal(j.ui.name, 'Ana');
   r = await put({ expandedWorkspaces: { ws_aaaaaaaa: true } }); assert.equal(r.status, 200);
   r = await put({ expandedWorkspaces: { ws_bbbbbbbb: false } }); assert.equal(r.status, 200);
   const g = await (await call('/api/ui')).json();
-  assert.deepEqual(g, { ui: { name: 'Ana', isolate: true, role: 'reviewer', provider: 'claude', autoRestore: true, liveAutoOpen: true, fontSize: 16, motion: 'reduced', setupDone: true, sidebarCollapsed: true, expandedWorkspaces: { ws_aaaaaaaa: true, ws_bbbbbbbb: false } }, persisted: true }, 'campos não enviados ficam; expandidos são mesclados por chave');
+  assert.deepEqual(g, { ui: { name: 'Ana', isolate: true, role: 'reviewer', provider: 'claude', autoRestore: true, liveAutoOpen: true, fontSize: 16, motion: 'reduced', theme: 'marfim', setupDone: true, sidebarCollapsed: true, expandedWorkspaces: { ws_aaaaaaaa: true, ws_bbbbbbbb: false } }, persisted: true }, 'campos não enviados ficam; expandidos são mesclados por chave');
   assert.deepEqual(disk().settings.ui, g.ui);
 });
 
 test('campos inválidos são recusados (400 em pt-BR) e NADA muda', async () => {
   const before = JSON.stringify(disk().settings.ui);
-  const bad = [{ fontSize: 10 }, { fontSize: 19 }, { fontSize: 13.5 }, { fontSize: '14' }, { motion: 'turbo' }, { role: 'Builder' }, { role: 'a'.repeat(21) }, { provider: 'Codex' }, { provider: 7 }, { provider: '' }, { autoRestore: 'sim' }, { autoRestore: 0 }, { liveAutoOpen: 'sim' }, { liveAutoOpen: 1 }, { liveAutoOpen: null }, { isolate: 'sim' }, { sidebarCollapsed: 1 }, { name: 42 }, { name: 'x'.repeat(41) },
+  const bad = [{ theme: 'neon' }, { theme: 7 }, { theme: null }, { theme: '__proto__' }, { fontSize: 10 }, { fontSize: 19 }, { fontSize: 13.5 }, { fontSize: '14' }, { motion: 'turbo' }, { role: 'Builder' }, { role: 'a'.repeat(21) }, { provider: 'Codex' }, { provider: 7 }, { provider: '' }, { autoRestore: 'sim' }, { autoRestore: 0 }, { liveAutoOpen: 'sim' }, { liveAutoOpen: 1 }, { liveAutoOpen: null }, { isolate: 'sim' }, { sidebarCollapsed: 1 }, { name: 42 }, { name: 'x'.repeat(41) },
     { expandedWorkspaces: [] }, { expandedWorkspaces: { 'ws bad!': true } }, { expandedWorkspaces: { ws_aaaaaaaa: 'sim' } }, { fontSize: 15, motion: 'turbo' }];
   for (const b of bad) { const r = await put(b); assert.equal(r.status, 400, JSON.stringify(b)); assert.match((await r.json()).error, /deve|só aceita/); }
   for (const body of [[], 'texto', null]) assert.equal((await put(body)).status, 400);
@@ -97,7 +97,7 @@ test('exige Origin válido (mesma checagem das demais rotas) e workspace removid
 
 test('banco com settings.ui corrompido à mão não derruba nada: GET devolve o que for válido', async () => {
   const keep = db.settings.ui;
-  db.settings.ui = { fontSize: 'enorme', motion: 7, role: 'X', name: 3, expandedWorkspaces: 'x', sidebarCollapsed: 'sim' };
+  db.settings.ui = { fontSize: 'enorme', motion: 7, theme: 'neon', role: 'X', name: 3, expandedWorkspaces: 'x', sidebarCollapsed: 'sim' };
   const j = await (await call('/api/ui')).json(); assert.deepEqual(j.ui, { ...U.DEFAULT_UI, setupDone: true }); assert.equal(j.persisted, true);
   db.settings.ui = 'texto'; assert.deepEqual((await (await call('/api/ui')).json()).ui, { ...U.DEFAULT_UI, setupDone: true });
   db.settings.ui = keep;
@@ -107,7 +107,7 @@ test('falha de gravação: 500 em pt-BR, estado em memória exatamente como ante
   const before = JSON.stringify(db.settings);
   fs.mkdirSync(path.join(dataDir, 'db.json.tmp')); // EISDIR: erro real, não transitório
   try {
-    const r = await put({ fontSize: 18, sidebarCollapsed: false }); assert.equal(r.status, 500); assert.match((await r.json()).error, /nada foi alterado/);
+    const r = await put({ fontSize: 18, theme: 'brasa', sidebarCollapsed: false }); assert.equal(r.status, 500); assert.match((await r.json()).error, /nada foi alterado/);
     assert.equal(JSON.stringify(db.settings), before);
   } finally { fs.rmSync(path.join(dataDir, 'db.json.tmp'), { recursive: true, force: true }); }
   const fresh = { settings: {}, workspaces: [] }; // sem settings.ui antes: a falha também não deixa o campo criado
@@ -137,12 +137,12 @@ test('servidor real: preferências sobrevivem à reinicialização (em outra por
   try {
     assert.deepEqual(await (await s.api('/api/ui')).json(), { ui: U.DEFAULT_UI, persisted: false }, 'banco antigo: padrão, sem erro');
     assert.equal((await s.api('/api/state')).status, 200, 'o restante do servidor segue normal');
-    assert.equal((await s.api('/api/ui', 'PUT', { fontSize: 17, sidebarCollapsed: true, name: 'Bia', role: 'scout' })).status, 200);
+    assert.equal((await s.api('/api/ui', 'PUT', { fontSize: 17, theme: 'crepusculo', sidebarCollapsed: true, name: 'Bia', role: 'scout' })).status, 200);
   } finally { await s.stop(); }
   s = await bootReal(dir); // outra porta = outra origem: o localStorage seria outro, o servidor é o mesmo
   try {
     const g = await (await s.api('/api/ui')).json();
-    assert.equal(g.persisted, true); assert.deepEqual({ f: g.ui.fontSize, c: g.ui.sidebarCollapsed, n: g.ui.name, r: g.ui.role }, { f: 17, c: true, n: 'Bia', r: 'scout' });
+    assert.equal(g.persisted, true); assert.deepEqual({ f: g.ui.fontSize, t: g.ui.theme, c: g.ui.sidebarCollapsed, n: g.ui.name, r: g.ui.role }, { f: 17, t: 'crepusculo', c: true, n: 'Bia', r: 'scout' });
     assert.equal((await s.api('/api/state')).status, 200);
     assert.equal(((await (await s.api('/api/state')).json()).settings.ui).fontSize, 17, 'também visível em /api/state.settings');
   } finally { await s.stop(); }
