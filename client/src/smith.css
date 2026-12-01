@@ -68,14 +68,14 @@
   .gm-recs { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; } .gm-recs div:nth-child(3) { padding-left: 0; border-left: 0; }
 }
 
-/* ---------- barra lateral: um cartão discreto com o nível e o ferreiro; o clique abre o painel acima dele, por cima da lista de workspaces ---------- */
-.fx-smith-wrap { position: relative; display: flex; justify-content: flex-start; flex: none; }
-.fx-smith { position: relative; display: block; margin: 0 0 8px; padding: 17px 8px 4px 2px; border: 1px solid var(--line, rgba(255, 255, 255, .07)); border-radius: 10px; background: rgba(255, 255, 255, .015); cursor: pointer; text-align: left; transition: background-color .15s, border-color .15s; }
-.fx-smith-lv { position: absolute; top: 6px; left: 50px; color: var(--faint, #858585); font: 450 10.5px/1 var(--sans, system-ui); white-space: nowrap; transition: opacity .25s; } /* acima da cabeça dele, um pouco à direita */
+/* ---------- barra lateral: uma faixa de borda a borda (encosta na divisória e no rodapé) com o nível e o ferreiro; o clique abre o painel acima dele, por cima da lista de workspaces ---------- */
+.fx-smith-wrap { position: relative; flex: none; margin: 0 -8px; } /* -8px: anula o recuo lateral de .fx-side, como no rodapé */
+.fx-smith { position: relative; display: block; width: 100%; padding: 17px 10px 4px; border: 0; border-top: 1px solid var(--line, rgba(255, 255, 255, .07)); border-radius: 0; background: rgba(255, 255, 255, .015); cursor: pointer; text-align: left; transition: background-color .15s; }
+.fx-smith-lv { position: absolute; top: 6px; left: 58px; color: var(--faint, #858585); font: 450 10.5px/1 var(--sans, system-ui); white-space: nowrap; transition: opacity .25s; } /* acima da cabeça dele, um pouco à direita */
 .fx-smith-lv b { color: var(--strong, #f3f3f3); font-weight: 560; font-variant-numeric: tabular-nums; }
-.fx-smith:hover { border-color: var(--line-strong, rgba(255, 255, 255, .12)); background: rgba(255, 255, 255, .03); }
-.fx-smith:focus-visible { outline: 2px solid var(--focus, rgba(255, 255, 255, .55)); outline-offset: 1px; }
-.fx-smith-pop { position: absolute; bottom: calc(100% + 4px); left: 0; right: 0; z-index: 30; padding: 14px 16px 12px; border-radius: 12px; background: var(--raise, #2a2a2a); box-shadow: var(--shadow-pop, 0 18px 48px -12px rgba(0, 0, 0, .6)); animation: gm-in .16s var(--ease, ease) both; }
+.fx-smith:hover { background: rgba(255, 255, 255, .03); }
+.fx-smith:focus-visible { outline: 2px solid var(--focus, rgba(255, 255, 255, .55)); outline-offset: -2px; }
+.fx-smith-pop { position: absolute; bottom: calc(100% + 4px); left: 8px; right: 8px; z-index: 30; padding: 14px 16px 12px; border-radius: 12px; background: var(--raise, #2a2a2a); box-shadow: var(--shadow-pop, 0 18px 48px -12px rgba(0, 0, 0, .6)); animation: gm-in .16s var(--ease, ease) both; }
 .sp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: var(--strong, #fff); font-size: 13px; font-weight: 560; }
 .sp-head em { flex: none; color: var(--faint, #858585); font-style: normal; font-weight: 400; font-size: 12px; }
 .sp-total { display: flex; align-items: baseline; gap: 7px; margin: 12px 0 11px; }

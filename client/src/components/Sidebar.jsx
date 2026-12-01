@@ -117,7 +117,7 @@ export const HomeIcon = () => <svg width={15} height={15} viewBox="0 0 24 24" fi
  * (Início, Missões, Terminais, Sessões) e os WORKSPACES em cartões, cada um com os seus terminais aninhados (glifo de estado em tempo real, agente, modelo e tempo).
  * Embaixo, as Configurações e "Arquivos" (abrir, trocar ou adicionar workspace). Em telas estreitas vira uma gaveta modal. Tudo vem de /api/state e /api/terminals.
  */
-/** O ferreiro na barra lateral, acima do rodapé: um cartão pequeno no canto esquerdo, com ele (na roupa do nível escolhido) e o nível atual acima da cabeça, animado conforme o que acontece no Cockpit — martela enquanto há tokens sendo gastos,
+/** O ferreiro na barra lateral, acima do rodapé: uma faixa de borda a borda, com ele à esquerda (na roupa do nível escolhido) e o nível atual acima da cabeça, animado conforme o que acontece no Cockpit — martela enquanto há tokens sendo gastos,
  * fica em pé quando eles param, comemora quando um trabalho termina, cochila se nada acontece, e mostra "!" quando um agente espera você
  * (os estados em smith.js > liveMood; o desenho em pixel-smith.js). O clique faz ele comemorar e abre o painel (SmithPanel: nível, tokens e os workspaces gastando agora);
  * Esc ou clique fora fecha. Quando sobe de nível, a luz cai sobre ele com o número (SmithLevelUp), uma vez só: o nível já mostrado fica no servidor. */
