@@ -1,73 +1,38 @@
 import React from 'react';
-import { AiLogo } from '../components/ui/Icon.jsx';
-import { Reveal, SectionHeading } from '../components/ui/motion.jsx';
-import { EFFORTS, MODELS, TASKS } from './router/routes.js';
+import PixelIcon from '../components/ui/PixelIcon.jsx';
+import { Chapter, Reveal, SectionHeading } from '../components/ui/motion.jsx';
+import { caveScene } from '../pixel/scenes/inside.js';
+import { Briefing, Schedule } from './demos/Missions.jsx';
 import FlowDemo from './flows/FlowDemo.jsx';
 
-/** Algumas linhas da tabela de rotas de fábrica (routes.js), para mostrar a ideia sem a tabela inteira. */
-const SAMPLE = ['fix-bug', 'find-cause', 'write-tests', 'security', 'make-page', 'review-text'].map((id) => TASKS.find((t) => t.id === id));
-const MODEL = Object.fromEntries(MODELS.map((m) => [m.id, m]));
-const FACTS = [['16', 'tipos de tarefa com rota pronta'], ['12', 'etapas por fluxo, com dependências'], ['4', 'etapas em paralelo, no máximo']];
+/** O que uma missão faz (server/flows.js, flow-verify.js, flow-schedule.js, flow-push.js e o briefing do Planejador). */
+const FACTS = [
+  ['gem', 'Até 12 etapas, 4 em paralelo', 'Cada uma com papel, IA, modelo e esforço próprios, num terminal real e numa cópia própria do código.'],
+  ['scroll', 'Nasce de um briefing', 'Converse com o Planejador: ele lê o projeto e propõe a missão. Só vira missão quando você confirma.'],
+  ['shield', 'Verifica antes de integrar', 'Seu comando de verificação roda antes. Não passou, nada é integrado. A integração automática você liga ou desliga.'],
+  ['bell', 'Roda na hora marcada', 'Automações a cada tantas horas, todo dia ou nos dias da semana que você escolher, com o FORGE aberto.'],
+];
 
-function Effort({ level }) {
-  return (
-    <span aria-hidden="true" className="flex gap-0.5">
-      {[1, 2, 3, 4, 5].map((i) => <i key={i} className={`h-2 w-1 rounded-sm ${i <= level ? 'bg-fg-3' : 'bg-white/10'}`} />)}
-    </span>
-  );
-}
-
-/**
- * Rotas e fluxos numa seção só (antes eram "Quem faz cada tarefa" e "Fluxos"): uma amostra da tabela de rotas que o Maestro
- * consulta e, embaixo, um fluxo em etapas rodando (FlowDemo), com o ferreiro na entrega.
- */
+/** Missões, na caverna de cristais: uma missão em etapas rodando, o briefing com o Planejador e a automação. */
 export default function Routing() {
   return (
-    <section id="fluxos" aria-labelledby="fluxos-title" className="section">
+    <Chapter id="missoes" labelledBy="missoes-title" scene={caveScene} className="!pb-40" style={{ '--hot': '#8ff0f0' }}>
       <div className="wrap">
-        <div className="grid items-end gap-10 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
-          <SectionHeading kicker="Rotas e fluxos" id="fluxos-title"
-            title={<>Cada tarefa com <span className="text-molten">a IA certa.</span></>}
-            sub="Antes de delegar, o Maestro consulta a tabela de rotas: cada tipo de tarefa já tem IA, modelo e esforço. Para trabalhos maiores, monte um fluxo em etapas e rode quando quiser." />
-
-          <Reveal delay={0.08}>
-            <div className="overflow-hidden rounded-2xl border border-white/[.08] bg-ink-850/70">
-              <ul aria-label="Exemplos da tabela de rotas de fábrica">
-                {SAMPLE.map((t) => {
-                  const m = MODEL[t.to];
-                  const [effLabel, effLevel] = EFFORTS[t.effort];
-                  return (
-                    <li key={t.id} className="flex items-center gap-3 border-b border-white/[.05] px-4 py-2.5 text-[14px] last:border-b-0">
-                      <span className="min-w-0 flex-1 truncate text-fg-2">{t.label}</span>
-                      <span className="inline-flex w-[150px] shrink-0 items-center gap-1.5 text-[13px] text-fg">
-                        <AiLogo id={m.ai} className="size-3.5" />{m.ai === 'codex' ? 'Codex' : m.name}
-                      </span>
-                      <span className="hidden w-[92px] shrink-0 items-center gap-2 font-mono text-[11px] text-fg-4 sm:flex">
-                        <Effort level={effLevel} />{effLabel}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="border-t border-white/[.06] bg-white/[.02] px-4 py-2.5 font-mono text-[11.5px] text-fg-4">padrão de fábrica · você muda qualquer linha</p>
-            </div>
-          </Reveal>
-        </div>
-
-        <Reveal delay={0.1} className="mt-12 md:mt-16">
-          <FlowDemo />
-        </Reveal>
-
-        <dl className="mt-8 grid gap-6 sm:grid-cols-3">
-          {FACTS.map(([n, label]) => (
-            <div key={label} className="border-l border-white/[.08] pl-4">
-              <dt className="sr-only">{label}</dt>
-              <dd className="text-[32px] font-[640] leading-none tracking-[-.04em] text-fg">{n}</dd>
-              <dd className="mt-1.5 text-[13.5px] text-fg-3">{label}</dd>
-            </div>
+        <SectionHeading center icon="gem" kicker="Missões" id="missoes-title"
+          title={<span className="t-hard">Trabalhos grandes viram <span className="text-molten">missões.</span></span>}
+          sub="Etapas com dependências, cada uma com papel, IA, modelo e esforço, rodando em terminais reais. Escolha um exemplo e rode." />
+        <Reveal delay={0.08} className="mt-12"><FlowDemo /></Reveal>
+        <div className="mt-10 grid gap-8 lg:grid-cols-2"><Reveal><Briefing /></Reveal><Reveal delay={0.06}><Schedule /></Reveal></div>
+        <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {FACTS.map(([icon, t, d], i) => (
+            <Reveal as="li" key={t} delay={i * 0.06} className="panel p-5">
+              <PixelIcon name={icon} size={48} />
+              <h3 className="mt-3 text-[28px]">{t}</h3>
+              <p className="mt-1.5 text-[14.5px] text-fg-2">{d}</p>
+            </Reveal>
           ))}
-        </dl>
+        </ul>
       </div>
-    </section>
+    </Chapter>
   );
 }

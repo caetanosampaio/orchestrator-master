@@ -50,8 +50,8 @@ export function ForgeSmith({ className = 'size-40', strokeWidth = 1.25 }) {
 export function Brand({ href = '#topo', label = 'FORGE, início' }) {
   return (
     <a href={href} aria-label={label} className="group inline-flex items-center gap-2.5 no-underline">
-      <span aria-hidden="true" className="block size-8 transition-transform duration-300 group-hover:-rotate-6 [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: APP_ICON }} />
-      <span className="text-[15px] font-[650] tracking-[.08em] text-fg">FORGE</span>
+      <span aria-hidden="true" className="block size-9 [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: APP_ICON }} />
+      <span className="t-soft font-pixel text-[34px] font-[700] leading-none text-fg">FORGE</span>
     </a>
   );
 }

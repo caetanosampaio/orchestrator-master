@@ -63,7 +63,7 @@ function AgentGlyph({ st }) {
 }
 
 function Sidebar({ agents, mood, burst }) {
-  const NAVI = [['grid', 'Início'], ['flow', 'Fluxos'], ['route', 'Quem faz cada tarefa'], ['users', 'Equipes']];
+  const NAVI = [['grid', 'Início'], ['flow', 'Missões'], ['route', 'Quem faz cada tarefa'], ['users', 'Equipes']];
   const working = IDS.filter((id) => agents[id] === 'work').length;
   return (
     <aside aria-hidden="true" className="hidden w-[228px] shrink-0 flex-col gap-3 border-r border-white/[.06] bg-ink-950/40 p-3 lg:flex">
@@ -336,11 +336,11 @@ export default function AppDemo() {
   return (
     <figure ref={rootRef} className={`relative m-0 ${inView ? '' : 'fx-paused'}`}
       aria-label="Demonstração simulada do FORGE: você pede um cupom de desconto, o Maestro planeja em 4 tarefas, você aprova, três agentes de IAs diferentes trabalham em paralelo em cópias isoladas, um revisor de outra IA confere e você decide integrar na main.">
-      <div className="overflow-hidden rounded-2xl border border-white/10 bg-ink-900 shadow-[0_1px_0_rgb(255_255_255/.05)_inset,0_50px_120px_-40px_rgb(0_0_0/.9)]">
+      <div className="pix wood dark-scope bg-ink-900">
         {/* barra de título com as abas abertas */}
         <div className="flex h-10 items-center gap-3 border-b border-white/[.06] bg-ink-950/70 px-3.5">
           <span className="flex gap-1.5" aria-hidden="true"><i className="size-2.5 rounded-full bg-white/[.16]" /><i className="size-2.5 rounded-full bg-white/[.11]" /><i className="size-2.5 rounded-full bg-white/[.07]" /></span>
-          <span className="font-mono text-[12px] text-fg-3">FORGE</span>
+          <span className="font-pixel text-[23px] text-ember-300">FORGE</span>
           <div aria-hidden="true" className="ml-2 flex min-w-0 items-center gap-1 overflow-hidden text-[12px]">
             <span className="flex items-center gap-1.5 rounded-md bg-white/[.07] px-2.5 py-1 text-fg"><AiLogo id="claude" className="size-3.5" />Maestro{s.agents.maestro === 'work' && <Spinner active className="text-[11px]" />}</span>
             <span className="hidden items-center gap-1.5 px-2.5 py-1 text-fg-3 sm:flex"><AiLogo id="claude" className="size-3.5" />construtor-a1</span>

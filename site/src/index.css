@@ -1,40 +1,48 @@
-/* Site do FORGE: Tailwind 4 com os tokens da marca. Grafite do app (client/src/forge.css) como base e creme/areia como destaque,
-   sem brilho nem neon: o site é sóbrio e deixa o produto (terminais e ferreiro) aparecer. Cores de ESTADO (executando, aguardando, concluído, falha)
-   continuam as mesmas do app e sempre vêm com texto. */
+/* Site do FORGE em pixel art: Tailwind 4 com as cores do mundo pintado em src/pixel (índigo da noite, luar e o ouro do fogo).
+   Nada é arredondado nem borrado: molduras em degraus, sombras duras e tipografia de pixel nos títulos. As cores de ESTADO (executando, aguardando,
+   concluído, falha) continuam as do app e sempre vêm com texto. Textos corridos ficam em Geist, para ler bem. */
 @import "tailwindcss";
 /* O ferreiro em pixel art: o mesmo estilo do app (classe .smith-px). */
 @import "@forge/smith.css";
 
+/* um peso só; a faixa declarada evita o negrito falso do navegador */
+@font-face { font-family: 'Jersey 10'; src: url('/assets/fonts/jersey-10.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
 @font-face { font-family: 'Geist'; src: url('/assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: 'Geist Mono'; src: url('/assets/fonts/geist-mono.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 
 @theme {
   --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-pixel: 'Jersey 10', 'Geist', system-ui, sans-serif;
 
-  /* grafite (do mais fundo ao mais claro) */
-  --color-ink-950: #0b0a09;
-  --color-ink-900: #121110;
-  --color-ink-850: #171615;
-  --color-ink-800: #1c1b1a;
-  --color-ink-700: #242322;
-  --color-ink-600: #2e2d2b;
-  --color-ink-500: #3a3836;
-  --color-fg: #f4f2ee;        /* títulos */
-  --color-fg-2: #d6d3ce;      /* texto */
-  --color-fg-3: #a29e98;      /* texto secundário */
-  --color-fg-4: #8f8b85;      /* notas (>= 4,5:1 sobre o grafite) */
-  --color-paper: #efebe2;     /* papel da logo do ferreiro */
-  --color-paper-ink: #161514;
+  /* tudo em ângulo reto: os cantos são desenhados em degraus (.pix) */
+  --radius-xs: 0; --radius-sm: 0; --radius-md: 0; --radius-lg: 0; --radius-xl: 0; --radius-2xl: 0; --radius-3xl: 0;
 
-  /* destaque do site: escala do papel da logo (creme -> areia). O nome "ember" ficou do laranja antigo, para não mexer em
-     todas as seções; o calor de verdade fica só no ferreiro e nas cores de estado. */
-  --color-ember-200: #f4f1ea;
-  --color-ember-300: #e4ddd0;
-  --color-ember-400: #cbc2b2;
-  --color-ember-500: #a99f8e;
-  --color-ember-600: #857c6d;
-  --color-ember-700: #5f584d;
+  /* índigo (do mais fundo ao mais claro) */
+  --color-ink-950: #0d0920;
+  --color-ink-900: #140f2c;
+  --color-ink-850: #1a1438;
+  --color-ink-800: #221a47;
+  --color-ink-700: #2c2258;
+  --color-ink-600: #3a2d70;
+  --color-ink-500: #4c3c8a;
+  --color-fg: #fff6e0;
+  --color-fg-2: #eadff2;
+  --color-fg-3: #c3b5dc;
+  --color-fg-4: #a698c6;
+  --color-paper: #ffc95c;       /* a ação principal: ouro */
+  --color-paper-ink: #2a0f2e;
+  --color-parch: #1d1640;       /* a placa noturna (antes, pergaminho) */
+  --color-parch-2: #3a2d70;
+  --color-edge: #140d26;        /* o contorno de tudo */
+
+  /* o amanhecer, do creme ao magenta */
+  --color-ember-200: #fff0ae;
+  --color-ember-300: #ffdc7e;
+  --color-ember-400: #ffbf63;
+  --color-ember-500: #ff9f66;
+  --color-ember-600: #ee7f76;
+  --color-ember-700: #a54d93;
 
   /* estado (iguais ao app) */
   --color-st-work: #e3b341;
@@ -47,95 +55,88 @@
   --color-claude: #d97757;
   --color-codex: #3fe0bd;
 
-  --ease-forge: cubic-bezier(.2, .8, .2, 1);
+  --ease-forge: steps(5, end);
 
-  --animate-shimmer: shimmer 3.2s linear infinite;
   --animate-marquee: marquee var(--marquee-dur, 40s) linear infinite;
-  --animate-beam: beam-spin var(--beam-dur, 9s) linear infinite;
-  --animate-float: float 6s ease-in-out infinite;
-  --animate-pulse-ring: pulse-ring 1.6s ease-out infinite;
-  --animate-breathe: breathe 2.2s ease-in-out infinite;
+  --animate-breathe: breathe 1.6s steps(1, end) infinite;
   --animate-blink: blink 1.05s steps(1, end) infinite;
-  --animate-aurora: aurora 18s ease-in-out infinite alternate;
-  --animate-sheen: sheen 2.8s ease-in-out infinite;
-
-  @keyframes shimmer { from { background-position: 0% 50%; } to { background-position: -200% 50%; } }
   @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-  @keyframes beam-spin { to { --beam-angle: 360deg; } }
-  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-  @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 55%, transparent); } 80%, 100% { box-shadow: 0 0 0 7px transparent; } }
-  @keyframes breathe { 50% { opacity: .4; } }
+  @keyframes breathe { 50% { opacity: .35; } }
   @keyframes blink { 50% { opacity: 0; } }
-  @keyframes aurora { 0% { transform: translate3d(-6%, -4%, 0) scale(1); } 50% { transform: translate3d(5%, 3%, 0) scale(1.12); } 100% { transform: translate3d(-2%, 6%, 0) scale(.95); } }
-  @keyframes sheen { 0%, 55% { transform: translateX(-120%) skewX(-18deg); } 100% { transform: translateX(220%) skewX(-18deg); } }
 }
-
-/* ângulo animável para as bordas em feixe (BorderBeam) */
-@property --beam-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
 
 @layer base {
   html { color-scheme: dark; scroll-behavior: smooth; scroll-padding-top: 84px; -webkit-text-size-adjust: 100%; }
-  body { @apply bg-ink-900 text-fg-2 font-sans antialiased; font-size: 16px; line-height: 1.55; letter-spacing: -.005em; overflow-x: hidden; }
-  h1, h2, h3, h4 { @apply text-fg; letter-spacing: -.03em; line-height: 1.06; font-weight: 620; }
-  ::selection { background: rgb(239 235 226 / .22); color: var(--color-fg); }
-  :focus-visible { outline: 2px solid var(--color-ember-300); outline-offset: 2px; border-radius: 6px; }
+  body { @apply bg-ink-950 text-fg-2 font-sans antialiased; font-size: 16px; line-height: 1.55; overflow-x: hidden; }
+  h1, h2, h3, h4 { @apply text-fg font-pixel; line-height: 1; font-weight: 400; letter-spacing: .01em; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  ::selection { background: #ffdc7e; color: #2a0f2e; }
+  :focus-visible { outline: 3px solid var(--color-ember-300); outline-offset: 3px; }
   button { cursor: pointer; }
 }
 
 @layer components {
-  .wrap { @apply mx-auto w-full max-w-[1200px] px-4 md:px-8; }
+  .wrap { @apply relative mx-auto w-full max-w-[1200px] px-4 md:px-8; }
   .section { @apply relative py-24 md:py-32; }
-  .kicker { @apply inline-flex items-center gap-2 font-mono text-[12px] uppercase tracking-[.14em] text-fg-3; }
-  .lede { @apply text-fg-3 text-[17px] md:text-[18px] leading-relaxed; }
-  .mono { @apply font-mono; }
+  .lede { @apply text-[17px] leading-relaxed text-fg-2 md:text-[18px]; }
+  .text-molten { color: var(--hot, #ffdc7e); }
 
-  /* palavra em destaque nos títulos: tom mais suave e estático (sem gradiente nem brilho correndo) */
-  .text-molten { color: #aaa49a; }
-  /* texto metálico frio (títulos) */
-  .text-steel {
-    background: linear-gradient(180deg, #ffffff 0%, #e9e6e0 45%, #9d9890 100%);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
+  /* ---------- molduras ---------- */
+  /* contorno em degraus: quatro sombras duras deixam os cantos "mordidos" */
+  .pix { --p: 4px; --e: var(--color-edge); position: relative; box-shadow: 0 calc(var(--p) * -1) 0 0 var(--e), 0 var(--p) 0 0 var(--e), calc(var(--p) * -1) 0 0 0 var(--e), var(--p) 0 0 0 var(--e); margin: var(--p); }
+  .pix-sm { --p: 2px; }
+  .wood { --e: #85503a; outline: 4px solid #140d26; outline-offset: 4px; }
+  /* painel escuro: contorno, fio de ouro por dentro e chanfro */
+  .panel { --color-fg: #fff6e0; --color-fg-2: #eadff2; --color-fg-3: #c3b5dc; --color-fg-4: #a698c6; --color-ember-200: #fff0ae; --color-ember-300: #ffdc7e; color: var(--color-fg-2); position: relative; margin: 4px; background: var(--color-ink-850);
+    box-shadow: 0 -4px 0 0 var(--color-edge), 0 4px 0 0 var(--color-edge), -4px 0 0 0 var(--color-edge), 4px 0 0 0 var(--color-edge), inset 0 0 0 3px #7a5a3c, inset 0 3px 0 3px #d39a5d55, 0 12px 0 0 #0d092066; }
+  /* placa noturna: índigo com fio de luar */
+  .parch { position: relative; margin: 4px; background: var(--color-parch);
+    box-shadow: 0 -4px 0 0 var(--color-edge), 0 4px 0 0 var(--color-edge), -4px 0 0 0 var(--color-edge), 4px 0 0 0 var(--color-edge), inset 0 0 0 3px var(--color-parch-2), inset 0 3px 0 3px #6f7fc044, inset 0 -8px 0 0 #140f30, 0 12px 0 0 #05041455; }
+  /* placas e capítulos usam as mesmas cores de texto claras */
+  .light { --color-fg: #fff6e0; --color-fg-2: #e4dcf4; --color-fg-3: #bdb2dc; --color-fg-4: #a698c6; --color-ember-200: #fff0ae; --color-ember-300: #ffdc7e; --hot: #ffdc7e; color: var(--color-fg-2); }
+
+  /* dentro do claro, as demonstrações do app continuam escuras */
+  .dark-scope { --color-fg: #fff6e0; --color-fg-2: #eadff2; --color-fg-3: #c3b5dc; --color-fg-4: #a698c6; --color-ember-200: #fff0ae; --color-ember-300: #ffdc7e; --hot: #ffdc7e; color: var(--color-fg-2); }
+
+  /* título com sombra dura */
+  .t-hard, .t-title { text-shadow: 3px 3px 0 var(--color-edge); }
+  .t-hero { text-shadow: 4px 0 0 #0a0926, -4px 0 0 #0a0926, 0 4px 0 #0a0926, 0 -4px 0 #0a0926, 4px 4px 0 #0a0926, 0 9px 0 #273078; }
+  .t-soft { text-shadow: 2px 0 0 #140d26, -2px 0 0 #140d26, 0 2px 0 #140d26, 0 -2px 0 #140d26, 1px 1px 0 #140d26, -1px 1px 0 #140d26, 1px -1px 0 #140d26, -1px -1px 0 #140d26; }
+
+  /* o capítulo do dia, em cima de cada título */
+  .kicker { @apply inline-flex items-center gap-2.5 self-start px-3 py-0.5 font-pixel text-[21px] text-[#fff6e0]; background: var(--color-ink-900); box-shadow: 0 -3px 0 0 var(--color-edge), 0 3px 0 0 var(--color-edge), -3px 0 0 0 var(--color-edge), 3px 0 0 0 var(--color-edge), inset 0 -3px 0 0 #3a2d70; margin: 3px; }
+
+  /* a viga entre um capítulo e outro */
+  .beam-line { position: absolute; inset: 0 0 auto; z-index: 2; height: 20px; pointer-events: none; background:
+    linear-gradient(#140d26 0 4px, #ffdc9a 4px 6px, #d39a5d 6px 10px, #85503a 10px 14px, #140d26 14px 18px, #140d2655 18px);
   }
-
-  /* cartão de vidro escuro com contorno de 1px */
-  .glass { background: linear-gradient(180deg, rgb(255 255 255 / .045), rgb(255 255 255 / .015)); border: 1px solid rgb(255 255 255 / .08); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-  .panel { @apply rounded-2xl border border-white/[.08] bg-ink-850/90; box-shadow: 0 1px 0 rgb(255 255 255 / .04) inset, 0 30px 80px -30px rgb(0 0 0 / .7); }
+  .beam-line::after { content: ''; position: absolute; inset: 5px 0 auto; height: 8px; background: repeating-linear-gradient(90deg, #140d26 0 2px, transparent 2px 116px, #42242a 116px 118px, #ffdc7e 118px 124px, #42242a 124px 126px); }
 
   /* pontos de estado */
-  .dot { @apply inline-block size-2 shrink-0 rounded-full bg-st-idle; }
-  .dot-work { @apply bg-st-work text-st-work animate-pulse-ring; }
+  .dot { @apply inline-block size-2 shrink-0 bg-st-idle; }
+  .dot-work { @apply bg-st-work animate-breathe; }
   .dot-wait { @apply bg-st-wait animate-breathe; }
   .dot-ok { @apply bg-st-ok; }
   .dot-err { @apply bg-st-err; }
   .dot-idle { @apply bg-st-idle; }
 
-  /* borda em feixe: um fio claro e discreto que percorre o contorno (só nos terminais "trabalhando" das demos) */
-  .beam { position: relative; isolation: isolate; }
-  .beam::before {
-    content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1;
-    background: conic-gradient(from var(--beam-angle), transparent 0 74%, var(--beam-color, rgb(255 255 255 / .32)) 84%, transparent 92%);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-    animation: var(--animate-beam);
-  }
+  .bg-dots { background-image: conic-gradient(from 90deg at 2px 2px, transparent 90deg, rgb(255 255 255 / .05) 0); background-size: 24px 24px; }
+  .mask-fade-x { mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
 
-  /* fundo pontilhado/grade com máscara radial */
-  .bg-grid { background-image: linear-gradient(rgb(255 255 255 / .05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .05) 1px, transparent 1px); background-size: 56px 56px; }
-  .bg-dots { background-image: radial-gradient(rgb(255 255 255 / .09) 1px, transparent 1px); background-size: 22px 22px; }
-  .mask-radial { mask-image: radial-gradient(ellipse 60% 55% at 50% 40%, #000 20%, transparent 75%); -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 40%, #000 20%, transparent 75%); }
-  .mask-fade-x { mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+  /* estandarte de uma IA: pano com ponta, balançando em passos */
+  .pennant { clip-path: polygon(0 0, 100% 0, 100% 84%, 92% 84%, 92% 88%, 82% 88%, 82% 92%, 70% 92%, 70% 96%, 58% 96%, 58% 100%, 42% 100%, 42% 96%, 30% 96%, 30% 92%, 18% 92%, 18% 88%, 8% 88%, 8% 84%, 0 84%); transform-origin: 50% 0; animation: sway 3.2s steps(6, end) infinite alternate; }
+  @keyframes sway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
 
-  /* ruído fino por cima de tudo, para tirar o "plástico" dos gradientes */
-  .grain::after {
-    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 100; opacity: .045; mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  }
-
-  .skip { @apply absolute left-3 -top-12 z-[200] rounded-md bg-paper px-3.5 py-2.5 font-semibold text-paper-ink no-underline focus:top-3; }
+  .skip { @apply absolute left-3 -top-16 z-[200] bg-paper px-3.5 py-2.5 font-semibold text-paper-ink no-underline focus:top-3; }
   .sr-only-svg { position: absolute; width: 0; height: 0; overflow: hidden; }
 }
 
-/* com movimento reduzido, tudo parado (o ferreiro cuida disso sozinho: smith-player.js) */
+/* fora das camadas, para vencer os utilitários: nada redondo, nada borrado */
+.pixel { image-rendering: pixelated; }
+.rounded-full { border-radius: 0; }
+
+/* com movimento reduzido, tudo parado (as cenas e o ferreiro cuidam disso sozinhos) */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .text-molten, .beam::before, .dot-work, .dot-wait, [class*="animate-"] { animation: none !important; }
+  .pennant, .dot-work, .dot-wait, [class*="animate-"] { animation: none !important; }
 }

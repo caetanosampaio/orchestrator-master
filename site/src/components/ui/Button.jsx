@@ -1,36 +1,32 @@
 import React from 'react';
 
 /**
- * Botões do site, sóbrios (sem glow, sem brilho correndo):
- *  - `molten`: a ação principal, creme sólido com texto grafite (o nome ficou do laranja antigo);
- *  - `primary`: o mesmo papel claro;
- *  - `ghost`: vidro com contorno;
- *  - `link`: texto mono sublinhado.
- * Com `href` vira <a>; sem, <button type="button">. `size`: sm | md | lg.
+ * Botões de pixel: contorno em degraus, chanfro claro em cima e escuro embaixo; ao apertar, afundam.
+ *  - `molten` / `primary`: a ação principal, ouro;
+ *  - `ghost`: índigo com fio claro;
+ *  - `paper`: pergaminho (sobre cenas claras).
+ * Com `href` vira <a>; sem, <button type="button">. `size`: xs | sm | md | lg.
  */
 const SIZES = {
-  xs: 'h-8 px-3 text-[13px] gap-1.5 rounded-lg',
-  sm: 'h-9 px-3.5 text-[14px] gap-2 rounded-lg',
-  md: 'h-11 px-5 text-[15px] gap-2 rounded-xl',
-  lg: 'h-13 px-7 text-[16px] gap-2.5 rounded-xl',
+  xs: 'h-9 px-3 text-[20px] gap-1.5',
+  sm: 'h-11 px-4 text-[23px] gap-2',
+  md: 'h-13 px-5 text-[26px] gap-2',
+  lg: 'h-15 px-6 text-[29px] gap-3',
 };
+const EDGE = '0 -3px 0 0 #140d26, 0 3px 0 0 #140d26, -3px 0 0 0 #140d26, 3px 0 0 0 #140d26';
 const VARIANTS = {
-  molten: 'bg-paper text-paper-ink font-[600] shadow-[inset_0_-1px_0_rgb(0_0_0/.12)] hover:bg-white',
-  primary: 'bg-paper text-paper-ink font-[600] shadow-[inset_0_-1px_0_rgb(0_0_0/.12)] hover:bg-white',
-  ghost: 'border border-white/[.12] bg-white/[.03] text-fg font-[550] hover:bg-white/[.07] hover:border-white/25',
-  link: 'h-auto px-1 py-1 font-mono text-[12px] text-fg-3 underline underline-offset-4 decoration-white/20 hover:text-fg',
+  molten: ['bg-[#ffb83d] text-[#2a0f2e] hover:bg-[#ffcb63]', 'inset 0 3px 0 0 #fff0ae, inset 0 -5px 0 0 #d96f3a'],
+  ghost: ['bg-[#33246e] text-[#fff6e0] hover:bg-[#43308a]', 'inset 0 3px 0 0 #7a5fc4, inset 0 -5px 0 0 #1f1650'],
+  paper: ['bg-[#fff1d0] text-[#2a0f2e] hover:bg-[#fffaea]', 'inset 0 3px 0 0 #ffffff, inset 0 -5px 0 0 #d9b276'],
 };
+VARIANTS.primary = VARIANTS.molten;
 
-export default function Button({ href, variant = 'molten', size = 'md', className = '', children, ...rest }) {
+export default function Button({ href, variant = 'molten', size = 'md', className = '', style, children, ...rest }) {
+  const [look, bevel] = VARIANTS[variant] ?? VARIANTS.molten;
   const cls = [
-    'inline-flex select-none items-center justify-center whitespace-nowrap no-underline',
-    'transition-[transform,box-shadow,background-color,border-color,color] duration-200 ease-forge active:translate-y-px',
-    'disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45',
-    variant === 'link' ? '' : SIZES[size],
-    VARIANTS[variant],
-    className,
+    'm-[3px] inline-flex select-none items-center justify-center whitespace-nowrap pb-[3px] font-pixel font-[600] no-underline',
+    'active:translate-y-[3px] disabled:cursor-not-allowed disabled:opacity-50', SIZES[size], look, className,
   ].join(' ');
-  const inner = <span className="relative inline-flex items-center gap-[inherit]">{children}</span>;
-  if (href) return <a href={href} className={cls} {...rest}>{inner}</a>;
-  return <button type="button" className={cls} {...rest}>{inner}</button>;
+  const props = { className: cls, style: { boxShadow: `${EDGE}, ${bevel}`, ...style }, ...rest };
+  return href ? <a href={href} {...props}>{children}</a> : <button type="button" {...props}>{children}</button>;
 }

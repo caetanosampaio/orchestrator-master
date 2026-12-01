@@ -3,7 +3,7 @@ import { animate } from 'motion/react';
 import './fx.css';
 
 /**
- * Peças pequenas usadas pelas demonstrações do Hero, Como funciona, Fluxos e Segurança.
+ * Peças pequenas usadas pelas demonstrações da janela do app, Como funciona, Fluxos e Segurança.
  * Ficam aqui (e não em components/) porque só essas quatro seções as usam.
  */
 
@@ -104,7 +104,7 @@ export function useResize(ref, cb) {
 /** Cartão-moldura de terminal (barra mono no topo) usado nas mini demonstrações. */
 export function TermCard({ title, right, children, className = '' }) {
   return (
-    <div className={`overflow-hidden rounded-xl border border-white/[.08] bg-ink-950/80 shadow-[0_30px_80px_-30px_rgb(0_0_0/.8)] ${className}`}>
+    <div className={`pix dark-scope bg-ink-950 ${className}`}>
       <div className="flex items-center gap-2 border-b border-white/[.06] bg-white/[.02] px-3 py-2 font-mono text-[11.5px] text-fg-3">
         <span className="flex gap-1" aria-hidden="true"><i className="size-2 rounded-full bg-white/15" /><i className="size-2 rounded-full bg-white/10" /><i className="size-2 rounded-full bg-white/[.07]" /></span>
         <span className="flex min-w-0 items-center gap-1.5 truncate">{title}</span>

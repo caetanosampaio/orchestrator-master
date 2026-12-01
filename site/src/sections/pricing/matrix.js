@@ -11,13 +11,13 @@ export const MATRIX = [
   { cat: 'Orquestração', icon: 'route', rows: [
     { t: 'Maestro via MCP', d: 'list_panes, send_task, list_tasks e report_done', v: [true, true, true] },
     { t: 'Aprovação por tarefa', d: 'com token de sessão a cada abertura do app', v: [true, true, true] },
-    { t: 'Modo autônomo', d: 'sem aprovação por tarefa, só se você ligar', v: [false, true, true] },
-    { t: 'Fluxos em DAG', d: 'dependências, paralelismo e continueFrom no mesmo terminal', v: [false, '12 etapas · 4 em paralelo', '12 etapas · 4 em paralelo'] },
+    { t: 'Modo autônomo', d: 'sem aprovação por tarefa, ligado por você nas Configurações', v: [false, true, true] },
+    { t: 'Missões em etapas', d: 'dependências, paralelo isolado, verificação, agenda e briefing com o Planejador', v: [false, '12 etapas · 4 em paralelo', '12 etapas · 4 em paralelo'] },
   ] },
   { cat: 'Harness, skills e times', icon: 'layers', rows: [
     { t: 'Harness de roteamento', d: '16 tipos de tarefa com IA, modelo, esforço e skills; piloto do Maestro', v: ['padrão de fábrica', 'editável', 'editável e compartilhado'] },
     { t: 'Agentes personalizados', d: 'instrução própria, usada pelo harness', v: [false, 'até 20', 'até 20, compartilhados'] },
-    { t: 'Skills prontas e loadouts', d: 'skills e MCPs por papel, sem tocar no seu projeto', v: ['skills do papel', '16 skills prontas', '16 skills prontas'] },
+    { t: 'Skills prontas e loadouts', d: 'skills e MCPs por papel, sem tocar no seu projeto', v: ['skills do papel', '17 skills prontas', '17 skills prontas'] },
     { t: 'Times prontos', d: 'Web, Backend, Full stack, Bugs, Pesquisa, Construção e Auditoria', v: ['Dupla, Squad e Squad de 6', '+ 7 times prontos e times seus', '+ times compartilhados'] },
     { t: 'Exportar e importar o harness', d: 'leve as suas rotas e agentes para outra máquina', v: [false, true, true] },
   ] },

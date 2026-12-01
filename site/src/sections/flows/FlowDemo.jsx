@@ -7,13 +7,13 @@ import { StateChip, relRect, useResize } from '../hero/shared.jsx';
 import { FLOWS, FLOW_KEYS, PROV, MODELS, EFFORTS, ROLE, MAX_PARALLEL, phasesOf, edgesOf } from './data.js';
 
 /**
- * Fluxo em grafo, rodando (porte da demo do site antigo). A simulação fica num ref e anda por requestAnimationFrame só com o bloco
+ * Missão em grafo, rodando. A simulação fica num ref e anda por requestAnimationFrame só com o bloco
  * na tela; o React só re-renderiza quando algo discreto muda (estado de etapa, linha de log, status). Barras e relógio são escritos
  * direto no DOM. Com movimento reduzido, "Rodar" mostra direto o fluxo concluído.
  */
 const ACTIVE = new Set(['running', 'waiting']);
 const CHIP = { pending: ['pending', 'na fila'], running: ['work', 'executando'], waiting: ['wait', 'aguardando você'], completed: ['ok', 'concluída'] };
-const BAR = { pending: 'bg-white/20', running: 'bg-gradient-to-r from-ember-600 to-ember-300', waiting: 'bg-st-wait', completed: 'bg-st-ok' };
+const BAR = { pending: 'bg-white/20', running: 'bg-st-work', waiting: 'bg-st-wait', completed: 'bg-st-ok' };
 const WAIT_S = 2.6; // sem clique em "Permitir", a demonstração segue sozinha depois disso
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -234,14 +234,14 @@ export default function FlowDemo() {
   useResize(canvasRef, layout);
 
   const nCols = cols.length + 1;
-  const btnLabel = phase === 'running' ? 'Rodando…' : phase === 'done' ? 'Rodar de novo' : 'Rodar fluxo';
+  const btnLabel = phase === 'running' ? 'Rodando…' : phase === 'done' ? 'Rodar de novo' : 'Rodar missão';
 
   return (
     <div ref={rootRef} className={`panel relative overflow-hidden ${inView ? '' : 'fx-paused'}`}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-dots opacity-60 [mask-image:radial-gradient(ellipse_80%_70%_at_50%_50%,#000,transparent)]" />
       {/* topo: exemplos, run, relógio e botão */}
       <div className="relative flex flex-col gap-3 border-b border-white/[.06] p-3 sm:p-4 lg:flex-row lg:items-center">
-        <div role="tablist" aria-label="Exemplos de fluxo" onKeyDown={onTabKey}
+        <div role="tablist" aria-label="Exemplos de missão" onKeyDown={onTabKey}
           className="flex gap-1 overflow-x-auto rounded-xl border border-white/[.07] bg-ink-950/60 p-1 [scrollbar-width:none]">
           {FLOW_KEYS.map((k) => {
             const on = k === key, f = FLOWS[k];
@@ -312,7 +312,7 @@ export default function FlowDemo() {
           em paralelo agora
           <span className="flex gap-1" aria-hidden="true">
             {Array.from({ length: MAX_PARALLEL }, (_, i) => (
-              <i key={i} className={`h-2 w-4 rounded-sm transition-colors duration-300 ${i >= flow.par ? 'border border-dashed border-white/15' : i < view.active ? 'bg-st-work shadow-[0_0_10px_rgb(227_179_65/.55)]' : 'bg-white/10'}`} />
+              <i key={i} className={`h-2 w-4 rounded-sm transition-colors duration-300 ${i >= flow.par ? 'border border-dashed border-white/15' : i < view.active ? 'bg-st-work' : 'bg-white/10'}`} />
             ))}
           </span>
           <span className="font-mono text-fg-2">{view.active} de {flow.par}</span>

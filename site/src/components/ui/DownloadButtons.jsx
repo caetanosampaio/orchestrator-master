@@ -11,9 +11,9 @@ export const announceDownloadPending = () => { if (!DOWNLOADS.win && !DOWNLOADS.
 
 /**
  * Baixar para Windows / macOS. Sem link público (DOWNLOADS vazio), leva a #baixar e mostra o aviso, em vez de fingir um download.
- * `align`: 'center' | 'start'. `size`: tamanho dos botões.
+ * `align`: 'center' | 'start'. `size`: tamanho dos botões. `ghost`: aparência do segundo botão ('paper' sobre cenas claras).
  */
-export default function DownloadButtons({ align = 'start', size = 'lg' }) {
+export default function DownloadButtons({ align = 'start', size = 'lg', ghost = 'ghost' }) {
   const [note, setNote] = useState('');
   const root = useRef(null);
   useEffect(() => {
@@ -34,9 +34,9 @@ export default function DownloadButtons({ align = 'start', size = 'lg' }) {
     <div ref={root} className={`flex flex-col gap-3 ${align === 'center' ? 'items-center' : 'items-start'}`}>
       <div className={`flex flex-wrap gap-3 ${align === 'center' ? 'justify-center' : ''}`}>
         {item('win', 'Baixar para Windows', 'molten')}
-        {item('mac', 'Baixar para macOS', 'ghost')}
+        {item('mac', 'Baixar para macOS', ghost)}
       </div>
-      <p role="status" className={`min-h-5 max-w-[52ch] text-[13px] text-st-wait ${align === 'center' ? 'text-center' : ''}`}>{note}</p>
+      <p role="status" className={note ? `pix max-w-[52ch] bg-[#1d1640] px-4 py-2 text-[15px] text-fg ${align === 'center' ? 'text-center' : ''}` : 'sr-only'}>{note}</p>
     </div>
   );
 }
