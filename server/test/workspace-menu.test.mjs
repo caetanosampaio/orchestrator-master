@@ -98,3 +98,22 @@ test('fonte: acesso total nunca liga sem a confirmação marcada, em nenhum cami
   assert.equal((d.match(/acknowledgeBypass: true/g) ?? []).length, 2); assert.match(d, /if \(!ack \|\| busy\) return;/); assert.match(d, /if \(busy \|\| \(turningOn && !ack\)\) return;/); assert.match(d, /room <= 0 \|\| \(needsAck && !ack\)\) return;/); assert.equal((d.match(/\[ack, setAck\] = useState\(false\)/g) ?? []).length + (d.match(/useState\(1\), \[ack/g) ?? []).length >= 2, true); assert.doesNotMatch(d, /useState\(true\)/);
   assert.match(d, /Os arquivos do projeto não são apagados/); assert.match(d, /trees > 0 \? <Btn kind="primary"/, 'com worktrees, avisa antes de encerrar qualquer terminal');
 });
+
+test('encerrar UM terminal: botão direito no terminal (barra lateral, aba, cabeçalho) abre o menu dele; no menu do workspace escolhe qual ou todos', () => {
+  const menu = src('components/WorkspaceMenu.jsx'), side = src('components/Sidebar.jsx'), grid = src('components/TerminalGrid.jsx'), dlg = src('components/WorkspaceDialogs.jsx'), acts = src('components/WorkspaceActions.jsx');
+  // menu do workspace: com um, encerra ele; com vários, submenu com cada um e "Encerrar todos" no fim
+  assert.match(menu, /mine\.length === 1 && <Item[^\n]*onDialog\(\{ type: 'close', wsId: ws\.id, sessionId: mine\[0\]\.id \}\)/);
+  assert.match(menu, /mine\.length > 1 && <Item data="close"[^\n]*sub onClick=\{\(\) => go\('close'\)\}/);
+  assert.match(menu, /panel === 'close'[\s\S]*mine\.map\(\(s\) => <Item[^\n]*sessionId: s\.id/);
+  assert.match(menu, /Encerrar todos \(\$\{mine\.length\}\)[^\n]*onDialog\(\{ type: 'close', wsId: ws\.id \}\)/);
+  // o menu de um terminal só tem as ações dele; se ele sumir, o menu fecha
+  assert.match(menu, /panel === 'term' && one && <>[\s\S]*sessionId: one\.id/);
+  assert.match(menu, /panel === 'term' && !one\)\) closeRef\.current\(\)/);
+  // os três lugares do botão direito pedem o painel do terminal, com o id dele
+  assert.match(side, /onContextMenu=\{onMenu \? \(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\);[^\n]*panel: 'term', sessionId: s\.id/, 'a linha do terminal não abre o menu do workspace');
+  assert.match(grid, /const termMenu = \(s\) =>[^\n]*panel: 'term', sessionId: s\.id/);
+  assert.match(grid, /onClose=\{\(\) => closeTab\(s\)\} onMenu=\{termMenu\(s\)\}/); assert.match(grid, /onClose=\{\(\) => close\(s\)\} onMenu=\{termMenu\(s\)\}/);
+  assert.match(grid, /<header className="oc-ph fx-ph" onContextMenu=\{onMenu \?/);
+  // a confirmação encerra SÓ aquele (aberto ou parado); os outros do workspace ficam
+  assert.match(dlg, /const live = one \? \[one\] :/); assert.match(acts, /sessionId=\{dialog\.sessionId \?\? null\}/);
+});

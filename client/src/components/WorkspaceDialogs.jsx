@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { usePrefs } from '../hooks.js';
@@ -122,12 +122,16 @@ export function BypassDialog({ ws, onClose, onPatch }) {
   );
 }
 
-/** Encerrar os terminais (e, em `remove`, tirar o workspace do FORGE depois). A pasta do projeto nunca é tocada. */
-export function CloseOrDeleteDialog({ ws, remove, onClose, onWorktrees }) {
+/** Encerrar os terminais (e, em `remove`, tirar o workspace do FORGE depois). A pasta do projeto nunca é tocada.
+ *  `sessionId`: só aquele terminal ou conversa (o que o botão direito escolheu), aberto ou já parado; os outros do workspace não mudam. */
+export function CloseOrDeleteDialog({ ws, remove, sessionId = null, onClose, onWorktrees }) {
   const { state, terminals, act, loadTerminals, notify } = useStore();
-  const live = (terminals?.sessions ?? []).filter((s) => s.workspaceId === ws.id && s.status === 'running');
+  const one = !remove && sessionId ? (terminals?.sessions ?? []).find((s) => s.id === sessionId && s.workspaceId === ws.id) ?? null : null;
+  const live = one ? [one] : (terminals?.sessions ?? []).filter((s) => s.workspaceId === ws.id && s.status === 'running');
+  useEffect(() => { if (sessionId && !remove && !one) onClose(); }, [sessionId, remove, one]); // eslint-disable-line react-hooks/exhaustive-deps -- o terminal saiu por outro caminho: nada a confirmar
   const trees = remove ? (state?.worktrees?.items ?? []).filter((w) => w.workspaceId === ws.id && w.state !== 'removed' && w.state !== 'failed').length : 0; // o servidor recusa com worktrees: avisa antes, sem encerrar nada à toa
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), name = ws.displayName || ws.name, n = live.length;
+  const kind = one?.view === 'chat' ? 'a conversa' : 'o terminal', stopped = !!one && one.status !== 'running';
   const go = async () => {
     if (busy) return; setBusy(true); setError('');
     try {
@@ -137,14 +141,14 @@ export function CloseOrDeleteDialog({ ws, remove, onClose, onWorktrees }) {
     } catch (e) { setError(e.message); } finally { setBusy(false); loadTerminals(); }
   };
   return (
-    <Dialog title={remove ? 'Excluir workspace?' : n === 1 ? 'Encerrar o terminal?' : 'Encerrar os terminais?'} onClose={onClose} id="wd-del">
+    <Dialog title={remove ? 'Excluir workspace?' : one ? `${stopped ? 'Remover' : 'Encerrar'} ${kind}?` : n === 1 ? 'Encerrar o terminal?' : 'Encerrar os terminais?'} onClose={onClose} id="wd-del">
       <div className="wd">
-        <p className="wd-lead">{remove ? <><b>{name}</b> sai da lista do FORGE. Os arquivos do projeto não são apagados.</> : <>{n === 1 ? 'O terminal' : `Os ${n} terminais`} de <b>{name}</b> {n === 1 ? 'será encerrado' : 'serão encerrados'}. Worktrees com trabalho são mantidos.</>}</p>
+        <p className="wd-lead">{one ? <>{kind === 'a conversa' ? 'A conversa' : 'O terminal'} <b>{one.title}</b> de <b>{name}</b> {stopped ? 'sai da lista' : 'será encerrado'}; os outros continuam abertos.{!stopped && ' Se o agente estiver trabalhando, ele é interrompido.'}{one.worktreeId && ' O worktree dele é mantido.'}</> : remove ? <><b>{name}</b> sai da lista do FORGE. Os arquivos do projeto não são apagados.</> : <>{n === 1 ? 'O terminal' : `Os ${n} terminais`} de <b>{name}</b> {n === 1 ? 'será encerrado' : 'serão encerrados'}. Worktrees com trabalho são mantidos.</>}</p>
         {remove && <p className="wd-path">{ws.path}</p>}
         {remove && n > 0 && <p className="wd-note">{n === 1 ? 'Há 1 terminal aberto, que será encerrado antes.' : `Há ${n} terminais abertos, que serão encerrados antes.`}</p>}
         {trees > 0 && <p className="wd-note" role="status">{trees === 1 ? 'Há 1 cópia isolada (worktree)' : `Há ${trees} cópias isoladas (worktrees)`} deste workspace, que {trees === 1 ? 'pode' : 'podem'} ter trabalho não integrado. Integre ou limpe antes de excluir.</p>}
         {error && <p className="wd-err" role="alert">{error}</p>}
-        <div className="wd-acts"><span className="grow" /><Btn kind="quiet" onClick={onClose} data-autofocus="">Cancelar</Btn>{trees > 0 ? <Btn kind="primary" onClick={() => { onClose(); onWorktrees(); }}>Ver worktrees</Btn> : <Btn kind="danger" disabled={busy} onClick={go}>{remove ? (n > 0 ? 'Encerrar e excluir' : 'Excluir do FORGE') : 'Encerrar'}</Btn>}</div>
+        <div className="wd-acts"><span className="grow" /><Btn kind="quiet" onClick={onClose} data-autofocus="">Cancelar</Btn>{trees > 0 ? <Btn kind="primary" onClick={() => { onClose(); onWorktrees(); }}>Ver worktrees</Btn> : <Btn kind="danger" disabled={busy} onClick={go}>{remove ? (n > 0 ? 'Encerrar e excluir' : 'Excluir do FORGE') : stopped ? 'Remover' : 'Encerrar'}</Btn>}</div>
       </div>
     </Dialog>
   );

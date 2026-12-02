@@ -40,11 +40,11 @@ export function WsIcon({ tone }) { // eslint-disable-line no-unused-vars -- `age
   return <span className={`wsi wsi-${tone}`} aria-hidden="true"><StatusGlyph state={tone} size={13} /></span>;
 }
 /** Um terminal dentro do cartão do workspace: glifo de estado, logo do agente, título, modelo e há quanto tempo roda. Clicar abre o terminal em destaque no Cockpit. */
-function TermRow({ s, state, now, onOpen }) {
+function TermRow({ s, state, now, onOpen, onMenu }) { // onMenu: botão direito = as ações DESTE terminal (não as do workspace)
   const meta = [s.model, elapsed(s.startedAt, now)].filter(Boolean).join(' · ');
   return (
     <li>
-      <button type="button" className={`fx-term st-${state}`} onClick={() => onOpen(s)} title={`${s.title}: ${STATE_LABEL[state] ?? state}${s.branch ? `\nBranch ${s.branch}` : ''}`} aria-label={`Terminal ${s.title}, ${STATE_LABEL[state] ?? state}`}>
+      <button type="button" className={`fx-term st-${state}`} onClick={() => onOpen(s)} onContextMenu={onMenu ? (e) => { e.preventDefault(); e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); onMenu(s.workspaceId, { x: e.clientX || r.left + 24, y: e.clientY || r.top + 20, opener: e.currentTarget, panel: 'term', sessionId: s.id }); } : undefined} title={`${s.title}: ${STATE_LABEL[state] ?? state}${s.branch ? `\nBranch ${s.branch}` : ''}`} aria-label={`Terminal ${s.title}, ${STATE_LABEL[state] ?? state}`}>
         <StatusGlyph state={state} size={12} />
         <ProviderLogo id={s.provider || 'claude'} size={12} />
         <span className="fx-term-t">{s.title}</span>
@@ -81,7 +81,7 @@ function EnvCard({ env, terms, now, menuOpen, onPick, onMenu, onOpenTerm }) {
       </div>
       {shown.length > 0 && (
         <ul className="fx-terms" aria-label={`Terminais de ${env.name}`}>
-          {shown.map((t) => <TermRow key={t.s.id} s={t.s} state={t.state} now={now} onOpen={onOpenTerm} />)}
+          {shown.map((t) => <TermRow key={t.s.id} s={t.s} state={t.state} now={now} onOpen={onOpenTerm} onMenu={onMenu} />)}
           {more > 0 && <li><button type="button" className="fx-term more" onClick={() => onPick(env)}>+{more} {more === 1 ? 'terminal' : 'terminais'}</button></li>}
         </ul>
       )}

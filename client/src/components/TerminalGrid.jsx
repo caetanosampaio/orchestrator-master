@@ -40,7 +40,7 @@ const FONT_FAMILY = "'Geist Mono Variable', 'Geist Mono', 'Cascadia Mono', Conso
 const STATE_LABEL = { working: 'executando', idle: 'ocioso', done: 'concluído', waiting: 'aguardando', exited: 'encerrado', failed: 'falhou', boot: 'iniciando' };
 
 /** Um pane = um terminal xterm ligado ao PTY do servidor: saída por SSE, entrada e tamanho por POST (nunca WebSocket: passa pela checagem de Host/Origin). */
-export function TerminalPane({ session, role, state, waiting, maximized, fontSize, stream, onClose, onMaximize, onFocus, onView = null, chatMode = false, visible = true, bare = false, switchOptions = null }) { // onView: troca Chat | Terminal (só na grade; os terminais de missão não têm)
+export function TerminalPane({ session, role, state, waiting, maximized, fontSize, stream, onClose, onMaximize, onFocus, onView = null, chatMode = false, visible = true, bare = false, switchOptions = null, onMenu = null }) { // onMenu(e): botão direito no cabeçalho = as ações deste terminal; // onView: troca Chat | Terminal (só na grade; os terminais de missão não têm)
   const { noteInteraction, notify, accounts, maestro } = useStore();
   const accTag = paneAccountTag(session, accounts); // só quando o provider do terminal tem mais de uma conta
   const hostRef = useRef(null), termRef = useRef(null), fitRef = useRef(null);
@@ -173,7 +173,7 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
   return (
     <section className={`oc-pane fx-pane st-${state}${waiting?.length ? ' has-wait' : ''}${maximized ? ' max' : ''}`} aria-label={`${asChat ? 'Conversa' : 'Terminal'} ${session.title}, ${label}${waiting?.length ? ', aguardando a sua decisão' : ''}`} onMouseDownCapture={() => noteInteraction(id)} onFocusCapture={() => noteInteraction(id)} onBlurCapture={() => noteInteraction(id)} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
       {dropping && <div className="fx-drop" aria-hidden="true"><span>Solte para enviar a {session.title}</span></div>}
-      {!(asChat && bare) && <header className="oc-ph fx-ph" onDoubleClick={(e) => { if (!e.target.closest('button')) onMaximize(); }} title={asChat ? session.title : `${session.title}\n${session.cwd}${session.branch ? `\nBranch ${session.branch}` : ''}\npid ${session.pid}`}>
+      {!(asChat && bare) && <header className="oc-ph fx-ph" onContextMenu={onMenu ? (e) => { e.preventDefault(); onMenu(e); } : undefined} onDoubleClick={(e) => { if (!e.target.closest('button')) onMaximize(); }} title={asChat ? session.title : `${session.title}\n${session.cwd}${session.branch ? `\nBranch ${session.branch}` : ''}\npid ${session.pid}`}>
         <span className={`fx-pstate st-${shown}`} role="status" aria-label={label}><StatusGlyph state={shown} size={13} /></span>
         <ProviderLogo id={session.provider || 'claude'} size={13} title={session.providerLabel || 'Claude Code'} />
         <b className="fx-ptitle">{nm.name}</b>
@@ -222,9 +222,9 @@ function Gutter({ axis, index, tracks, onTracks, gridRef, style, label }) {
 
 
 /** Aba de um terminal na faixa de abas (como as abas de arquivo do Orca): glifo de estado, logo do agente e nome; a ativa é o terminal ampliado. */
-function TermTab({ s, state, on, onPick, onClose }) {
+function TermTab({ s, state, on, onPick, onClose, onMenu = null }) { // onMenu(e): botão direito = as ações deste terminal
   return (
-    <div className={`fx-tab${on ? ' on' : ''} st-${state}`} role="presentation">
+    <div className={`fx-tab${on ? ' on' : ''} st-${state}`} role="presentation" onContextMenu={onMenu ? (e) => { e.preventDefault(); onMenu(e); } : undefined}>
       <button type="button" role="tab" aria-selected={on} className="fx-tab-b" onClick={onPick} title={`${s.title}${s.model ? ` · ${s.model}` : ''}`}>
         <StatusGlyph state={state} size={12} /><ProviderLogo id={s.provider || 'claude'} size={12} /><span>{s.title}</span>
       </button>
@@ -409,6 +409,8 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
     try { for (const s of mine) { try { await api.post(`/api/terminals/${s.id}/close`); closed.push(s.recordId); } catch { /* segue com os demais */ } } }
     finally { setBusy(false); await loadTerminals(); for (const rid of closed) layoutActions.forget(ws.id, rid); } // esquece DEPOIS de a lista sair da tela: senão o efeito da ordem reacrescenta o id
   };
+  // botão direito num terminal (aba ou cabeçalho): o menu daquele terminal, com encerrar só ele
+  const termMenu = (s) => (onWorkspaceMenu && ws ? (e) => { const r = e.currentTarget.getBoundingClientRect(); onWorkspaceMenu(ws.id, { x: e.clientX || r.left + 24, y: e.clientY || r.bottom, opener: e.currentTarget.querySelector('button') ?? e.currentTarget, panel: 'term', sessionId: s.id }); } : null);
   const close = async (s) => {
     let closedRid = null;
     try {
@@ -422,7 +424,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
     const at = visible && focusPlan ? focusPlan.cells[i] : null, strip = !!at && at.col === 2;
     return (
       <div key={s.id} className={`oc-cell${maxId === s.id ? ' is-max' : ''}${strip ? ' is-strip' : ''}`} hidden={!visible || (!!maxId && maxId !== s.id)} style={{ ...(span ? { gridColumn: '1 / -1' } : {}), ...(at ? { gridColumn: at.col, gridRow: at.row } : {}), order: i }}>
-        <TerminalPane session={s} stream={stream} role={byRole[s.role]} state={paneState(s, workingIds, pendingIds)} waiting={waitingBy.get(s.id)} fontSize={prefs.fontSize} maximized={maxId === s.id} visible={visible && (!maxId || maxId === s.id)} onView={(v) => changeView(s, v)} chatMode={wsView === 'chat'} bare={mine.length === 1 || maxId === s.id} switchOptions={providers.find((p) => p.id === (s.provider || 'claude'))?.capabilities?.modelOnResume === true ? slotOptions(sq.options, s.provider || 'claude') : null} onClose={() => close(s)} onMaximize={() => layoutActions.setMaximized(ws.id, maxId === s.id ? null : (s.recordId ?? null))} onFocus={strip ? () => setFocusBy({ ...focusBy, [ws.id]: s.id }) : undefined} />
+        <TerminalPane session={s} stream={stream} role={byRole[s.role]} state={paneState(s, workingIds, pendingIds)} waiting={waitingBy.get(s.id)} fontSize={prefs.fontSize} maximized={maxId === s.id} visible={visible && (!maxId || maxId === s.id)} onView={(v) => changeView(s, v)} chatMode={wsView === 'chat'} bare={mine.length === 1 || maxId === s.id} switchOptions={providers.find((p) => p.id === (s.provider || 'claude'))?.capabilities?.modelOnResume === true ? slotOptions(sq.options, s.provider || 'claude') : null} onClose={() => close(s)} onMenu={termMenu(s)} onMaximize={() => layoutActions.setMaximized(ws.id, maxId === s.id ? null : (s.recordId ?? null))} onFocus={strip ? () => setFocusBy({ ...focusBy, [ws.id]: s.id }) : undefined} />
       </div>
     );
   };
@@ -471,7 +473,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
             <button type="button" role="tab" aria-selected={!maxId} className="fx-tab-b" onClick={() => maxId && layoutActions.setMaximized(ws.id, null)} title="Todos os terminais lado a lado"><Icon name="cockpit" size={13} /><span>Todos</span><span className="fx-n">{mine.length}</span></button>
           </div>
         )}
-        {ws && mine.map((s) => <TermTab key={s.id} s={s} state={paneState(s, workingIds, pendingIds)} on={maxId === s.id} onPick={() => layoutActions.setMaximized(ws.id, maxId === s.id ? null : (s.recordId ?? null))} onClose={() => closeTab(s)} />)}
+        {ws && mine.map((s) => <TermTab key={s.id} s={s} state={paneState(s, workingIds, pendingIds)} on={maxId === s.id} onPick={() => layoutActions.setMaximized(ws.id, maxId === s.id ? null : (s.recordId ?? null))} onClose={() => closeTab(s)} onMenu={termMenu(s)} />)}
         {ws && <span className="fx-add" ref={addRef}>
           <button type="button" className="fx-ibtn fx-tab-add" onClick={() => setAddMenu((v) => !v)} disabled={busy || room <= 0}
             aria-label="Abrir um terminal" aria-haspopup="menu" aria-expanded={addMenu}

@@ -32,6 +32,6 @@ export default function WorkspaceActions({ menu, dialog, setMenu, setDialog, onR
     {ws && dialog.type === 'terminal' && <NewTerminalDialog ws={ws} onClose={shut} onRun={run} />}
     {ws && dialog.type === 'edit' && <EditWorkspaceDialog ws={ws} onClose={shut} onPatch={patch} onView={view} onDelete={() => setDialog({ type: 'delete', wsId: ws.id })} />}
     {ws && dialog.type === 'bypass' && <BypassDialog ws={ws} onClose={shut} onPatch={patch} />}
-    {ws && (dialog.type === 'delete' || dialog.type === 'close') && <CloseOrDeleteDialog key={dialog.type} ws={ws} remove={dialog.type === 'delete'} onClose={shut} onWorktrees={() => onOpenSettings('worktrees')} />}
+    {ws && (dialog.type === 'delete' || dialog.type === 'close') && <CloseOrDeleteDialog key={`${dialog.type}:${dialog.sessionId ?? ''}`} ws={ws} remove={dialog.type === 'delete'} sessionId={dialog.sessionId ?? null} onClose={shut} onWorktrees={() => onOpenSettings('worktrees')} />}
   </>;
 }

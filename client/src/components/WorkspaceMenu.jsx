@@ -8,7 +8,9 @@ import { shortPath } from '../forge-shell.js';
 import ProviderLogo, { AiIcon } from './ProviderLogo.jsx';
 import { Icon } from './ui.jsx';
 
-const TITLES = { add: 'Adicionar terminal', teams: 'Abrir um time', perms: 'Permissões da IA', ai: 'IA padrão' };
+const TITLES = { add: 'Adicionar terminal', teams: 'Abrir um time', perms: 'Permissões da IA', ai: 'IA padrão', close: 'Encerrar terminais', term: 'Terminal' };
+/** "a conversa" ou "o terminal": o chat e o terminal são a mesma sessão, só muda como ela aparece. */
+const kindOf = (s) => (s?.view === 'chat' ? 'conversa' : 'terminal');
 
 /** Uma linha do menu. `sub` abre um painel; `checked` (booleano) = opção que se marca. */
 function Item({ icon, label, hint, text, tag, sub, checked, danger, disabled, onClick, data }) {
@@ -27,6 +29,7 @@ function Item({ icon, label, hint, text, tag, sub, checked, danger, disabled, on
 
 /**
  * Menu do workspace: botão direito no cartão, botão "⋯" ou Shift+F10. Os submenus abrem no MESMO painel (com Voltar), o que funciona igual no mouse, no teclado e em tela estreita.
+ * `menu.sessionId` + `panel: 'term'` (botão direito num terminal: na barra lateral, na aba ou no cabeçalho): as ações daquele terminal só.
  * Aqui nada abre terminal nem grava sozinho: `onRun` pede ao Cockpit, `onPatch` grava os ajustes e `onDialog` abre a janela certa (opções, edição, exclusão, acesso total).
  */
 export default function WorkspaceMenu({ menu, onClose, onRun, onPatch, onView, onDialog, onOpen, onSessions, onTeams }) {
@@ -39,6 +42,7 @@ export default function WorkspaceMenu({ menu, onClose, onRun, onPatch, onView, o
   const providers = terminals?.providers ?? [], ais = providers.filter((p) => p.available);
   const sessions = (terminals?.sessions ?? []).filter((s) => s.status === 'running'), mine = sessions.filter((s) => s.workspaceId === menu.wsId);
   const room = (terminals?.maxSessions ?? 8) - sessions.length;
+  const one = menu.sessionId ? (terminals?.sessions ?? []).find((s) => s.id === menu.sessionId && s.workspaceId === menu.wsId) ?? null : null;
   const teams = useMemo(() => menuTeams({ squads: sq.squads, presets: sq.presets, providers, room }), [sq.squads, sq.presets, providers, room]);
   const perm = permById(ws?.permission), ai = defaultAi(ws, providers, prefs.provider);
 
@@ -61,7 +65,7 @@ export default function WorkspaceMenu({ menu, onClose, onRun, onPatch, onView, o
       if (menu.opener && document.contains(menu.opener)) menu.opener.focus(); else if (opener && document.contains(opener)) opener.focus?.();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!ws) closeRef.current(); }, [ws]);
+  useEffect(() => { if (!ws || (panel === 'term' && !one)) closeRef.current(); }, [ws, panel, one]); // o terminal saiu por outro caminho: o menu dele fecha
   if (!ws) return null;
 
   const name = ws.displayName || ws.name;
@@ -85,11 +89,11 @@ export default function WorkspaceMenu({ menu, onClose, onRun, onPatch, onView, o
       hint={<span className="wm-pips" aria-hidden="true">{[...new Set(t.squad.slots.map((s) => s.provider))].map((id) => <ProviderLogo key={id} id={id} size={13} />)}</span>} />
   );
   return (
-    <div className="wm" ref={box} role="menu" aria-label={panel === 'root' ? `Opções de ${name}` : `${TITLES[panel]}, ${name}`} style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' }} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
+    <div className="wm" ref={box} role="menu" aria-label={panel === 'root' ? `Opções de ${name}` : `${panel === 'term' ? one?.title : TITLES[panel]}, ${name}`} style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' }} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
       {panel === 'root' ? (
         <div className="wm-head" role="presentation"><b>{name}</b><small>{shortPath(ws.path)}</small></div>
       ) : (
-        <button type="button" className="wm-head wm-back" tabIndex={-1} onClick={back} aria-label={`Voltar às opções de ${name}`}><Icon name="chevronLeft" size={12} /><b>{TITLES[panel]}</b></button>
+        <button type="button" className="wm-head wm-back" tabIndex={-1} onClick={back} aria-label={`Voltar às opções de ${name}`}><Icon name="chevronLeft" size={12} /><b>{panel === 'term' ? one?.title : TITLES[panel]}</b></button>
       )}
 
       <div className="wm-body" role="presentation">
@@ -108,7 +112,9 @@ export default function WorkspaceMenu({ menu, onClose, onRun, onPatch, onView, o
         <Item icon={<Icon name="copy" size={14} />} label="Copiar o caminho da pasta" onClick={then(copy)} />
         <Item icon={<Icon name="pencil" size={14} />} label="Editar workspace" onClick={then(() => onDialog({ type: 'edit', wsId: ws.id }))} />
         <i className="wm-sep" role="separator" />
-        {mine.length > 0 && <Item icon={<Icon name="stop" size={14} />} label={mine.length === 1 ? 'Encerrar o terminal' : `Encerrar os ${mine.length} terminais`} onClick={then(() => onDialog({ type: 'close', wsId: ws.id }))} />}
+        {/* um só: encerra direto (com confirmação); vários: escolhe qual, ou todos */}
+        {mine.length === 1 && <Item icon={<Icon name="stop" size={14} />} label={`Encerrar ${kindOf(mine[0]) === 'conversa' ? 'a conversa' : 'o terminal'}`} text={mine[0].title} onClick={then(() => onDialog({ type: 'close', wsId: ws.id, sessionId: mine[0].id }))} />}
+        {mine.length > 1 && <Item data="close" icon={<Icon name="stop" size={14} />} label="Encerrar terminais" hint={String(mine.length)} sub onClick={() => go('close')} />}
         <Item icon={<Icon name="trash" size={14} />} label="Excluir workspace" danger onClick={then(() => onDialog({ type: 'delete', wsId: ws.id }))} />
       </>}
 
@@ -136,6 +142,18 @@ export default function WorkspaceMenu({ menu, onClose, onRun, onPatch, onView, o
         })}
         {maestro?.autonomous === true && <p className="wm-note">O Maestro autônomo está ligado: por enquanto, todos abrem com acesso total.</p>}
         <p className="wm-note">Vale para os próximos terminais deste workspace. Os que já estão abertos não mudam.</p>
+      </>}
+
+      {panel === 'close' && <>
+        {mine.map((s) => <Item key={s.id} icon={<AiIcon id={s.provider || 'claude'} size={14} />} label={s.title} text={[kindOf(s) === 'conversa' ? 'Conversa' : 'Terminal', s.model].filter(Boolean).join(' · ')} onClick={then(() => onDialog({ type: 'close', wsId: ws.id, sessionId: s.id }))} />)}
+        {mine.length === 0 && <p className="wm-note">Nenhum terminal aberto.</p>}
+        {mine.length > 1 && <><i className="wm-sep" role="separator" /><Item icon={<Icon name="stop" size={14} />} label={`Encerrar todos (${mine.length})`} danger onClick={then(() => onDialog({ type: 'close', wsId: ws.id }))} /></>}
+      </>}
+
+      {panel === 'term' && one && <>
+        <Item icon={<Icon name={one.status === 'running' ? 'stop' : 'trash'} size={14} />} label={`${one.status === 'running' ? 'Encerrar' : 'Remover'} ${kindOf(one) === 'conversa' ? 'esta conversa' : 'este terminal'}`} text={one.status === 'running' ? 'Os outros terminais continuam abertos' : 'Já parou: sai da lista'} danger onClick={then(() => onDialog({ type: 'close', wsId: ws.id, sessionId: one.id }))} />
+        <i className="wm-sep" role="separator" />
+        <Item data="ws" icon={<Icon name="more" size={14} />} label={`Opções de ${name}`} onClick={() => setPanel('root')} />
       </>}
 
       {panel === 'ai' && ais.map((p) => <Item key={p.id} icon={<AiIcon id={p.id} size={14} />} label={aiShortName(p.id, p.label)} checked={p.id === ai} text={modeOf(ws, prefs.view) === 'chat' && p.capabilities?.chat !== true ? 'Ainda sem chat: abre como terminal' : undefined} onClick={then(() => onPatch(ws, { provider: p.id }))} />)}
