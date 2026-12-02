@@ -175,3 +175,87 @@ test('cartão do Maestro mostra de qual terminal veio o pedido, com modelo e esf
   const w = world(); const r = w.call('send_task', { pane_id: ID('a'), task: 'x' }, { terminalId: ID('m'), role: 'maestro' }); assert.match(r.text, /terminal livre/);
 });
 
+test('Copilot (sem estado do agente, 2026-12-02): a tarefa do terminal aberto espera a conexão ao MCP e o silêncio, e então vai sozinha (antes ficava parada)', async () => {
+  const w = world(); const r = w.ask([A({ provider: 'copilot' })]); assert.equal(r.err, false, r.text);
+  const [o] = w.open(); assert.equal((await w.m.decideOpening(o.id, true)).ok, true);
+  const p = [...w.panes.values()].find((x) => x.provider === 'copilot'); delete p.agent; p.lastOutputAt = new Date().toISOString(); // o Copilot nunca informa estado
+  const typed = () => w.writes.filter(([id, d]) => id === p.id && /Tarefa task_/.test(d)).length, note = () => w.m.snapshot().tasks[0].note;
+  w.tick(); assert.equal(typed(), 0); assert.match(note(), /se conectando/, 'sem a conexão ao MCP não digita (nem sabe se a CLI passou da partida)');
+  const { token } = w.m.issue({ terminalId: p.id, role: 'builder', file: false }); assert.ok(w.m.authenticate(`Bearer ${token}`));
+  // a tela real do Copilot (2026-12-02): pergunta de confiança DEPOIS de ligar o MCP. O FORGE aperta Enter na opção padrão ("1. Yes", só nesta sessão) e não cola a tarefa nela
+  const enters = () => w.writes.filter(([id, d]) => id === p.id && d === '\r').length;
+  w.screens.set(p.id, '\u001b[2J Confirm folder trust \u001b[1m C:\\repo.orch-worktrees\\wt_1 Do you trust the files in this folder? ❯ 1. Yes 2. Yes, and remember this folder for future sessions 3. No (Esc) ↑/↓ to navigate · enter to select');
+  p.lastOutputAt = new Date(Date.now() - 60_000).toISOString(); // mesmo quieto, com a pergunta na tela não entrega
+  w.tick(); assert.equal(typed(), 0); assert.equal(enters(), 1); assert.match(note(), /confiança/);
+  w.tick(); assert.equal(enters(), 1, 'sem repetir o Enter na hora'); assert.equal(typed(), 0);
+  w.screens.set(p.id, 'Getting started Copilot v1.0.119 '); p.lastOutputAt = new Date().toISOString(); // respondida: a tela seguiu
+  w.tick(); assert.equal(typed(), 0); assert.match(note(), /iniciando/, 'conectado, mas ainda imprimindo: espera o silêncio');
+  p.lastOutputAt = new Date(Date.now() - M.STATELESS_QUIET_MS - 50).toISOString();
+  w.tick(); assert.equal(typed(), 1); assert.equal(w.m.snapshot().tasks[0].status, 'delivered');
+  // IA com estado continua na regra de sempre: estado desconhecido não digita
+  const w2 = world(); w2.ask([A({ provider: 'claude' })]); const [o2] = w2.open(); await w2.m.decideOpening(o2.id, true); const c = [...w2.panes.values()].find((x) => x.id.startsWith('term_0')); delete c.agent; w2.tick();
+  assert.equal(w2.writes.filter(([id, d]) => id === c.id && /Tarefa task_/.test(d)).length, 0); assert.match(w2.m.snapshot().tasks[0].note, /desconhecido/);
+});
+
+test('pergunta de confiança que não some: no máximo 2 Enters espaçados, depois pede ao usuário; o pane deixa de ser lembrado ao revogar', async () => {
+  const w = world(); w.ask([A({ provider: 'copilot' })]); const [o] = w.open(); await w.m.decideOpening(o.id, true);
+  const p = [...w.panes.values()].find((x) => x.provider === 'copilot'); delete p.agent; p.lastOutputAt = new Date(Date.now() - 60_000).toISOString();
+  const { token } = w.m.issue({ terminalId: p.id, role: 'builder', file: false }); w.m.authenticate(`Bearer ${token}`);
+  w.screens.set(p.id, 'Do you trust the files in this folder? 1. Yes 2. Yes, and remember 3. No (Esc)');
+  const enters = () => w.writes.filter(([id, d]) => id === p.id && d === '\r').length, real = Date.now;
+  try {
+    let t = real(); Date.now = () => t;
+    for (let i = 0; i < 6; i++) { w.tick(); t += 3500; }
+    assert.equal(enters(), 2); assert.match(w.m.snapshot().tasks[0].note, /responda no terminal/); assert.equal(w.writes.filter(([id, d]) => id === p.id && /Tarefa task_/.test(d)).length, 0);
+  } finally { Date.now = real; }
+  // nas missões a detecção continua a mesma (flows.js reexporta)
+  const F = await import('../flows.js'), S = await import('../screen-prompts.js'); assert.equal(F.trustPromptShown, S.trustPromptShown);
+});
+
+test('ambiente do pane: as variáveis do Windows Terminal não passam (o pane é o xterm do FORGE; o Copilot abria a pergunta de Shift+Enter)', () => {
+  const src = fs.readFileSync(new URL('../terminals.js', import.meta.url), 'utf8');
+  assert.match(src, /for \(const k of \['WT_SESSION', 'WT_PROFILE_ID', 'TERM_PROGRAM', 'TERM_PROGRAM_VERSION'\]\) delete env\[k\];/);
+});
+
+test('IA sem estado parada numa permissão (2026-12-02): o silêncio NÃO vira "concluída"; respondida e quieta de novo, aí sim o relatório automático', async () => {
+  let clock = Date.now(); const at = (ms) => new Date(ms).toISOString();
+  const w = world({ watch: true, now: () => at(clock) }); w.ask([A({ provider: 'copilot' })]); const [o] = w.open(); await w.m.decideOpening(o.id, true);
+  const p = [...w.panes.values()].find((x) => x.provider === 'copilot'); delete p.agent; p.lastOutputAt = new Date(Date.now() - 60_000).toISOString();
+  const { token } = w.m.issue({ terminalId: p.id, role: 'builder', file: false }); w.m.authenticate(`Bearer ${token}`);
+  w.tick(); const task = () => w.m.snapshot().tasks[0]; assert.equal(task().status, 'delivered');
+  // trabalhou e parou pedindo permissão (a tela real do Copilot), e ficou quieto mais que o limite
+  w.screens.set(p.id, ' ● Check target file Do you want to create C:\repo\copilot2.txt? ❯ 1. Yes 2. Yes, and don\'t ask again 3. No, and tell Copilot what to do differently (Esc to stop) ↑/↓ to navigate · enter to select ! Create copilot2.txt · awaiting approval');
+  p.lastOutputAt = at(clock + 2000); clock += 2000 + M.AUTO_REPORT_QUIET_MS + 1000; // trabalhou depois da entrega e ficou quieto mais que o limite
+  w.tick(); w.tick(); assert.equal(task().status, 'delivered', 'esperando o usuário não é tarefa concluída'); assert.match(task().note, /esperando você responder/);
+  // o usuário respondeu, o agente terminou e ficou quieto: relatório automático, sem a nota
+  w.screens.set(p.id, 'Created 1 file +1 ● Criei copilot2.txt com ok. ❯ '); w.tick(); w.tick();
+  assert.equal(task().status, 'done'); assert.equal(task().note, null); assert.match(task().summary, /Relatório automático/);
+});
+
+test('askingUser: reconhece permissão e menu só no FIM da tela', async () => {
+  const S = await import('../screen-prompts.js');
+  for (const s of ['! Create a.txt · awaiting approval', 'Do you want to run this command? 1. Yes 2. No', 'Allow once', 'Continue? (y/n)', '↑/↓ to navigate · enter to select · esc to cancel']) assert.equal(S.askingUser(s), true, s);
+  for (const s of ['', null, 'Criei o arquivo. ❯ ', 'Do you want to run this? 1. Yes' + ' trabalho feito'.repeat(80)]) assert.equal(S.askingUser(s), false, String(s).slice(0, 40));
+});
+
+test('texto antigo da pergunta de confiança no fim do fluxo: depois do Enter, tela que mudou conta como respondida (sem 2º Enter, sem prender a tarefa)', async () => {
+  const w = world(); w.ask([A({ provider: 'copilot' })]); const [o] = w.open(); await w.m.decideOpening(o.id, true);
+  const p = [...w.panes.values()].find((x) => x.provider === 'copilot'); delete p.agent; p.lastOutputAt = new Date(Date.now() - 60_000).toISOString();
+  const { token } = w.m.issue({ terminalId: p.id, role: 'builder', file: false }); w.m.authenticate(`Bearer ${token}`);
+  const Q = 'Do you trust the files in this folder? ❯ 1. Yes 2. Yes, and remember 3. No (Esc)';
+  const enters = () => w.writes.filter(([id, d]) => id === p.id && d === '\r').length, typed = () => w.writes.filter(([id, d]) => id === p.id && /Tarefa task_/.test(d)).length;
+  w.screens.set(p.id, Q); w.tick(); assert.equal(enters(), 1);
+  w.screens.set(p.id, `${Q} ● Getting started`); // respondida: entrou pouca saída e a pergunta ainda está nos últimos caracteres do fluxo
+  const real = Date.now; try { Date.now = () => real() + 5000; w.tick(); } finally { Date.now = real; }
+  assert.equal(enters(), 1, 'tela mudou: não aperta Enter de novo (poderia cair em outro diálogo)'); assert.equal(typed(), 1, 'e a tarefa vai, sem ficar presa no texto antigo');
+});
+
+test('nota "parou esperando você" some quando o agente volta a imprimir', async () => {
+  let clock = Date.now(); const at = (ms) => new Date(ms).toISOString();
+  const w = world({ watch: true, now: () => at(clock) }); w.ask([A({ provider: 'copilot' })]); const [o] = w.open(); await w.m.decideOpening(o.id, true);
+  const p = [...w.panes.values()].find((x) => x.provider === 'copilot'); delete p.agent; p.lastOutputAt = new Date(Date.now() - 60_000).toISOString();
+  const { token } = w.m.issue({ terminalId: p.id, role: 'builder', file: false }); w.m.authenticate(`Bearer ${token}`); w.tick();
+  const task = () => w.m.snapshot().tasks[0];
+  w.screens.set(p.id, '! Create c.txt · awaiting approval'); p.lastOutputAt = at(clock + 2000); clock += 2000 + M.AUTO_REPORT_QUIET_MS + 1000; w.tick(); w.tick();
+  assert.match(task().note, /esperando você/); p.lastOutputAt = at(clock); w.screens.set(p.id, 'trabalhando...'); w.tick(); w.tick(); assert.equal(task().note, null); assert.equal(task().status, 'delivered');
+});

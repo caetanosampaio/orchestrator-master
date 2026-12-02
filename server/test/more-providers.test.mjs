@@ -55,7 +55,7 @@ test('Copilot: arquivos do pane = MCP do FORGE só nesta sessão (--additional-m
   const mcp = { url: 'http://127.0.0.1:4999/mcp', serverName: 'forge_ab12cd', token: 'a'.repeat(48) };
   const out = copilotPaneFiles({ dir: '/tmp/p/term_x', prompt: 'Voce e o CONSTRUTOR', mcp });
   assert.deepEqual(JSON.parse(out.files['mcp.json']), { mcpServers: { forge_ab12cd: { type: 'http', url: mcp.url, headers: { Authorization: `Bearer ${'a'.repeat(48)}` }, tools: ['*'] } } });
-  assert.deepEqual(out.args, [`--additional-mcp-config=@${path.join('/tmp/p/term_x', 'mcp.json')}`]);
+  assert.deepEqual(out.args, [`--additional-mcp-config=@${path.join('/tmp/p/term_x', 'mcp.json')}`, '--allow-tool=forge_ab12cd'], 'só as ferramentas DESTE servidor ficam pré-aprovadas');
   assert.equal(out.files['forge.instructions.md'], 'Voce e o CONSTRUTOR\n'); assert.deepEqual(out.env, { COPILOT_CUSTOM_INSTRUCTIONS_DIRS: '/tmp/p/term_x' });
   for (const bad of [{ ...mcp, token: 'curto' }, { ...mcp, url: 'http://evil.example/mcp' }, { ...mcp, serverName: 'a.b"c' }, null]) {
     const o = copilotPaneFiles({ dir: '/d', prompt: '', mcp: bad });

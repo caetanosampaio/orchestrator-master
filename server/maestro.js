@@ -28,6 +28,7 @@ import { isAllowedHost } from './origin-guard.js';
 import { isProvider, getProvider, DEFAULT_PROVIDER, coordinates, needsProof } from './providers/index.js';
 import { createOpenings, DELIVER_TRIES, OPEN_AGENTS_TOOL } from './open-agents.js';
 import { SKILLS } from './loadouts.js';
+import { askingUser, trustPromptShown, TRUST_TAIL } from './screen-prompts.js';
 
 export const MAX_TASK_TEXT = 2000, MAX_SUMMARY = 2000, MAX_PENDING = 20, MAX_TASKS = 100, PENDING_TTL_MS = 10 * 60 * 1000, AUTO_PER_MINUTE = 12, READ_DEFAULT = 4000, READ_MAX = 8000;
 export const LIST_FINISHED = 10, LIST_SUMMARY_CHARS = 400; // list_tasks: quantas tarefas finalizadas entram na lista padrão e o tamanho do resumo delas (o completo vem com task_id)
@@ -129,6 +130,7 @@ export function stableServerName(db, { save = null, gen = () => randomBytes(3).t
 // sem NENHUMA saída conta como estado velho (o hook Stop não dispara quando o usuário interrompe com Esc) e não bloqueia: um agente realmente trabalhando imprime (spinner) a cada instante.
 export const WATCH_MS = 2000, AUTO_REPORT_GRACE_MS = 5000, AUTO_REPORT_QUIET_MS = 30_000, AUTO_SUMMARY_CHARS = 900; // vigia das tarefas entregues: relatório automático quando o terminal termina sem report_done
 export const ENTER_RETRIES = 2, CONFIRM_MS = 2000, REPORT_RETRY_MS = 3000, QUIET_MS = 1500, REPORT_MAX_WAIT_MS = 60 * 60 * 1000, STALE_RUNNING_MS = 15_000;
+export const STATELESS_QUIET_MS = 4000; // IA sem estado do agente (Copilot, Cursor): silêncio exigido antes da 1ª tarefa de um terminal recém-aberto
 export const REPORT_RETRIES = Math.ceil(REPORT_MAX_WAIT_MS / REPORT_RETRY_MS);
 const READY_STATES = new Set(['idle', 'completed', 'error']);
 
@@ -163,7 +165,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
   }
   function revoke(terminalId) {
     const r = byTerminal.get(terminalId); if (!r) return;
-    byHash.delete(r.hash); byTerminal.delete(terminalId); seen.delete(terminalId);
+    byHash.delete(r.hash); byTerminal.delete(terminalId); seen.delete(terminalId); trustAnswers.delete(terminalId);
     if (r.file) { try { fs.rmSync(r.file, { force: true }); } catch { /* informativo */ } }
   }
   // Terminais que já falaram com o MCP com a credencial deles: a PROVA de que a coordenação funciona de fato (vale para as IAs com mcpVerified: false, hoje o Gemini).
@@ -289,9 +291,16 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
         const at = Date.parse(st.at);
         if (st.state === 'running' && at >= since) t.sawRunning = true;
         finished = t.sawRunning === true && READY_STATES.has(st.state) && at >= since && t0 - at >= AUTO_REPORT_GRACE_MS && !(t0 - outAt < QUIET_MS);
-      } else finished = outAt >= since && t0 - outAt >= AUTO_REPORT_QUIET_MS; // sem sinal de estado: só o silêncio longo depois de ter trabalhado
+      } else {
+        if (t.askedAt && outAt > t.askedAt) { t.note = null; t.askedAt = null; } // voltou a imprimir depois da pergunta: já não está parado esperando
+        finished = outAt >= since && t0 - outAt >= AUTO_REPORT_QUIET_MS; // sem sinal de estado: só o silêncio longo depois de ter trabalhado...
+        if (finished) { // ...e nunca parado numa pergunta ao usuário (permissão, menu): aí ele não acabou, está esperando você
+          let out = ''; try { out = terms().readOutput?.(t.to, TRUST_TAIL * 2) ?? ''; } catch { /* sem a tela: vale o silêncio */ }
+          if (askingUser(out)) { t.note = 'O agente parou esperando você responder a uma pergunta no terminal dele (por exemplo, uma permissão).'; t.askedAt = outAt; continue; }
+        }
+      }
       if (!finished) continue;
-      t.status = 'done'; t.doneAt = now(); t.auto = true; t.summary = autoSummary(t);
+      t.status = 'done'; t.doneAt = now(); t.auto = true; t.note = null; t.summary = autoSummary(t);
       try { notifyMaestro(t); } catch { /* o resultado segue em list_tasks */ }
     }
   }
@@ -438,7 +447,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
       if (t.status !== 'delivered' && !replaceAuto) return err(`A tarefa está em "${t.status}"; só tarefas entregues podem ser concluídas.`);
       const full = cleanLine(a?.summary, MAX_SUMMARY + 1); if (!full) return err('Informe um resumo curto.');
       const cut = full.length > MAX_SUMMARY, summary = cut ? `${full.slice(0, MAX_SUMMARY - 17).trimEnd()} (texto cortado)` : full; // o corte aparece no próprio texto
-      t.status = 'done'; t.doneAt = now(); t.summary = summary; t.auto = false;
+      t.status = 'done'; t.doneAt = now(); t.summary = summary; t.auto = false; t.note = null; // a nota de espera ("parou esperando você...") já não vale; se o aviso falhar, notifyMaestro põe outra
       try { notifyMaestro(t); } catch { /* o aviso ao maestro é só um extra: o resultado segue em list_tasks */ }
       return ok(`Concluída. O maestro será avisado.${cut ? ` O resumo passava de ${MAX_SUMMARY} caracteres e foi cortado.` : ''}`);
     },
@@ -457,6 +466,33 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
       return r?.ok ? ok(`Proposta ${r.id} enviada para revisão na tela de Missões. O usuário vai revisar e criar; você pode continuar refinando e enviar outra (ela substitui esta).`) : err(r?.error || 'A proposta não foi aceita.');
     },
   };
+  // IA sem estado do agente (capabilities.state === false: Copilot, Cursor): busyReason nunca a libera ("estado desconhecido") e a tarefa do terminal que o open_agents abriu ficava parada.
+  // Um terminal RECÉM-ABERTO, que ainda não recebeu nada, não tem pedido de permissão de ferramenta em aberto (o Enter não aprovaria nada). Mas a CLI pode abrir perguntas de partida, e o
+  // Copilot liga o MCP ANTES delas (teste real de 2026-12-02: a tarefa colada respondeu "confiar nesta pasta?" e se perdeu). Então: conectado ao MCP, sem a pergunta de confiança na tela
+  // e sem saída há STATELESS_QUIET_MS. A pergunta de confiança é respondida como o FORGE já faz com o Claude Code e o Codex: Enter na opção padrão ("1. Yes", só nesta sessão, nada é gravado),
+  // porque o usuário aprovou abrir este agente neste workspace (e a configuração do projeto já passou pela conferência do FORGE). No máximo TRUST_ANSWERS vezes, espaçadas. Só a 1ª tarefa (open_agents).
+  const TRUST_ANSWERS = 2, trustAnswers = new Map(); // paneId -> { n, at }
+  const stateless = (p) => getProvider(p?.provider ?? DEFAULT_PROVIDER)?.capabilities?.state === false;
+  function freshReady(paneId, pane) {
+    if (sending.has(paneId)) return 'ele estava recebendo outra mensagem';
+    if (!seen.has(paneId)) return 'ainda está se conectando';
+    let out = ''; try { out = terms().readOutput?.(paneId, TRUST_TAIL * 2) ?? ''; } catch { /* sem a tela: segue pelas outras regras */ }
+    const tr = trustAnswers.get(paneId);
+    if (!tr?.done && trustPromptShown(out)) {
+      // a leitura é o fluxo bruto (não a tela atual): depois do Enter o texto da pergunta pode continuar no fim. Por isso, como no autoTrust de flows.js, a tela que MUDOU depois do Enter
+      // conta como respondida (o que sobra é histórico): não se aperta Enter de novo (cairia em outro diálogo) nem se prende a tarefa. Só repete com a tela idêntica.
+      const tail = String(out).slice(-TRUST_TAIL);
+      if (!tr) { trustAnswers.set(paneId, { n: 1, at: Date.now(), seen: tail, done: false }); try { terms().write(paneId, '\r'); } catch { /* tenta de novo no próximo passo */ } return 'respondendo à pergunta de confiança na pasta'; }
+      if (tail !== tr.seen) tr.done = true;
+      else {
+        if (tr.n >= TRUST_ANSWERS) return 'ele está perguntando se confia na pasta: responda no terminal';
+        if (Date.now() - tr.at >= reportRetryMs) { tr.n += 1; tr.at = Date.now(); try { terms().write(paneId, '\r'); } catch { /* tenta de novo no próximo passo */ } }
+        return 'respondendo à pergunta de confiança na pasta';
+      }
+    }
+    const quietFor = Date.now() - Date.parse(pane.lastOutputAt ?? pane.startedAt);
+    return quietFor >= STATELESS_QUIET_MS ? null : 'ele ainda está iniciando';
+  }
   // Tarefa de um terminal aberto por open_agents: já autorizada (o usuário aprovou o pedido com o texto dela, ou ligou o autônomo); espera o agente abrir e ficar livre, pelas mesmas regras de digitação de sempre.
   function addOpenedTask({ from, to, text, by }) {
     const task = { id: uid('task'), from, to: to.id, toRole: to.role, toTitle: to.title, text, taskType: null, hint: '', status: 'pending', createdAt: now(), decidedAt: null, decidedBy: null, doneAt: null, summary: null, note: 'O terminal está abrindo; a tarefa vai sozinha.', authorized: true };
@@ -468,8 +504,9 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
         if (by === 'auto' && !autonomous) { task.authorized = false; task.note = 'O modo autônomo foi desligado: aprove o envio.'; return; }
         const pane = paneOf(task.to);
         if (!pane || pane.status !== 'running') { deliver(task, by); return; } // marca a falha e o motivo
-        const why = unproven(pane) ? 'ainda está se conectando' : busyReason(task.to, pane);
+        const why = unproven(pane) ? 'ainda está se conectando' : !pane.agent?.state && stateless(pane) ? freshReady(task.to, pane) : busyReason(task.to, pane);
         if (!why) { const r = deliver(task, by); if (r.ok || !r.transient) return; }
+        task.note = `A tarefa vai sozinha quando o terminal estiver pronto (agora: ${why ?? 'ocupado'}).`; // o painel mostra por que ainda não foi
         if (++tries >= DELIVER_TRIES) { task.authorized = false; task.note = `A tarefa não foi entregue sozinha (${why ?? 'terminal ocupado'}): confira o terminal e aprove o envio.`; return; }
       } catch { if (++tries >= DELIVER_TRIES) return; }
       setTimer(step, reportRetryMs).unref?.();

@@ -101,6 +101,13 @@ Ajustes de 2026-12-02 (pedido do usuário):
 
 A conversa principal do chat e o **terminal livre** (o "+" e o Adicionar terminal, numa IA com o Maestro) usam o papel **Livre** (`assistant`, o id antigo: sem função fixa, faz o que o usuário pedir, edita, coordena, não recebe tarefas, não é vaga de time nem etapa). Eles e o Maestro têm a ferramenta MCP `open_agents` (`server/open-agents.js`): até 6 agentes, cada um com IA (instalada e com coordenação), função (`builder` | `reviewer` | `scout`), modelo e esforço opcionais (2026-12-02: só das listas fechadas da IA, pelo id ou pelo nome da tela, sem diferença de maiúsculas; fora da lista, a resposta lista os válidos; `terminals.create` confere de novo), título e tarefa. A IA nunca escolhe workspace, conta, permissão nem confirmação de configuração: vêm do workspace e da conversa de quem pediu. O cartão mostra o modelo e o esforço pedidos.
 
+IA sem estado do agente (`capabilities.state === false`: Copilot, Cursor), validado com o Copilot CLI real em 2026-12-02 (2 Claude + 1 Copilot pedidos por um terminal Livre):
+- a 1ª tarefa vai quando o terminal se conectou ao MCP e ficou `STATELESS_QUIET_MS` sem imprimir. Antes ela esperava um estado que nunca chega;
+- o Copilot liga o MCP **antes** da pergunta "confiar nesta pasta?". Se ela estiver no fim da tela, o FORGE aperta Enter na opção padrão ("1. Yes", só nesta sessão, nada gravado), no máximo 2 vezes, e só depois cola a tarefa. Faz o mesmo que já faz com o Claude Code (`trust.js`) e o Codex (argumento); `--trust-folder` só vale no modo `-p`;
+- o pane não herda `WT_SESSION`/`WT_PROFILE_ID`/`TERM_PROGRAM*` (é o xterm do FORGE, não o Windows Terminal). Sem isso, o Copilot abria a pergunta de Shift+Enter;
+- `--allow-tool=<servidor do FORGE>` pré-aprova só as ferramentas do FORGE (`report_done`…), como o `--allowedTools mcp__<servidor>` do Claude Code; arquivos e comandos continuam pedindo permissão;
+- o relatório automático por silêncio não fecha a tarefa enquanto houver uma pergunta ao usuário no fim da tela (`askingUser`). A tarefa fica entregue, com a nota "parou esperando você responder".
+
 As funções de time (Maestro, Construtor, Revisor, Batedor) são o ponto de partida: o texto de cada uma diz ao agente que, se o usuário escrever no próprio terminal pedindo outra coisa (inclusive outra função), ele segue o pedido. Só o Planejador é somente leitura de verdade (bloqueado na CLI).
 
 - O pedido aparece como **cartão na conversa** (e no painel do Maestro); nada abre antes de "Abrir". Com o Maestro autônomo, abre na hora (até 12 agentes a cada 10 minutos; o autônomo nunca confirma configuração do projeto).

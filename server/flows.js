@@ -60,6 +60,7 @@ import { createFlowGit, missionBranchFor } from './flow-git.js';
 import { detectLimitStop } from './limit-stop.js';
 import { createFlowPush, pushBlocking } from './flow-push.js';
 import { createFlowVerify, validateVerifyCommand, VERIFY_TAIL } from './flow-verify.js';
+import { trustPromptShown, TRUST_TAIL } from './screen-prompts.js';
 
 export const MAX_STEPS = 12, MAX_FLOWS = 50, MAX_RUNS = 200, MAX_PARALLEL = 4, MAX_TITLE = 120, MAX_GOAL = 2000, MAX_PROMPT = 2000, MAX_RUNS_LISTED = 20;
 export const POLL_MS = 1000, DISPATCH_WAIT_MS = 30 * 60 * 1000, MIN_GOAL_CONTEXT = 60, MIN_DEP_CONTEXT = 80;
@@ -104,15 +105,8 @@ const keepsGit = (r) => isObj(r?.git) && ((typeof r.git.branch === 'string' && r
 // "Confiar nesta pasta?" do Claude Code: o terminal de uma missão é aberto NA pasta do workspace que o usuário cadastrou e mandou trabalhar, então o FORGE responde "sim" sozinho (Enter na opção
 // padrão, "Yes, I trust this folder"). Só vale para terminais criados por um run e só enquanto a etapa ainda não foi entregue; o texto precisa estar nas ÚLTIMAS linhas da tela (um aviso antigo
 // que ficou no histórico não conta) e há poucas tentativas espaçadas (nunca vira laço de Enter).
-const TRUST_TAIL = 900, TRUST_MAX_TRIES = 3, TRUST_RETRY_MS = 3000;
-const TRUST_RE = /do you trust the files in this folder|trust (?:the files in )?this folder|is this a project you created or one you trust|yes, i trust/i;
-const OTHER_DIALOG_RE = /bypass permissions|yes, i accept|mcp server|new mcp|\.mcp\.json/i; // "No, exit" NÃO entra: é a segunda opção da própria pergunta de confiança
-const ANSI_RE = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-B]|\x1b[@-Z\\-_=>]/g;
-/** A pergunta de confiança de pasta está na tela AGORA? (olha só o fim da saída, sem ANSI e com espaços colapsados) */
-export function trustPromptShown(raw) {
-  const tail = String(raw ?? '').replace(ANSI_RE, ' ').replace(/\s+/g, ' ').slice(-TRUST_TAIL);
-  return TRUST_RE.test(tail) && !OTHER_DIALOG_RE.test(tail); // se a tela cita outro diálogo (bypass, aceite, servidor MCP), a pergunta de confiança já passou: nunca se aperta Enter nele
-}
+const TRUST_MAX_TRIES = 3, TRUST_RETRY_MS = 3000; // a detecção da pergunta (e o TRUST_TAIL) fica em screen-prompts.js, usada também pelo Maestro
+export { trustPromptShown };
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const clip = (v, n) => { const s = String(v ?? ''); return s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s; };

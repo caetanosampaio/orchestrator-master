@@ -438,6 +438,9 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     try { env = { ...baseEnv(prov, accountId), TERM: 'xterm-256color', COLORTERM: 'truecolor' }; } // nunca cai em outra conta: sem o ambiente da conta, o terminal não abre
     catch { return fail(500, 'Não foi possível preparar o ambiente da conta deste terminal; o terminal não foi aberto.', { code: 'account_env' }); }
     delete env.ELECTRON_RUN_AS_NODE; delete env.NODE_OPTIONS;
+    // O pane é o xterm do FORGE, não o Windows Terminal: herdadas de quem abriu o app, estas fazem a CLI achar que está nele (o Copilot abre a pergunta "configurar Shift+Enter
+    // no Windows Terminal?", que prende a 1ª tarefa e mexeria na configuração do terminal do usuário).
+    for (const k of ['WT_SESSION', 'WT_PROFILE_ID', 'TERM_PROGRAM', 'TERM_PROGRAM_VERSION']) delete env[k];
     for (const [k, v] of Object.entries(prov.paneEnv ?? {})) if (env[k] === undefined) env[k] = v; // ex.: renderer em tela cheia do Claude Code (providers/claude.js)
     if (!prov.envFor) delete env.CLAUDE_CODE_CHILD_SESSION; // herdada de uma sessão do Claude Code que abriu o servidor: com ela o filho NÃO grava transcrição (sem consumo e sem retomada). As demais CLAUDE_CODE_* ficam.
     const c = clampInt(cols, 20, 400, 120), r = clampInt(rows, 5, 200, 32);

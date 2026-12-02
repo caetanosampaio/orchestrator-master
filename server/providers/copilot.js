@@ -17,7 +17,9 @@ export function copilotPaneFiles({ dir, prompt = '', mcp = null }) {
   const files = {}, env = {}, args = [];
   if (mcp && SERVER_KEY_RE.test(String(mcp.serverName)) && MCP_URL_RE.test(String(mcp.url)) && TOKEN_RE.test(String(mcp.token))) {
     files['mcp.json'] = JSON.stringify({ mcpServers: { [mcp.serverName]: { type: 'http', url: mcp.url, headers: { Authorization: `Bearer ${mcp.token}` }, tools: ['*'] } } });
-    args.push(`--additional-mcp-config=@${path.join(dir, 'mcp.json')}`);
+    // As ferramentas do FORGE (report_done, list_tasks...) pré-aprovadas SÓ neste servidor, como o --allowedTools mcp__<servidor> do Claude Code e o default_tools_approval_mode do Codex:
+    // sem isso o Copilot pede permissão a cada relatório (teste real de 2026-12-02). Regra "<servidor>" = todas as ferramentas DESTE servidor MCP; arquivos e comandos seguem pedindo.
+    args.push(`--additional-mcp-config=@${path.join(dir, 'mcp.json')}`, `--allow-tool=${mcp.serverName}`);
   }
   if (typeof prompt === 'string' && prompt.trim()) { files['forge.instructions.md'] = `${prompt.trim()}\n`; env.COPILOT_CUSTOM_INSTRUCTIONS_DIRS = dir; }
   return { files, env, args };
