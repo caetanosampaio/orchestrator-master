@@ -175,6 +175,15 @@ export function effortName(id, options = null) {
   return (known && str(known.label)) || EFFORT_NAME[s] || proseText(s).slice(0, 16);
 }
 /**
+ * Texto do botão da IA no campo do chat: "Claude Opus 5.5 · alto". Sem modelo conhecido, só a IA; sem esforço escolhido, sem o esforço. Sempre os nomes legíveis.
+ * `ai` = nome curto da IA (provider-catalog aiShortName).
+ */
+export function agentChipText(ai, model, effort, options = null) {
+  const m = modelName(model, options), e = effortName(effort, options);
+  const head = [proseText(str(ai).trim()).slice(0, 24), m].filter(Boolean).join(' ');
+  return e ? `${head} · ${e.toLowerCase()}` : head;
+}
+/**
  * Nome da conversa na aba, como nos chats de IA: o começo da primeira mensagem, cortado numa palavra inteira (o servidor aceita até 40 letras, números, espaço, _ . -).
  * Sem nada aproveitável, "Conversa".
  */

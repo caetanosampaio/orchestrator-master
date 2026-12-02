@@ -13,6 +13,9 @@ const INTERNAL = /^<(local-command|command-name|command-message|command-args|sys
 const INTERRUPTED = /^\[Request interrupted/;
 const REPORT = /^Relatório de (.{1,120}?) \(task_[0-9a-f]+, texto do agente\): «([\s\S]*)»$/;
 const MAESTRO = /^\[Tarefa task_[0-9a-f]+ do maestro\] ?/;
+// O chat entrega a mensagem como colagem (para várias linhas chegarem juntas) e a CLI grava um texto colado longo entre estes marcadores. Na tela vale o que a pessoa escreveu.
+const PASTED = /<pasted_content(?: id="([\w-]{1,32})")?>\n?([\s\S]*?)\n?<\/pasted_content(?: id="\1")?>/g;
+export const unwrapPasted = (t) => String(t ?? '').replace(PASTED, (_, id, body) => body);
 export const normalizeText = (t) => String(t ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
 
 /** Código do erro que a CLI grava como resposta do assistente, sem mostrar o texto técnico. */
@@ -48,6 +51,7 @@ export function createModel() {
       if (!isObj(b)) return;
       if (b.type === 'text' && typeof b.text === 'string' && b.text.trim()) {
         if (o.isApiErrorMessage === true) push({ id: `${id}:${k}`, at, kind: 'error', code: errorCode(o, b.text), text: clip(b.text.trim()).text.slice(0, 400) });
+        else if (msg?.model === '<synthetic>') return; // texto que a própria CLI escreve no lugar de uma resposta (ex.: "No response requested." depois de uma interrupção): não é o agente falando
         else { push({ id: `${id}:${k}`, at, kind: 'text', ...clip(b.text.trim()) }); m.lastTextAt = at; }
       } else if (b.type === 'tool_use' && typeof b.name === 'string') {
         const d = describeTool(b.name, b.input), item = push({ id: `${id}:${k}`, at, kind: 'tool', label: d.label, doing: d.doing, target: d.target, status: 'running' });
@@ -67,9 +71,10 @@ export function createModel() {
     m.bytes += size(t.item); m.rev++;
   }
   function userText(text, o, at, id) {
-    const t = text.trim(); if (!t) return;
+    let t = text.trim(); if (!t) return;
     if (INTERRUPTED.test(t)) { m.interruptedAt = at; closeRunning('denied'); push({ id, at, kind: 'notice', code: 'interrupted', text: 'Você interrompeu.' }); return; }
     if (INTERNAL.test(t) || (typeof o.origin?.kind === 'string' && o.origin.kind !== 'human')) return;
+    t = unwrapPasted(t).trim(); if (!t) return;
     const rep = REPORT.exec(t); // relatório de um agente aberto pela conversa: chega digitado, mas não é mensagem do usuário
     if (rep) { push({ id, at, kind: 'user', ...clip(rep[2]), status: 'confirmed', source: 'report', from: rep[1].slice(0, 80) }); return; }
     const maestro = MAESTRO.test(t);

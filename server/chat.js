@@ -170,14 +170,16 @@ export function createChat({ terminals, maestro, approvals, defaultDir = () => p
     if (pane.chat !== 'full' || pane.status !== 'running') return fail(409, why(pane) ?? 'Esta conversa não aceita a troca.', 'chat_unavailable');
     const b = body && typeof body === 'object' ? body : {}, ok = (v) => v === undefined || v === null || (typeof v === 'string' && v.length <= 64);
     if (!ok(b.model) || !ok(b.effort)) return fail(400, 'Modelo ou esforço inválido.', 'invalid_choice');
-    if (b.model === undefined && b.effort === undefined) return fail(400, 'Diga o modelo ou o esforço.', 'invalid_choice');
+    if (b.permission !== undefined && (typeof b.permission !== 'string' || b.permission.length > 16)) return fail(400, 'Permissão inválida.', 'invalid_choice'); // a lista fechada é conferida em terminals.switchModel
+    if (b.model === undefined && b.effort === undefined && b.permission === undefined) return fail(400, 'Diga o modelo, o esforço ou a permissão.', 'invalid_choice');
+    const what = b.model === undefined && b.effort === undefined ? 'a permissão' : 'o modelo';
     const e = entryOf(pane); e.reader.poll(); settle(e, pane);
     const state = stateOf(e, pane);
-    if (state !== 'ready' && state !== 'error') return fail(409, state === 'needs_you' ? 'Responda ao pedido do agente antes de trocar o modelo.' : 'Espere o agente terminar (ou pare-o) antes de trocar o modelo.', 'chat_busy');
-    if (e.queue.length || approvals.list(id).some((r) => r.status === 'open')) return fail(409, 'Há mensagens ou pedidos esperando: resolva-os antes de trocar o modelo.', 'chat_busy');
+    if (state !== 'ready' && state !== 'error') return fail(409, state === 'needs_you' ? `Responda ao pedido do agente antes de trocar ${what}.` : `Espere o agente terminar (ou pare-o) antes de trocar ${what}.`, 'chat_busy');
+    if (e.queue.length || approvals.list(id).some((r) => r.status === 'open')) return fail(409, `Há mensagens ou pedidos esperando: resolva-os antes de trocar ${what}.`, 'chat_busy');
     // livre de novo logo antes de parar (a inspeção da configuração espera o disco: uma mensagem ou um pedido pode chegar nesse meio-tempo)
     const stillIdle = () => { const p = paneOf(id); if (!p || p.status !== 'running') return false; settle(e, p); const st = stateOf(e, p); return (st === 'ready' || st === 'error') && !e.queue.length && !approvals.list(id).some((r) => r.status === 'open'); };
-    const r = await terminals().switchModel(id, { model: b.model, effort: b.effort, acknowledgeProjectConfig: b.acknowledgeProjectConfig === true, stillIdle });
+    const r = await terminals().switchModel(id, { model: b.model, effort: b.effort, ...(b.permission !== undefined ? { permission: b.permission, acknowledgeBypass: b.acknowledgeBypass === true } : {}), acknowledgeProjectConfig: b.acknowledgeProjectConfig === true, stillIdle });
     if (!r.ok) { if (r.session) entries.delete(id); return r; } // voltou com o modelo anterior num terminal novo: a grade o acha pela lista de sessões (mesmo registro)
     entries.delete(id); // o terminal antigo acabou; a conversa segue no novo (mesma sessão)
     return { ok: true, status: 200, body: { session: r.session } };

@@ -68,10 +68,10 @@ export function useChat(id, { stream, active }) {
     discard: (clientId) => change((p) => p.filter((x) => x.clientId !== clientId)),
     cancel: (itemId) => once(`cancel:${itemId}`, () => api.del(`${base(id)}/chat/messages/${encodeURIComponent(itemId)}`)),
     stop: () => once('stop', () => api.post(`${base(id)}/chat/stop`)),
-    // troca de modelo/esforço: o servidor reinicia o agente na MESMA conversa, num terminal novo. Configuração do projeto não revisada: a pessoa confirma, como ao abrir terminais
+    // troca de modelo/esforço/permissão: o servidor reinicia o agente na MESMA conversa, num terminal novo. Configuração do projeto não revisada: a pessoa confirma, como ao abrir terminais
     model: (choice) => once('model', async () => {
       try { await api.post(`${base(id)}/chat/model`, choice); } catch (e) {
-        if (e?.code !== 'project_config_unreviewed' || !window.confirm(`${e.message}\n\nTrocar o modelo mesmo assim?`)) throw e;
+        if (e?.code !== 'project_config_unreviewed' || !window.confirm(`${e.message}\n\nContinuar mesmo assim?`)) throw e;
         await api.post(`${base(id)}/chat/model`, { ...choice, acknowledgeProjectConfig: true });
       }
     }),

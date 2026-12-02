@@ -7,7 +7,8 @@ Chat e terminal são **duas visões da mesma sessão** (o mesmo processo, conta,
 - A conversa vem do **transcript** que a CLI grava; permissões, perguntas e planos são respondidos pelo hook oficial **`PermissionRequest`** (decisão presa àquele pedido). **Nunca por teclas**: o chat não responde diálogo digitando, nem quando "parece" seguro. (Na pergunta de confiança da pasta, por exemplo, Enter escolhe "No, exit".)
 - Mensagem só é digitada no terminal com o agente comprovadamente livre; senão espera na fila do FORGE.
 - Quem já usa continua em terminal (`view` ausente = `terminal`). Ao cadastrar um workspace, o usuário escolhe entre dois cartões, **sem sugestão pré-marcada**.
-- Maestro autônomo: mesma permissão nos dois modos, com o selo "acesso total" sempre visível no chat.
+- Permissões no chat (2026-12-02): um botão só, ao lado do nome da IA no campo de mensagem, mostra o modo atual ("Acesso total" em laranja) e troca ao clicar. Vale SÓ para a conversa (decisão do usuário em 2026-12-02: um chat pode ter acesso total e um terminal do mesmo workspace não): na conversa aberta, troca a sessão (reinicia na mesma conversa, fixada em `rec.permissionPinned`); no começo do chat, vai como `permission` no `POST /api/terminals` da conversa que abre. Nenhum dos dois grava o padrão do workspace, que continua sendo só o ponto de partida (Editar workspace). Acesso total pede a confirmação marcada no próprio menu.
+- Maestro autônomo: mesma permissão nos dois modos; o botão mostra "Acesso total" travado e o menu aponta Configurações > Orquestração para desligar.
 - Chat completo: Claude Code. As outras IAs abrem no terminal, com aviso ("Esta IA ainda não tem chat no FORGE").
 
 ## Ensaio com o Claude Code 2.1.333 (2026-12-01)
@@ -33,6 +34,7 @@ Tudo sob `/api/terminals/:id`, com as guardas que já existem (Host, Origin, tok
 - `GET /chat?since=<rev>` → `Chat` (com `since` igual à `rev` atual: `{ rev, unchanged: true }`). Sempre a conversa em memória (até 600 itens; `hasMore` se cortou o começo; arquivo acima de 8 MB é lido a partir do fim).
 - `POST /chat/messages` `{ clientId, text }` → 202 `{ item }`. `clientId` = `[A-Za-z0-9_-]{8,40}`; repetir o mesmo devolve o mesmo item. Texto de 1 a 16000 caracteres. 400 `chat_prefix` se começa (depois de espaços) com `!`, `/`, `#` ou `&`. 409 `chat_queue_full` (5 na fila), `chat_unavailable` (IA sem chat, sessão encerrada).
 - `DELETE /chat/messages/:itemId` → 200 (só `queued`; senão 409).
+- `POST /chat/model` `{ model?, effort?, permission?, acknowledgeBypass?, acknowledgeProjectConfig? }` → 200 `{ session }` (terminal novo, MESMA conversa: para o agente e retoma com `--resume`). Só com o agente livre (409 `chat_busy`), só IA com `modelOnResume`, nunca etapa de missão nem planejador. `permission`: um dos modos da IA; a CLI recebe `--permission-mode` (ou a flag do acesso total), e a escolha fica no registro para as próximas retomadas. Acesso total: 403 `bypass_unavailable` sem o app, 409 `bypass_ack` sem a confirmação. Com o Maestro autônomo ligado, outro modo dá 409 `autonomous_full`. Só a permissão mudando não fixa o modelo.
 - `POST /chat/stop` → 200 `{ stopped }` (409 se não há trabalho em curso ou há pedido aberto).
 - `POST /chat/requests/:reqId` → 200 `{ request }`:
   - permissão: `{ decision: "allow" | "allow_session" | "deny", message? }`
@@ -80,7 +82,13 @@ Segurança extra (revisões de 2026-12-01): o token é conferido antes de ler o 
 
 ## Tela
 
-Coluna única, minimalista, com os tokens do tema (nada de cenas). Enter envia, Shift+Enter quebra linha, e **Enter nunca aprova** um pedido. O comando do pedido aparece inteiro e literal, com caracteres de controle e bidi visíveis. Sem HTML, sem imagem remota; links só http/https, abertos fora. Não aparecem tokens, pid, branch, JSON, nomes internos de ferramenta nem ANSI. O terminal (xterm) continua montado por trás, porque responde às perguntas iniciais da CLI.
+Coluna única, minimalista, com os tokens do tema (nada de cenas). Enter envia, Shift+Enter quebra linha, e **Enter nunca aprova** um pedido. O comando do pedido aparece inteiro e literal, com caracteres de controle e bidi visíveis. Sem HTML, sem imagem remota; links só http/https, abertos fora. Não aparecem credenciais, pid, branch, JSON, nomes internos de ferramenta nem ANSI. O terminal (xterm) continua montado por trás, porque responde às perguntas iniciais da CLI.
+
+Ajustes de 2026-12-02 (pedido do usuário):
+- **Um botão só** para a IA no campo: "Claude Opus 5.5 · alto", com o ícone da IA, sem contorno. O clique abre o menu de modelo e esforço (`ModelSwitch.jsx`; no começo do chat a escolha vale para a conversa que vai abrir, com "Padrão"; na conversa aberta, trocar reinicia o agente na mesma sessão, só com ele livre e sem "modelo padrão"). IA sem troca pelo chat: o botão só mostra.
+- **Contador ao vivo**: enquanto o agente trabalha, a linha de estado mostra o tempo e os tokens que o terminal mostra (`12s · ↓ 1.2k tokens`). O cliente lê a linha de status da própria tela do xterm de trás (`client/src/chat-live.js`, no máximo 4 vezes por segundo, só no modo chat); só números saem dela. No fim do turno fica "Trabalhou 1m 3s · ↓ 4.3k tokens" (só enquanto o FORGE está aberto). O total por terminal continua no cabeçalho do modo terminal.
+- **Mensagem colada**: a CLI grava um texto colado longo entre `<pasted_content id="…">`; o leitor do transcript tira o invólucro (a tela mostra o que a pessoa escreveu e a fila reconhece a mensagem). Texto sintético da CLI (modelo `<synthetic>`, ex.: "No response requested." depois de uma interrupção) não aparece como resposta; erro sintético continua aparecendo.
+- **Parar**: logo depois de enviar, o botão redondo vira "Parar" no mesmo lugar; por 1,5 s ele não age (um clique duplo no enviar não interrompe o agente).
 
 ## Modo, agente padrão e menu do workspace (2026-12-01)
 

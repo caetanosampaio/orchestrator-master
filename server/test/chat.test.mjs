@@ -170,6 +170,45 @@ test('trocar o modelo no meio da conversa: só com o agente livre, da lista fech
   assert.equal(rec().state, 'running', 'a primeira conversa (recusada) seguiu viva');
 });
 
+test('trocar a permissão no meio da conversa: a mesma sessão volta com o modo novo; acesso total só com o app e confirmado; gravado para as próximas retomadas', async () => {
+  const bypassOn = { v: true }, auto = { v: false };
+  const opts = { mgrOpts: (conf) => ({ ...withTranscript.mgrOpts(conf), allowBypass: () => bypassOn.v, autoFullAccess: () => auto.v }) };
+  const w = await ready(opts); w.userLine('oi'); const rec = () => w.db.terminalSessions[0], live = () => w.mgr.list().find((x) => x.status === 'running');
+  for (const b of [{ permission: 'turbo' }, { permission: 5 }, { permission: 'x'.repeat(40) }]) { const r = await w.chat.switchModel(w.id, b); assert.equal(r.code, 'invalid_choice', JSON.stringify(b)); }
+  assert.equal((await w.chat.switchModel(w.id, { permission: 'default' })).code, 'same_choice'); assert.equal(w.ptys.length, 1, 'recusa nunca para o agente');
+  // modo comum: --permission-mode junto do --resume, sem fixar o modelo
+  const r = await w.chat.switchModel(w.id, { permission: 'edits' }); assert.equal(r.ok, true, r.error);
+  let a = w.ptys[1].args.join(' '); assert.ok(a.startsWith(`--resume ${w.sid}`) && a.includes('--permission-mode acceptEdits'), a); assert.ok(!a.includes('--model') && !a.includes('--dangerously-skip-permissions'), a);
+  assert.equal(rec().permission, 'edits'); assert.equal(rec().modelPinned, undefined, 'só a permissão mudou'); assert.equal(r.body.session.permission, 'edits');
+  // acesso total: sem o app, recusado; sem a confirmação, recusado; com os dois, a flag própria
+  bypassOn.v = false; assert.equal((await w.chat.switchModel(live().id, { permission: 'bypass', acknowledgeBypass: true })).code, 'bypass_unavailable'); bypassOn.v = true;
+  assert.equal((await w.chat.switchModel(live().id, { permission: 'bypass' })).code, 'bypass_ack'); assert.equal(w.ptys.length, 2);
+  const b = await w.chat.switchModel(live().id, { permission: 'bypass', acknowledgeBypass: true }); assert.equal(b.ok, true, b.error);
+  a = w.ptys[2].args.join(' '); assert.ok(a.includes('--dangerously-skip-permissions') && !a.includes('--permission-mode'), a); assert.equal(b.body.session.fullAccess, true); assert.equal(rec().fullAccess, true); assert.equal('permission' in rec(), false);
+  // retomada normal depois (reinício do FORGE): o acesso total escolhido continua
+  w.mgr.close(live().id); const back = await w.mgr.resume({ recordId: rec().id }); assert.equal(back.ok, true, back.error); assert.ok(w.ptys[3].args.includes('--dangerously-skip-permissions'));
+  // Maestro autônomo ligado: sair do acesso total não teria efeito, então é recusado; desligado, volta ao padrão da CLI explicitamente
+  auto.v = true; assert.equal((await w.chat.switchModel(live().id, { permission: 'ask' })).code, 'autonomous_full'); auto.v = false;
+  const d = await w.chat.switchModel(live().id, { permission: 'default' }); assert.equal(d.ok, true, d.error);
+  a = w.ptys[4].args.join(' '); assert.ok(a.includes('--permission-mode default') && !a.includes('--dangerously-skip-permissions'), a); assert.equal('fullAccess' in rec(), false); assert.equal(d.body.session.fullAccess, false);
+  assert.equal(rec().permission, 'default'); assert.equal(rec().permissionPinned, true);
+  // a escolha FICA: retomada normal e troca só de modelo depois repassam o modo à CLI (sem depender de ela restaurar sozinha)
+  w.mgr.close(live().id); const again = await w.mgr.resume({ recordId: rec().id }); assert.equal(again.ok, true, again.error); assert.ok(w.ptys[5].args.join(' ').includes('--permission-mode default'), w.ptys[5].args.join(' '));
+  assert.equal((await w.chat.switchModel(live().id, { permission: 'plan' })).ok, true); const m = await w.chat.switchModel(live().id, { model: 'sonnet' }); assert.equal(m.ok, true, m.error);
+  a = w.ptys[7].args.join(' '); assert.ok(a.includes('--permission-mode plan') && a.includes('--model sonnet'), a); assert.equal(m.body.session.permission, 'plan');
+});
+
+test('trocar a permissão: etapa de missão sem worktree (workspace sem Git) é recusada; troca que falha depois de parar volta com a permissão anterior', async () => {
+  const w = await ready(withTranscript); w.userLine('oi');
+  w.db.flowRuns = [{ id: 'run_x', ownedTerminalIds: [w.id], steps: [] }];
+  const r = await w.chat.switchModel(w.id, { permission: 'edits' }); assert.equal(r.code, 'flow_session'); assert.equal(w.ptys.length, 1); assert.equal(w.mgr.get(w.id).status, 'running');
+  w.db.flowRuns = [{ id: 'run_x', ownedTerminalIds: [], steps: [{ recordId: w.db.terminalSessions[0].id }] }]; assert.equal((await w.chat.switchModel(w.id, { model: 'sonnet' })).code, 'flow_session', 'pelo registro também');
+  let n = -1; const opts = { mgrOpts: (conf) => ({ ...withTranscript.mgrOpts(conf), inspectConfig: async () => (n < 0 ? [] : ++n === 2 ? [{ path: '.claude/settings.json', why: 'hooks' }] : []) }) };
+  const x = await ready(opts); x.userLine('oi'); n = 0;
+  const f = await x.chat.switchModel(x.id, { permission: 'edits' }); assert.equal(f.code, 'switch_failed'); assert.match(f.error, /voltou com a permissão anterior/);
+  assert.ok(!x.ptys[1].args.includes('--permission-mode'), x.ptys[1].args.join(' ')); assert.equal(x.db.terminalSessions[0].permission, undefined); assert.equal(x.db.terminalSessions[0].permissionPinned, undefined);
+});
+
 test('trocar o modelo: etapa de missão é recusada ANTES de parar o agente; a visão (chat ou terminal) não muda a regra', async () => {
   const w = await ready(withTranscript); w.userLine('oi');
   w.db.worktrees.push({ id: 'wt_flow0001', flow: true, path: w.dir }); w.db.terminalSessions[0].worktreeId = 'wt_flow0001';

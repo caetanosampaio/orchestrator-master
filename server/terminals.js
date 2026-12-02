@@ -30,7 +30,7 @@ import { cleanLine } from './harness.js';
 import { restrictDir } from './maestro.js';
 import { shellPtyArgs } from './win-cmdline.js';
 import { EVENT_STATE } from './agent-status.js';
-import { modesOf, resolvePermission } from './permissions.js';
+import { BYPASS_NEEDS_ACK, BYPASS_NEEDS_APP, isPermission, modesOf, resolvePermission } from './permissions.js';
 import { readUi } from './ui-settings.js';
 
 const ID_RE = /^term_[0-9a-f]{8}$/, REC_RE = /^ses_[0-9a-f]{8}$/, WT_ID_RE = /^wt_[0-9a-f]{8}$/, UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -423,7 +423,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
    * Na retomada o Claude Code restaura histórico, prompt de sistema, nome e permission mode: NÃO se repassa nada disso. O MCP não é restaurado: credencial NOVA a cada retomada.
    * Falha ao gravar o histórico desfaz tudo (processo, credencial, registro): nunca fica um pane vivo sem registro.
    */
-  function launch({ view = 'terminal', permission = 'default', permissionSource = null, prov = provider, id, ws, role, label, cwd, wt, cols, rows, claudeSessionId, mode, topicId = null, rec = null, cmd, pty, squadKey = null, accountId = null, model = null, effort = null, extraPrompt = '', team = null, fullAccess = false }) {
+  function launch({ view = 'terminal', permission = 'default', permissionSource = null, switchPermission = false, prov = provider, id, ws, role, label, cwd, wt, cols, rows, claudeSessionId, mode, topicId = null, rec = null, cmd, pty, squadKey = null, accountId = null, model = null, effort = null, extraPrompt = '', team = null, fullAccess = false }) {
     const resumed = mode !== 'new';
     // Maestro autônomo ligado = acesso total (bypass) SEMPRE ligado nos terminais que abrem agora (Cockpit e missões). `autoFullAccess` vem do boot (index.js) e lê o estado do Maestro na hora do spawn;
     // a retomada do Codex fica de fora (resumeBlock a recusa, provider_no_resume; o paneArgs dele só aceita sessão nova). Um terminal já aberto não muda de modo: vale para os próximos.
@@ -472,7 +472,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     // Sem isso o pane abre sem o Maestro: o campo `maestro` da listagem fica null (não 'waiting' para sempre, o que o "Testar integração" leria como "não conectou").
     const pfArgs = pf.args ?? [];
     const coordinated = !!mcpCfg && (typeof prov.paneFiles !== 'function' || (pfArgs.length ? extraArgs.length === pfArgs.length : Object.keys(pf.env ?? {}).length > 0));
-    const args = [...prov.paneArgs({ mode, prompt, label, sessionId: claudeSessionId, resumeSessionId: rec?.claudeSessionId, mcp: mcpArg, pluginDir, chatPluginDir, settingsFile, model, effort, fullAccess: full, readOnly, permission, quote: !cmd.viaShell, trustDir: typeof trustFolders === 'function' ? cwd : null, env }), ...extraArgs]; // env: o Codex lê dele o CODEX_HOME da conta
+    const args = [...prov.paneArgs({ mode, prompt, label, sessionId: claudeSessionId, resumeSessionId: rec?.claudeSessionId, mcp: mcpArg, pluginDir, chatPluginDir, settingsFile, model, effort, fullAccess: full, readOnly, permission, switchPermission: switchPermission === true && mode === 'resume', quote: !cmd.viaShell, trustDir: typeof trustFolders === 'function' ? cwd : null, env }), ...extraArgs]; // env: o Codex lê dele o CODEX_HOME da conta
     let p;
     try {
       // wrapper .cmd com ESPAÇO no caminho (perfil "Joe Smith"): o cmd.exe /s cortaria o caminho; a linha vai inteira entre aspas externas (win-cmdline.js). null = caractere que o cmd.exe interpretaria
@@ -584,7 +584,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     resuming.add(rec.id); creating++; // síncrono: nada acima espera
     try { return await resumeReserved(rec, { fork: fork === true && reopen !== true, reopen: reopen === true, cols, rows, acknowledgeProjectConfig, audited: audited === true }); } finally { creating--; resuming.delete(rec.id); }
   }
-  async function resumeReserved(rec, { fork, reopen = false, cols, rows, acknowledgeProjectConfig, audited = false, choice = null }) { // choice: só da switchModel, já validada
+  async function resumeReserved(rec, { fork, reopen = false, cols, rows, acknowledgeProjectConfig, audited = false, choice = null, permChoice = null }) { // choice (modelo/esforço) e permChoice (permissão): só da switchModel, já validados
     // `reopen`: a sessão não tem como ser retomada (nunca teve conversa, ou o provedor não retoma, como o Codex), mas o terminal ESTAVA aberto: abre um terminal NOVO no lugar dela, com o mesmo papel, título,
     // provedor, conta, tópico e worktree. Só vale para quem estava aberto quando o servidor parou; a antiga fica marcada como reaberta e não volta a ser restaurada.
     if (reopen && rec.state !== 'interrupted') return fail(409, 'Só um terminal que estava aberto quando o servidor parou pode ser reaberto.', { code: 'not_reopenable' });
@@ -607,12 +607,23 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     const claudeSessionId = fork || reopen ? newSessionId() : rec.claudeSessionId;
     if ((fork || reopen) && (!UUID_RE.test(String(claudeSessionId)) || records().some((x) => x.claudeSessionId === claudeSessionId))) return fail(500, 'Não foi possível gerar um identificador novo para o fork.');
     const keepFull = rec.fullAccess === true && (reopen || prov.id === 'claude'); // o Claude Code NÃO restaura o bypass ao retomar: sem isto o terminal voltava pedindo permissão (a missão tinha acesso total)
+    const pm = permChoice && !reopen && !fork ? permChoice : null; // troca de permissão pelo chat: vale para esta retomada (a CLI recebe o modo; o bypass, a flag própria)
+    // permissão escolhida ANTES pelo chat (permissionPinned): a CLI recebe o modo de novo em toda retomada, sem depender de ela o restaurar sozinha. O acesso total já volta pela flag (keepFull)
+    const pinned = !pm && !reopen && !fork && !keepFull && rec.permissionPinned === true && rec.permission !== 'bypass' && modesOf(prov).includes(rec.permission ?? 'default') ? (rec.permission ?? 'default') : null;
+    const pmode = pm ?? pinned;
     const team = teamForRecord(rec); // skills da vaga e instrução do time recalculadas agora (o plugin não faz parte da sessão gravada)
-    const launched = launch({ view: viewOf(rec.view), permission: modesOf(prov).includes(rec.permission) && rec.permission !== 'bypass' ? rec.permission : 'default', prov, id: uid('term'), ws: again.ws, role: rec.role, label: rec.title, cwd: again.cwd, wt: again.wt, cols, rows, claudeSessionId, mode: reopen ? 'new' : fork ? 'fork' : 'resume', accountId: accounts ? accOf(rec) : null,...(reopen ? tolerantChoice(prov.id, rec) : {}), ...(choice && !reopen && !fork ? choice : !reopen && !fork && rec.modelPinned === true && prov.capabilities?.modelOnResume === true ? tolerantChoice(prov.id, rec) : {}), fullAccess: keepFull, team, topicId: checkTopic(rec.topicId, again.ws).topicId ?? null, rec, cmd, pty, squadKey: again.wt && !again.wt.flow ? ([...sessions.values()].find((x) => x.status === 'running' && x.worktreeId === again.wt.id)?.squadKey ?? uid('sq')) : null }); // tópico sumido/arquivado/de outro workspace: a sessão volta para Geral (null), sem bloquear a retomada
+    const launched = launch({ view: viewOf(rec.view), permission: pmode ?? (modesOf(prov).includes(rec.permission) && rec.permission !== 'bypass' ? rec.permission : 'default'), ...(pmode ? { switchPermission: true, permissionSource: 'escolha do usuário na conversa' } : {}), prov, id: uid('term'), ws: again.ws, role: rec.role, label: rec.title, cwd: again.cwd, wt: again.wt, cols, rows, claudeSessionId, mode: reopen ? 'new' : fork ? 'fork' : 'resume', accountId: accounts ? accOf(rec) : null,...(reopen ? tolerantChoice(prov.id, rec) : {}), ...(choice && !reopen && !fork ? choice : !reopen && !fork && rec.modelPinned === true && prov.capabilities?.modelOnResume === true ? tolerantChoice(prov.id, rec) : {}), fullAccess: pm ? pm === 'bypass' : keepFull, team, topicId: checkTopic(rec.topicId, again.ws).topicId ?? null, rec, cmd, pty, squadKey: again.wt && !again.wt.flow ? ([...sessions.values()].find((x) => x.status === 'running' && x.worktreeId === again.wt.id)?.squadKey ?? uid('sq')) : null }); // tópico sumido/arquivado/de outro workspace: a sessão volta para Geral (null), sem bloquear a retomada
     if (reopen && launched.ok) { rec.supersededBy = launched.session.recordId; persistLoose(); }
     // troca pelo chat: grava a escolha e a FIXA (modelPinned) para as próximas retomadas desta conversa. Sem a marca, a retomada segue como sempre (a CLI herda o modelo da sessão,
     // inclusive um /model digitado no terminal); só quem trocou pelo chat volta com a escolha dele
     if (choice && launched.ok) { for (const k of ['model', 'effort']) { if (choice[k]) rec[k] = choice[k]; else delete rec[k]; } rec.modelPinned = true; persistLoose(); }
+    // permissão trocada pelo chat: gravada e FIXADA (permissionPinned) para as próximas retomadas. O bypass vai como `fullAccess` (a flag própria); os demais, como `permission`, inclusive o `default`
+    if (pm && launched.ok) {
+      const wasFull = rec.fullAccess === true;
+      if (pm === 'bypass') { rec.fullAccess = true; delete rec.permission; } else { delete rec.fullAccess; rec.permission = pm; }
+      rec.permissionPinned = true; persistLoose();
+      if (wasFull && pm !== 'bypass') { try { store.log('terminal', `Acesso total DESLIGADO pela conversa (modo ${pm}): ${prov.id}`, { terminalId: launched.session.id, workspaceId: again.ws.id }); } catch { /* o log é informativo */ } }
+    }
     return launched;
   }
   /**
@@ -621,8 +632,10 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
    * recusado: na retomada a CLI herda o modelo gravado na sessão, então "padrão" não teria efeito garantido.
    * Antes de parar o agente: as recusas da retomada (resumeBlock com `self`), a transcrição, a configuração do projeto e, de novo depois do await, `stillIdle` (o agente continua livre).
    * Depois de parar, a retomada INSPECIONA DE NOVO a configuração (o agente pode ter gravado algo antes de morrer). Falhou: tenta voltar com o modelo anterior.
+   * `permission` (opcional): troca também o modo de permissão da conversa (lista fechada, só os modos da IA). Acesso total: só com o app (allowBypass) e com
+   * `acknowledgeBypass`. Com o Maestro autônomo ligado o agente tem acesso total de qualquer jeito: outro modo é recusado (não teria efeito).
    */
-  async function switchModel(id, { model, effort, acknowledgeProjectConfig = false, stillIdle = null } = {}) {
+  async function switchModel(id, { model, effort, permission, acknowledgeBypass = false, acknowledgeProjectConfig = false, stillIdle = null } = {}) {
     const s = get(id); if (!s) return fail(404, 'Terminal não encontrado.');
     if (s.status !== 'running') return fail(409, 'Esta conversa já foi encerrada.');
     const prov = provOf(s.provider);
@@ -631,14 +644,31 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     if (!rec) return fail(409, 'Esta conversa não tem registro para continuar com outro modelo.', { code: 'invalid_record' });
     if (rec.role === 'planner' || rec.supersededBy) return fail(409, 'Esta sessão não pode ser retomada com outro modelo.', { code: 'not_switchable' });
     if (rec.worktreeId && (db.worktrees ?? []).find((w) => w && w.id === rec.worktreeId)?.flow) return fail(409, 'Esta conversa é de uma etapa de missão: o modelo dela é o da missão.', { code: 'flow_session' });
+    // etapa de missão SEM worktree (workspace sem Git): o registro não tem a marca da cópia; a execução da missão é quem sabe que o terminal (ou o registro) é dela
+    if ((db.flowRuns ?? []).some((r) => (Array.isArray(r?.ownedTerminalIds) && r.ownedTerminalIds.includes(s.id)) || (Array.isArray(r?.steps) && r.steps.some((x) => x?.recordId === rec.id)))) return fail(409, 'Esta conversa é de uma etapa de missão: o modelo e a permissão dela são os da missão.', { code: 'flow_session' });
     if (model === null) return fail(400, 'O modelo padrão vale só para conversas novas: escolha um modelo da lista.', { code: 'invalid_choice', field: 'model' });
     const cur = { model: s.model ?? null, effort: s.effort ?? null }, keep = tolerantChoice(prov.id, cur); // o que ESTE processo recebeu (o registro pode guardar a escolha de criação, que a retomada não repassa); valor fora da lista não trava a troca do outro campo
     const want = { model: model === undefined ? keep.model ?? null : model, effort: effort === undefined ? keep.effort ?? null : effort };
     const v = validateChoice(prov.id, want); if (v.error) return fail(400, v.error, { code: 'invalid_choice', field: v.field });
-    if ((v.value.model ?? null) === cur.model && (v.value.effort ?? null) === cur.effort) return fail(400, 'Escolha um modelo ou esforço diferente do atual.', { code: 'same_choice' });
+    let pm = null; // permissão nova; null = mantém a atual
+    if (permission !== undefined) {
+      if (!isPermission(permission) || !modesOf(prov).includes(permission)) return fail(400, `${prov.label} não oferece esse modo de permissão.`, { code: 'invalid_choice', field: 'permission' });
+      if (READ_ONLY_ROLES.includes(rec.role)) return fail(409, 'Esta conversa é somente leitura: a permissão dela não muda.', { code: 'not_switchable' });
+      const curPerm = s.fullAccess === true ? 'bypass' : modesOf(prov).includes(s.permission) ? s.permission : 'default';
+      let autoOn = false; try { autoOn = typeof autoFullAccess === 'function' && autoFullAccess() === true; } catch { autoOn = false; }
+      if (permission !== 'bypass' && autoOn) return fail(409, 'O Maestro autônomo está ligado: enquanto estiver, o agente tem acesso total. Desligue-o em Configurações > Orquestração para escolher outra permissão.', { code: 'autonomous_full' });
+      if (permission === 'bypass' && curPerm !== 'bypass') {
+        if (allowBypass() !== true) return fail(403, BYPASS_NEEDS_APP, { code: 'bypass_unavailable' });
+        if (acknowledgeBypass !== true) return fail(409, BYPASS_NEEDS_ACK, { code: 'bypass_ack' });
+      }
+      if (permission !== curPerm) pm = permission;
+    }
+    const what = pm && model === undefined && effort === undefined ? 'a permissão' : 'o modelo';
+    const sameModel = (v.value.model ?? null) === cur.model && (v.value.effort ?? null) === cur.effort;
+    if (sameModel && !pm) return fail(400, permission !== undefined ? 'Esta conversa já está com essa permissão.' : 'Escolha um modelo ou esforço diferente do atual.', { code: 'same_choice' });
     if (resuming.has(rec.id)) return fail(409, 'Esta conversa já está sendo trocada ou retomada.');
     const has = transcriptLookup([rec]);
-    if (!has(rec)) return fail(409, 'A conversa ainda não começou: mande a primeira mensagem antes de trocar o modelo.', { code: 'transcript_missing' });
+    if (!has(rec)) return fail(409, `A conversa ainda não começou: mande a primeira mensagem antes de trocar ${what}.`, { code: 'transcript_missing' });
     const pre = resumeBlock(rec, has, { self: s.id }); if (pre.block) return fail(pre.block.status, pre.block.message, { code: pre.block.code }); // workspace, worktree, conta, papel: recusa sem parar o agente
     if (acknowledgeProjectConfig !== true) {
       const pc = await inspectConfig(pre.cwd, prov.projectConfig);
@@ -647,17 +677,18 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     // depois do await: confere de novo, de forma síncrona, imediatamente antes de parar o agente
     if (get(id) !== s || s.status !== 'running' || resuming.has(rec.id) || rec.terminalId !== s.id) return fail(409, 'A conversa mudou enquanto a troca era preparada; tente de novo.');
     let idle = true; try { idle = !stillIdle || stillIdle() === true; } catch { idle = false; }
-    if (!idle) return fail(409, 'O agente voltou a trabalhar (ou há mensagem esperando): troque o modelo quando ele terminar.', { code: 'chat_busy' });
+    if (!idle) return fail(409, `O agente voltou a trabalhar (ou há mensagem esperando): troque ${what} quando ele terminar.`, { code: 'chat_busy' });
     resuming.add(rec.id); creating++;
     try {
       const { cols, rows } = s, closed = close(id);
       if (!closed.ok) return closed;
       if (closed.stillAlive) return fail(409, 'O agente não confirmou que parou. Em instantes, continue a conversa pelas Sessões.', { code: 'session_active' });
       // a retomada refaz TODAS as checagens, inclusive a configuração do projeto, agora com o agente parado
-      const r = await resumeReserved(rec, { fork: false, cols, rows, acknowledgeProjectConfig, choice: { model: v.value.model ?? null, effort: v.value.effort ?? null } });
+      // só a permissão mudou: o modelo segue como numa retomada normal (nada é fixado)
+      const r = await resumeReserved(rec, { fork: false, cols, rows, acknowledgeProjectConfig, choice: sameModel ? null : { model: v.value.model ?? null, effort: v.value.effort ?? null }, permChoice: pm });
       if (r.ok) return r;
-      const back = await resumeReserved(rec, { fork: false, cols, rows, acknowledgeProjectConfig }); // sem a escolha: o modelo e o esforço que o registro já tinha
-      return back.ok ? fail(409, `Não deu para trocar o modelo (${r.error}). O agente voltou com o modelo anterior.`, { code: 'switch_failed', session: back.session, ...(r.files ? { files: r.files } : {}) })
+      const back = await resumeReserved(rec, { fork: false, cols, rows, acknowledgeProjectConfig }); // sem a escolha: o modelo, o esforço e a permissão que o registro já tinha
+      return back.ok ? fail(409, `Não deu para trocar ${what} (${r.error}). O agente voltou com ${what === 'o modelo' ? 'o modelo anterior' : 'a permissão anterior'}.`, { code: 'switch_failed', session: back.session, ...(r.files ? { files: r.files } : {}) })
         : fail(409, `O agente parou, mas não voltou: ${r.error} A conversa continua nas Sessões.`, { code: 'switch_failed', ...(r.files ? { files: r.files } : {}) });
     } finally { creating--; resuming.delete(rec.id); }
   }

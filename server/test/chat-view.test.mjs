@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { GAP_MS, MAX_TEXT, POLL_MS, RETRY_MAX_MS, buildAnswers, canApprove, canStop, chatStatus, chatTitle, effortName, modelName, createChatSync, errorInfo, groupItems, mergeChat, messageError, newClientId, openedWithoutChat, proseText, prunePending, toolsState, toolsSummary, viewOf, visibleParts, visibleText, withPending } from '../../client/src/chat-view.js';
+import { GAP_MS, MAX_TEXT, POLL_MS, RETRY_MAX_MS, agentChipText, buildAnswers, canApprove, canStop, chatStatus, chatTitle, effortName, modelName, createChatSync, errorInfo, groupItems, mergeChat, messageError, newClientId, openedWithoutChat, proseText, prunePending, toolsState, toolsSummary, viewOf, visibleParts, visibleText, withPending } from '../../client/src/chat-view.js';
 import { createTerminalStream } from '../../client/src/terminal-stream.js';
 
 const ROOT = new URL('../../client/src/', import.meta.url);
@@ -195,6 +195,9 @@ test('modelo e esforço com nome de gente: identificador da CLI vira "Opus 5.5";
   assert.equal(modelName('sonnet', { models: [{ id: 'sonnet', label: 'Sonnet' }] }), 'Sonnet'); assert.equal(modelName('gpt-5.1-codex'), 'gpt-5.1-codex', 'desconhecido: o próprio texto');
   assert.equal(modelName(`x${String.fromCharCode(0x202e)}y`), `x${esc(0x202e)}y`, 'nada invisível passa'); assert.equal(modelName('m'.repeat(80)).length, 32);
   for (const v of ['', '  ', null, undefined, 5]) { assert.equal(modelName(v), ''); assert.equal(effortName(v), ''); }
+  assert.equal(agentChipText('Claude', 'claude-opus-5-5', 'high'), 'Claude Opus 5.5 · alto'); assert.equal(agentChipText('Claude', null, null), 'Claude');
+  assert.equal(agentChipText('Codex', 'gpt-5.5', 'xhigh', { models: [{ id: 'gpt-5.5', label: 'GPT-5.5' }] }), 'Codex GPT-5.5 · muito alto'); assert.equal(agentChipText('Claude', '', 'low'), 'Claude · baixo');
+  assert.equal(agentChipText(`C${String.fromCharCode(0x202e)}`, '', ''), `C${esc(0x202e)}`, 'nada invisível passa');
   assert.equal(effortName('high'), 'Alto'); assert.equal(effortName('xhigh'), 'Muito alto'); assert.equal(effortName('low', { efforts: [{ id: 'low', label: 'Leve' }] }), 'Leve');
 });
 
@@ -203,7 +206,11 @@ test('fonte: modelo e esforço escolhidos no começo do chat vão na criação d
   assert.match(g, /\.\.\.\(model \? \{ models: \[model\] \} : \{\}\), \.\.\.\(effort \? \{ efforts: \[effort\] \} : \{\}\), title: chatTitle\(text\), view: 'chat'/);
   assert.match(g, /options=\{chatAi \? slotOptions\(sq\.options, chatAi\.id\) : null\}/);
   assert.match(start, /model: opts\?\.models\?\.some\(\(m\) => m\.id === pick\.model\) \? pick\.model : ''/, 'escolha fora da lista atual vira padrão');
-  assert.match(start, /onStart\(t, ai\?\.id, chosen\)/); assert.match(start, /<option value="">Modelo padrão<\/option>/); assert.match(start, /<option value="">Esforço padrão<\/option>/);
+  assert.match(start, /onStart\(t, ai\?\.id, \{ \.\.\.chosen, /);
+  // um botão só (ModelSwitch em modo "pick"): "Padrão" no modelo e no esforço = a CLI decide
+  assert.match(start, /<ModelSwitch mode="pick" provider=\{who\.id\} providerLabel=\{who\.label\} model=\{chosen\.model\} effort=\{chosen\.effort\} options=\{opts\} onSwitch=\{setPick\} \/>/);
+  const sw = src('components/chat/ModelSwitch.jsx'); assert.match(sw, /\{mode === 'pick' && item\('model', '', 'Padrão', !model\)\}/); assert.match(sw, /\{item\('effort', '', 'Padrão', !curEffort\)\}/);
+  assert.doesNotMatch(start, /<select|ch-pick/, 'sem os seletores antigos: eles poluíam o campo');
 });
 
 test('fonte: a conversa ocupa a área como um chat de IA, e o campo fica embaixo', () => {
@@ -216,9 +223,10 @@ test('fonte: a conversa ocupa a área como um chat de IA, e o campo fica embaixo
   assert.match(idea, /^const idea = \(t\) => \{ const cur = getDraft\(key\)\.trim\(\); t = cur \? `\$\{cur\} \$\{t\}` : t; write\(t\);/, 'acrescenta ao rascunho, sem apagar o que já foi escrito');
   assert.doesNotMatch(idea, /onStart|send\(/, 'sugestão só preenche o campo');
   assert.match(comp, /aria-label=\{onStop \? 'Pôr na fila'/, 'botão só com ícone tem nome');
-  // o aviso de acesso total fica visível em qualquer largura e com qualquer IA; o painel estreito só tira a dica de teclado
-  const css = src('chat.css'); assert.doesNotMatch(css, /ch-meta > span:first-child|\.ch-full[^{]*\{[^}]*display: none/); assert.match(css, /\.ch-kbd \{ display: none; \}/);
-  assert.match(start, /\{full \? <span className="ch-full"><span className="fx-chip warn">acesso total<\/span>/);
+  // o acesso total fica visível em qualquer largura: é o próprio botão de permissões, ao lado da IA; o painel estreito só tira a dica de teclado
+  const css = src('chat.css'); assert.doesNotMatch(css, /\.ch-perm[^{]*\{[^}]*display: none|\.ch-chip[^{]*\{[^}]*display: none/); assert.match(css, /\.ch-kbd \{ display: none; \}/);
+  assert.match(start, /<PermissionMenu value=\{permNow\} modes=\{modes\} locked=\{autonomous\}/); assert.match(start, /const permNow = autonomous \? 'bypass' :/, 'autônomo ligado = acesso total, travado');
+  assert.doesNotMatch(start, /Permissões e opções|>Mudar</, 'um botão só para as permissões');
 });
 
 test('fonte: o começo do chat abre a sessão em chat e o workspace decide a visão', () => {
@@ -242,16 +250,37 @@ test('a tela não mostra o que é só do terminal: no chat o cabeçalho não lev
   for (const f of CHAT) assert.doesNotMatch(src(f), /\.pid\b|\.branch\b|\.cwd\b|permissionMode/, f);
   // o modelo e o esforço aparecem (pedido do usuário em 01/12), mas sempre pelo nome legível, nunca o identificador cru da CLI
   const pane = src('components/chat/ChatPane.jsx'), sw = src('components/chat/ModelSwitch.jsx');
-  assert.match(pane, /<ModelSwitch model=\{chat\?\.model\} effort=\{session\.effort\} options=\{options\}/); assert.match(sw, /const cur = modelName\(model, options\) \|\| 'Modelo padrão';/); assert.match(sw, /const eff = effortName\(effort, options\);/);
+  assert.match(pane, /<ModelSwitch model=\{chat\?\.model\} effort=\{session\.effort\} options=\{options\}/); assert.match(sw, /agentChipText\(ai, model, effort, options\)/);
+  assert.match(sw, /item\('model', m\.id, modelName\(m\.id, options\)/); assert.match(sw, /item\('effort', x\.id, effortName\(x\.id, options\)/);
   // trocar no meio da conversa: só com o agente livre (o servidor confere de novo) e valores só da lista do servidor
-  assert.match(pane, /canSwitch=\{st\.kind === 'idle' \|\| st\.kind === 'error'\}/); assert.match(sw, /options\.models\.map\(\(m\) => <option key=\{m\.id\} value=\{m\.id\}>/); assert.match(sw, /disabled=\{off\}/);
+  assert.match(pane, /canSwitch=\{st\.kind === 'idle' \|\| st\.kind === 'error'\}/); assert.match(sw, /const off = mode === 'switch' && \(!canSwitch \|\| switching\);/);
+  assert.match(sw, /const pick = \(k, v, checked\) => \{ if \(off\) return; close\(\); if \(checked \|\| \(mode === 'switch' && k === 'model' && !v\)\) return;/, 'desligado não troca; o mesmo não reinicia o agente; sem modelo "padrão" no meio da conversa');
+  assert.match(sw, /aria-disabled=\{off \|\| undefined\}/);
+  // um botão só, sem as pílulas antigas ao lado
+  assert.doesNotMatch(pane, /ch-who|ch-pick|<ProviderLogo/); assert.doesNotMatch(sw, /<select/);
   assert.match(src('use-chat.js'), /model: \(choice\) => once\('model', async \(\) => \{\s+try \{ await api\.post\(`\$\{base\(id\)\}\/chat\/model`, choice\); \}/);
   assert.match(src('use-chat.js'), /e\?\.code !== 'project_config_unreviewed' \|\| !window\.confirm\(/, 'configuração do projeto: só com a confirmação da pessoa');
   assert.doesNotMatch(sw, /Trocar para o padrão/, 'modelo "padrão" no meio da conversa não teria efeito garantido (a CLI herda o da sessão)');
-  assert.match(pane, /const e = await actions\.model\(c\); if \(e\) \{ if \(carry && !\/voltou com o modelo anterior\/\.test\(e\)\) setDraft\(carry, ''\); setFail\(e\); notify\?\.\(e, 'error'\); \}/, 'erro também no aviso geral: o painel pode sumir');
+  assert.match(pane, /const e = await actions\.model\(c\); if \(e\) \{ if \(carry && !\/voltou com \(o modelo\|a permissão\) anterior\/\.test\(e\)\) setDraft\(carry, ''\); setFail\(e\); notify\?\.\(e, 'error'\); \}/, 'erro também no aviso geral: o painel pode sumir');
   for (const f of CHAT.filter((x) => !x.endsWith('ChatPane.jsx'))) for (const m of src(f).matchAll(/\{[^{}]*\b(?:chat\??\.model|session\.effort)\b[^{}]*\}/g)) assert.match(m[0], /modelName\(|effortName\(/, `${f}: ${m[0]}`);
 });
 
-test('acesso total: selo com explicação e link para Configurações > Orquestração', () => {
-  const p = src('components/chat/ChatPane.jsx'); assert.match(p, /\{full && <div className="ch-full"><span className="fx-chip warn">acesso total<\/span>/); assert.match(p, /href="#\/settings\/orquestracao"/);
+test('permissões: um botão só ao lado da IA, que mostra o modo e troca; acesso total com confirmação marcada; autônomo travado com link para Orquestração', () => {
+  const p = src('components/chat/ChatPane.jsx'), m = src('components/chat/PermissionMenu.jsx');
+  assert.match(p, /<PermissionMenu value=\{perm\} modes=\{modes\} locked=\{autonomous\} blocked=\{permBlocked\}/); assert.doesNotMatch(p, /ch-full|Mudar em Orquestração/);
+  assert.match(p, /const perm = full \? 'bypass' :/, 'o acesso total aparece como o modo atual');
+  assert.match(m, /if \(id === 'bypass'\) \{ reset\(\); setConfirm\(true\); \}/, 'acesso total nunca liga num clique só');
+  assert.match(m, /disabled=\{!ack \|\| working\} onClick=\{\(\) => run\('bypass', \{ acknowledgeBypass: true \}\)\}/);
+  assert.match(m, /href="#\/settings\/orquestracao"/); assert.match(m, /disabled=\{\(off && !on\) \|\| no\}/);
+});
+
+test('permissão escolhida no chat vale só para a conversa: nem a conversa aberta nem o começo gravam o padrão do workspace', () => {
+  const pane = fs.readFileSync(new URL('../../client/src/components/chat/ChatPane.jsx', import.meta.url), 'utf8');
+  const start = fs.readFileSync(new URL('../../client/src/components/chat/ChatStart.jsx', import.meta.url), 'utf8');
+  const grid = fs.readFileSync(new URL('../../client/src/components/TerminalGrid.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(pane, /\/settings`/);
+  assert.doesNotMatch(grid, /setWsPermission/);
+  assert.doesNotMatch(start, /onPermission/);
+  assert.match(start, /permission: permPick/);
+  assert.match(grid, /view: 'chat', \.\.\.\(permission \? \{ permission \} : \{\}\)/);
 });

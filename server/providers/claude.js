@@ -163,7 +163,7 @@ export const claudeProvider = Object.freeze({
    * `pluginDir` = plugin de sessão com as skills do papel (loadouts.js); vale também na retomada, porque o plugin não faz parte da sessão gravada.
    *   Vem ANTES dos argumentos de MCP: `--mcp-config` e `--allowedTools` aceitam vários valores e um argumento depois deles seria lido como valor.
    */
-  paneArgs({ mode, prompt, label, sessionId, resumeSessionId, mcp = null, pluginDir = null, chatPluginDir = null, settingsFile = null, model = null, effort = null, fullAccess = false, readOnly = false, permission = null }) {
+  paneArgs({ mode, prompt, label, sessionId, resumeSessionId, mcp = null, pluginDir = null, chatPluginDir = null, settingsFile = null, model = null, effort = null, fullAccess = false, readOnly = false, permission = null, switchPermission = false }) {
     // `readOnly` (papel somente leitura, hoje o planejador; decidido no terminals.js a partir do PAPEL, nunca do cliente): as ferramentas de edição do Claude Code ficam BLOQUEADAS na própria CLI
     // (--disallowedTools tira as ferramentas do agente) e o acesso total nunca liga, mesmo se alguém passar fullAccess.
     // LIMITE: o Bash continua disponível (pedindo permissão, como em qualquer pane sem acesso total); um comando de shell aprovado pelo usuário ainda pode alterar arquivos.
@@ -180,7 +180,9 @@ export const claudeProvider = Object.freeze({
     const modelArgs = [...(full ? ['--dangerously-skip-permissions'] : mode === 'new' ? perm : []), ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : [])];
     if (mode === 'new') return ['--append-system-prompt', prompt, '--name', label, '--session-id', sessionId, ...modelArgs, ...pluginArgs, ...roArgs, ...mcpArgs];
     // troca de modelo/esforço no meio da conversa (terminals.switchModel): a CLI aceita --model/--effort junto do --resume e vale para a sessão retomada. Sem escolha, os argumentos de sempre.
-    const pick = mode === 'resume' ? [...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : [])] : [];
+    // troca de permissão pelo chat (`switchPermission`, só na retomada): sem ele a CLI restauraria o modo antigo. "Padrão" vira o modo `default` da CLI; o bypass usa a flag própria (acima).
+    const repick = mode === 'resume' && switchPermission === true && !full && !ro ? ['--permission-mode', Object.hasOwn(CLAUDE_PERMISSION, permission) ? CLAUDE_PERMISSION[permission] : 'default'] : [];
+    const pick = mode === 'resume' ? [...repick, ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : [])] : [];
     return ['--resume', resumeSessionId, ...(mode === 'fork' ? ['--fork-session', '--session-id', sessionId] : []), ...(full ? ['--dangerously-skip-permissions'] : []), ...pick, ...pluginArgs, ...roArgs, ...mcpArgs];
   },
 });

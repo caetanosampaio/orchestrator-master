@@ -117,3 +117,21 @@ test('conversa enorme: a 1ª leitura começa pelo fim, sem ler o arquivo todo, e
   const r = createReader({ locate: () => f }), t = Date.now(); r.poll(); assert.ok(Date.now() - t < 3000); assert.equal(r.model.hasMore, true); assert.equal(r.model.items.at(-1).text, 'fim'); assert.equal(r.health, 'ok'); fs.rmSync(f);
   const t2 = Date.now(); errorCode({}, 'model '.repeat(200_000)); assert.ok(Date.now() - t2 < 300);
 });
+
+test('mensagem colada pelo chat: a CLI grava entre <pasted_content>; a tela mostra só o que a pessoa escreveu e a fila a reconhece', () => {
+  const body = 'Precisamos melhorar o chat.\nSegunda linha.';
+  const m = build(user(`\n\n<pasted_content id="95bc">\n${body}\n</pasted_content id="95bc">`), user('<pasted_content>só isto</pasted_content>'), user('antes <pasted_content id="a1">\nmeio\n</pasted_content id="a1"> depois'));
+  assert.deepEqual(m.items.map((i) => [i.kind, i.source, i.text]), [['user', 'you', body], ['user', 'you', 'só isto'], ['user', 'you', 'antes meio depois']]);
+  assert.equal(normalizeText(m.items[0].text), normalizeText(body), 'a confirmação da fila (chat.js settle) compara este texto com o enviado');
+  // relatório de agente colado também é reconhecido como relatório (o invólucro sai antes)
+  const r = build(user('<pasted_content id="r1">\nRelatório de Revisor (task_ab12, texto do agente): «tudo certo»\n</pasted_content id="r1">'));
+  assert.deepEqual([r.items[0].source, r.items[0].from, r.items[0].text], ['report', 'Revisor', 'tudo certo']);
+  // marcadores que não fecham ficam como estão (nada some)
+  assert.equal(build(user('<pasted_content id="x">sem fim')).items[0].text, '<pasted_content id="x">sem fim');
+});
+
+test('texto sintético da CLI ("No response requested." depois de interromper) não aparece como resposta do agente; erro sintético continua', () => {
+  const m = build(user('faça'), user('[Request interrupted by user]'), say('No response requested.', { message: { model: '<synthetic>', content: [{ type: 'text', text: 'No response requested.' }] } }),
+    say('API Error: 529 overloaded', { isApiErrorMessage: true, message: { model: '<synthetic>', content: [{ type: 'text', text: 'API Error: 529 overloaded' }] } }));
+  assert.deepEqual(m.items.map((i) => i.kind), ['user', 'notice', 'error']); assert.equal(m.items[2].code, 'server');
+});

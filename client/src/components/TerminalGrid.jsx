@@ -27,10 +27,11 @@ import { termOptions } from '../themes.js';
 import { NO_CHAT_NOTE, chatTitle, newClientId, openedWithoutChat, viewOf } from '../chat-view.js';
 import { postMessage, setDraft, setSessionView } from '../use-chat.js';
 import ChatPane from './chat/ChatPane.jsx';
+import { createLiveStore, parseLive } from '../chat-live.js';
 import ChatStart from './chat/ChatStart.jsx';
 import ViewChoice from './chat/ViewChoice.jsx';
 import { applyWorkspaceView } from './WorkspaceActions.jsx';
-import { defaultAi, modeOf, needsMode, permById, permChip } from '../workspace-menu.js';
+import { defaultAi, modeOf, needsMode, permById, permChip, permsOf } from '../workspace-menu.js';
 
 // Presets de equipe (team-view.js): o mesmo fluxo abre 2, 4 ou 6 terminais do Claude Code em paralelo, cada um com o seu papel. Os ids gravados continuam duo/squad/full; só o rótulo do squad de quatro virou "Squad".
 export const SQUADS = PRESETS.filter((p) => p.id !== 'builder');
@@ -44,6 +45,7 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
   const accTag = paneAccountTag(session, accounts); // só quando o provider do terminal tem mais de uma conta
   const hostRef = useRef(null), termRef = useRef(null), fitRef = useRef(null);
   const id = session.id, running = session.status === 'running';
+  const live = useMemo(() => createLiveStore(), [id]), chatRef = useRef(false); // contador ao vivo do chat: a linha de status que o agente desenha nesta tela
   const runningRef = useRef(running); runningRef.current = running;
   const [conn, setConn] = useState(() => stream.status?.() ?? 'open');
   useEffect(() => stream.onStatus?.(setConn), [stream]); // 'reconnecting' aparece discreto no cabeçalho
@@ -94,6 +96,15 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
     let muted = false;
     const inputSub = term.onData((d) => { if (muted) return; noteInteraction(id); if (runningRef.current) send(d); });
 
+    // Modo chat: a cada escrita (no máximo 4 vezes por segundo) lê as últimas linhas da tela e procura a linha de status do agente (tempo e tokens, chat-live.js).
+    // Só lê a tela; no modo terminal não faz nada.
+    let liveTimer = null;
+    const readLive = () => {
+      liveTimer = null; if (!chatRef.current) return;
+      try { const b = term.buffer.active, lines = []; for (let y = Math.max(0, b.baseY + term.rows - 30); y < b.baseY + term.rows; y++) lines.push(b.getLine(y)?.translateToString(true) ?? ''); live.set(parseLive(lines)); } catch { live.set(null); }
+    };
+    const parsedSub = term.onWriteParsed(() => { if (chatRef.current && !liveTimer) liveTimer = setTimeout(readLive, 250); });
+
     // tamanho: o servidor limita cols/rows; só enviamos quando mudou, com pequeno atraso
     let timer = null, last = '';
     const pushSize = () => { const key = `${term.cols}x${term.rows}`; if (key === last || !runningRef.current) return; last = key; noteInteraction(id); api.post(`/api/terminals/${id}/resize`, { cols: term.cols, rows: term.rows }).catch(() => {}); };
@@ -107,7 +118,7 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
       onData: (d) => { term.write(d); setStarted(true); },
       onExit: (c) => { term.write(`\r\n\x1b[2m[processo encerrado${c === null || c === undefined ? '' : `, código ${c}`}]\x1b[0m\r\n`); },
     });
-    return () => { gone = true; clearTimeout(timer); ro.disconnect(); unsub(); inputSub.dispose(); sizeSub.dispose(); term.dispose(); termRef.current = null; fitRef.current = null; };
+    return () => { gone = true; clearTimeout(timer); clearTimeout(liveTimer); ro.disconnect(); unsub(); inputSub.dispose(); parsedSub.dispose(); sizeSub.dispose(); term.dispose(); termRef.current = null; fitRef.current = null; };
   }, [id, stream]); // eslint-disable-line react-hooks/exhaustive-deps -- o tamanho da fonte tem efeito próprio (abaixo): recriar o terminal perderia a tela
 
   // fonte (preferência): vale na hora, sem recriar o terminal
@@ -126,6 +137,7 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
 
   // Modo chat: a conversa cobre o corpo, e o xterm continua MONTADO e do mesmo tamanho por trás (é ele que responde às perguntas iniciais da CLI). Ao voltar, reajusta depois do layout.
   const asChat = !!onView && session.view === 'chat';
+  chatRef.current = asChat;
   const [dropped, setDropped] = useState(null);
   const wasChat = useRef(asChat);
   useEffect(() => {
@@ -183,7 +195,7 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
           {onClose && <button type="button" className="fx-ibtn sm close" onClick={onClose} aria-label={running ? 'Encerrar o terminal' : 'Remover o terminal'} title={running ? 'Encerrar' : 'Remover'}><Icon name="close" size={13} /></button>}
         </span>
       </header>}
-      <div className={`oc-pbody${asChat ? ' is-chat' : ''}`} ref={hostRef}>{asChat && <ChatPane autonomous={maestro?.autonomous === true} session={session} stream={stream} visible={visible} onTerminal={() => onView('terminal')} dropped={dropped} options={switchOptions} />}{running && !started && !asChat && <div className="oc-boot fx-boot" role="status"><StatusGlyph state="boot" size={14} />Iniciando {session.providerLabel || 'o agente'}…</div>}</div>
+      <div className={`oc-pbody${asChat ? ' is-chat' : ''}`} ref={hostRef}>{asChat && <ChatPane autonomous={maestro?.autonomous === true} session={session} stream={stream} visible={visible} onTerminal={() => onView('terminal')} dropped={dropped} options={switchOptions} live={live} />}{running && !started && !asChat && <div className="oc-boot fx-boot" role="status"><StatusGlyph state="boot" size={14} />Iniciando {session.providerLabel || 'o agente'}…</div>}</div>
     </section>
   );
 }
@@ -374,11 +386,12 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
   /** A conversa ocupa a área toda, como um chat de IA: os agentes que ela abrir viram abas ao lado ("Todos" mostra tudo junto). */
   const spotlight = (s) => { if (ws && s?.recordId && s.chat !== 'none') layoutActions.setMaximized(ws.id, s.recordId); };
   const chatAi = providers.find((p) => p.id === provider) ?? null; // sempre a IA padrão; se ela ainda não tem chat, a tela diz e oferece a que tem
+  const chatModes = permsOf(chatAi), chatPerm = chatModes.some((m) => m.id === wsRec?.permission) ? wsRec.permission : 'default';
   const chatAlt = chatAi && chatAi.capabilities?.chat !== true ? providers.find((p) => p.available && p.capabilities?.chat === true) ?? null : null;
   /** Começo do chat: cria a sessão pelo mesmo caminho dos terminais e manda a mensagem, que espera na fila do servidor. Devolve false se nada abriu (o texto fica no campo). */
-  const startChat = async (text, ai = chatAi?.id ?? provider, { model = '', effort = '' } = {}) => { // modelo e esforço: da lista fechada do servidor, que confere de novo; '' = padrão da CLI
+  const startChat = async (text, ai = chatAi?.id ?? provider, { model = '', effort = '', permission = null } = {}) => { // permission: só desta conversa (o acesso total já foi confirmado no menu; o servidor confere de novo) // modelo e esforço: da lista fechada do servidor, que confere de novo; '' = padrão da CLI
     let opened = null;
-    const can = providers.find((p) => p.id === ai)?.capabilities; await open([can?.mcp === false ? 'builder' : 'assistant'], { provider: ai, ...(model ? { models: [model] } : {}), ...(effort ? { efforts: [effort] } : {}), title: chatTitle(text), view: 'chat', onSession: (s) => { opened = s; } });
+    const can = providers.find((p) => p.id === ai)?.capabilities; await open([can?.mcp === false ? 'builder' : 'assistant'], { provider: ai, ...(model ? { models: [model] } : {}), ...(effort ? { efforts: [effort] } : {}), title: chatTitle(text), view: 'chat', ...(permission ? { permission } : {}), onSession: (s) => { opened = s; } });
     if (!opened) return false;
     if (opened.chat === 'none') return false; // abriu no terminal (já avisado): o texto continua no campo do começo
     spotlight(opened);
@@ -515,8 +528,8 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
           {restorable > 0 && <div className="oc-empty-act"><Btn kind="quiet" onClick={() => onOpenSessions?.()} title="Abre as Sessões para retomá-las, na ordem em que estavam">Restaurar {restorable} {restorable === 1 ? 'sessão' : 'sessões'}</Btn></div>}
         </ViewChoice>
       ) : mine.length === 0 && wsView === 'chat' && galleryFor !== ws.id ? (
-        <ChatStart key={ws.id} wsId={ws.id} name={where} busy={busy} room={room} aiId={chatAi?.id} aiLabel={chatAi?.label} permLabel={wsRec.permission && wsRec.permission !== 'bypass' ? permById(wsRec.permission).label : ''} autonomous={maestro?.autonomous === true} full={maestro?.autonomous === true || wsRec.permission === 'bypass'}
-          noChat={chatAi && chatAi.capabilities?.chat !== true ? chatAi.label : ''} alt={chatAlt} options={chatAi ? slotOptions(sq.options, chatAi.id) : null} onStart={startChat} onManageTeams={() => setGalleryFor(ws.id)} onOptions={() => onWorkspaceDialog?.({ type: 'edit', wsId: ws.id })}>
+        <ChatStart key={ws.id} wsId={ws.id} name={where} busy={busy} room={room} aiId={chatAi?.id} aiLabel={chatAi?.label} perm={chatPerm} modes={chatModes} bypassAvailable={terminals?.bypassAvailable !== false} autonomous={maestro?.autonomous === true}
+          noChat={chatAi && chatAi.capabilities?.chat !== true ? chatAi.label : ''} alt={chatAlt} options={chatAi ? slotOptions(sq.options, chatAi.id) : null} onStart={startChat} onManageTeams={() => setGalleryFor(ws.id)}>
           {restorable > 0 && <div className="oc-empty-act"><Btn kind="quiet" onClick={() => onOpenSessions?.()} title="Abre as Sessões para retomá-las, na ordem em que estavam">Continuar {restorable} {restorable === 1 ? 'conversa anterior' : 'conversas anteriores'}</Btn></div>}
         </ChatStart>
       ) : mine.length === 0 ? (
