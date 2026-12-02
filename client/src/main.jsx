@@ -24,6 +24,8 @@ import './harness.css'; // Configurações > Quem faz cada tarefa e o mascote do
 import './skills.css'; // Configurações > Skills
 import './home.css'; // página Início (atividade de tokens, workspaces recentes)
 import './cockpit-ui.css'; // Cockpit na estrutura das Configurações (barra lateral e topo dos terminais): a última camada
+import './workspace-menu.css'; // menu do workspace, janelas de opções e a escolha Chat | Terminal no meio da tela
+import './chat.css'; // modo chat: conversa e pedidos
 import './themes.css'; // temas: um bloco de tokens por tema (html[data-theme])
 import './forge.css'; // estrutura visual do shell (sidebar, abas, painel Live, barra de status)
 import './pixel.css'; // toque de pixel art (fonte, ícones e botões): a ÚLTIMA camada, curta de propósito

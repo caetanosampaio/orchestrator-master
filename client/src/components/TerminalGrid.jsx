@@ -19,11 +19,18 @@ import { paneState, pendingByPane, paneName, shapeFor, focusPlacement, evenTrack
 import MaestroPopover from './MaestroPopover.jsx';
 import SquadGallery from './SquadGallery.jsx';
 import { useSquads } from '../use-squads.js';
-import { launchPlan } from '../squads.js';
+import { launchPlan, readyTeams, slotOptions } from '../squads.js';
 import { PRESETS } from '../team-view.js';
 import { withoutFlowTerminals } from '../flow-terminals.js';
 import { getPrefs } from '../prefs.js';
 import { termOptions } from '../themes.js';
+import { NO_CHAT_NOTE, chatTitle, newClientId, openedWithoutChat, viewOf } from '../chat-view.js';
+import { postMessage, setDraft, setSessionView } from '../use-chat.js';
+import ChatPane from './chat/ChatPane.jsx';
+import ChatStart from './chat/ChatStart.jsx';
+import ViewChoice from './chat/ViewChoice.jsx';
+import { applyWorkspaceView } from './WorkspaceActions.jsx';
+import { defaultAi, modeOf, needsMode, permById, permChip } from '../workspace-menu.js';
 
 // Presets de equipe (team-view.js): o mesmo fluxo abre 2, 4 ou 6 terminais do Claude Code em paralelo, cada um com o seu papel. Os ids gravados continuam duo/squad/full; só o rótulo do squad de quatro virou "Squad".
 export const SQUADS = PRESETS.filter((p) => p.id !== 'builder');
@@ -32,8 +39,8 @@ const FONT_FAMILY = "'Geist Mono Variable', 'Geist Mono', 'Cascadia Mono', Conso
 const STATE_LABEL = { working: 'executando', idle: 'ocioso', done: 'concluído', waiting: 'aguardando', exited: 'encerrado', failed: 'falhou', boot: 'iniciando' };
 
 /** Um pane = um terminal xterm ligado ao PTY do servidor: saída por SSE, entrada e tamanho por POST (nunca WebSocket: passa pela checagem de Host/Origin). */
-export function TerminalPane({ session, role, state, waiting, maximized, fontSize, stream, onClose, onMaximize, onFocus }) {
-  const { noteInteraction, notify, accounts } = useStore();
+export function TerminalPane({ session, role, state, waiting, maximized, fontSize, stream, onClose, onMaximize, onFocus, onView = null, chatMode = false, visible = true, bare = false, switchOptions = null }) { // onView: troca Chat | Terminal (só na grade; os terminais de missão não têm)
+  const { noteInteraction, notify, accounts, maestro } = useStore();
   const accTag = paneAccountTag(session, accounts); // só quando o provider do terminal tem mais de uma conta
   const hostRef = useRef(null), termRef = useRef(null), fitRef = useRef(null);
   const id = session.id, running = session.status === 'running';
@@ -117,6 +124,17 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
   // ao maximizar/restaurar o espaço muda: reajusta depois do layout
   useEffect(() => { const t = setTimeout(() => window.dispatchEvent(new Event('resize')), 60); return () => clearTimeout(t); }, [maximized]);
 
+  // Modo chat: a conversa cobre o corpo, e o xterm continua MONTADO e do mesmo tamanho por trás (é ele que responde às perguntas iniciais da CLI). Ao voltar, reajusta depois do layout.
+  const asChat = !!onView && session.view === 'chat';
+  const [dropped, setDropped] = useState(null);
+  const wasChat = useRef(asChat);
+  useEffect(() => {
+    if (asChat) { wasChat.current = true; return undefined; }
+    const back = wasChat.current; wasChat.current = false; // voltou do chat: o foco vai para o terminal (o clique no alternador ficaria com ele e as teclas se perderiam)
+    const t = setTimeout(() => { const host = hostRef.current; try { if (host && host.clientWidth > 40 && host.clientHeight > 40) fitRef.current?.fit(); } catch { /* sem layout ainda */ } window.dispatchEvent(new Event('resize')); if (back) termRef.current?.focus(); }, 60);
+    return () => clearTimeout(t);
+  }, [asChat]);
+
   // Soltar arquivos (do Finder/Explorer ou a miniatura da captura de tela) no terminal: o caminho vai para a entrada do agente. Só no app desktop
   // (o navegador não revela o caminho do arquivo); no navegador avisa em vez de falhar calado.
   const [dropping, setDropping] = useState(false);
@@ -130,6 +148,7 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
     const desk = window.forgeDesktop, paths = [...e.dataTransfer.files].map((f) => desk?.pathForFile?.(f) || '').filter(Boolean);
     if (!paths.length) { notify(desk ? 'Não foi possível ler o caminho do arquivo solto.' : 'Soltar arquivos num terminal funciona no app desktop do Forge (o navegador não revela o caminho).', 'error'); return; }
     noteInteraction(id);
+    if (asChat) { setDropped((d) => ({ n: (d?.n ?? 0) + 1, text: dropText(paths, desk?.platform) })); return; } // no chat o caminho entra no campo de mensagem
     api.post(`/api/terminals/${id}/input`, { data: dropText(paths, desk?.platform) }).then(() => termRef.current?.focus()).catch((err) => notify(`O arquivo não foi enviado para "${session.title}": ${err?.message || 'erro'}.`, 'error'));
   };
   const use = paneUsage(session.usage);
@@ -140,28 +159,31 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
   const wait = waiting?.[0], waitText = wait ? String(wait.text ?? wait.note ?? '').replace(/\s+/g, ' ').trim() : '';
   const waitTitle = waiting?.length ? `Aguardando a sua decisão: ${waiting.map((t) => t.text || t.note || t.id).join(' | ')}\nAprove ou recuse no painel do Maestro.` : '';
   return (
-    <section className={`oc-pane fx-pane st-${state}${waiting?.length ? ' has-wait' : ''}${maximized ? ' max' : ''}`} aria-label={`Terminal ${session.title}, ${label}${waiting?.length ? ', aguardando a sua decisão' : ''}`} onMouseDownCapture={() => noteInteraction(id)} onFocusCapture={() => noteInteraction(id)} onBlurCapture={() => noteInteraction(id)} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
+    <section className={`oc-pane fx-pane st-${state}${waiting?.length ? ' has-wait' : ''}${maximized ? ' max' : ''}`} aria-label={`${asChat ? 'Conversa' : 'Terminal'} ${session.title}, ${label}${waiting?.length ? ', aguardando a sua decisão' : ''}`} onMouseDownCapture={() => noteInteraction(id)} onFocusCapture={() => noteInteraction(id)} onBlurCapture={() => noteInteraction(id)} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
       {dropping && <div className="fx-drop" aria-hidden="true"><span>Solte para enviar a {session.title}</span></div>}
-      <header className="oc-ph fx-ph" onDoubleClick={(e) => { if (!e.target.closest('button')) onMaximize(); }} title={`${session.title}\n${session.cwd}${session.branch ? `\nBranch ${session.branch}` : ''}\npid ${session.pid}`}>
+      {!(asChat && bare) && <header className="oc-ph fx-ph" onDoubleClick={(e) => { if (!e.target.closest('button')) onMaximize(); }} title={asChat ? session.title : `${session.title}\n${session.cwd}${session.branch ? `\nBranch ${session.branch}` : ''}\npid ${session.pid}`}>
         <span className={`fx-pstate st-${shown}`} role="status" aria-label={label}><StatusGlyph state={shown} size={13} /></span>
         <ProviderLogo id={session.provider || 'claude'} size={13} title={session.providerLabel || 'Claude Code'} />
         <b className="fx-ptitle">{nm.name}</b>
         {nm.role && <span className="fx-chip">{nm.role}</span>}
-        <span className="fx-pmeta">{[label, session.model, elapsed(session.startedAt)].filter(Boolean).join(' · ')}</span>
+        <span className="fx-pmeta">{(asChat ? [label] : [label, session.model, elapsed(session.startedAt)]).filter(Boolean).join(' · ')}</span>
         {waiting?.length > 0 && <span className="fx-chip warn fx-pwait" role="status" title={waitTitle}>{waiting.length > 1 ? `${waiting.length} tarefas aguardando você` : waitText ? `Aguardando você: ${waitText}` : 'Aguardando você'}</span>}
         <span className="oc-pgrow" />
         {conn === 'reconnecting' && <span className="fx-pmeta warn" role="status" title="A conexão com os terminais caiu; tentando de novo automaticamente.">reconectando…</span>}
         {accTag && <span className="fx-chip" title={`Conta: ${accTag}`}><span className="sr">Conta: </span>{accTag}</span>}
-        {session.fullAccess === true && <span className="fx-chip warn" title="Acesso total: este agente executa sem pedir confirmação de permissão">acesso total</span>}
-        {session.worktreeId && <span className="fx-chip" title={session.branch ? `Worktree próprio na branch ${session.branch}` : 'Roda num worktree próprio'}>{session.branch ? shortCwd(session.branch) : 'worktree'}</span>}
-        {hasUse && <span className="fx-pmeta" title={use.title}><span className="sr">Consumo: </span>{use.tokens} tok<span aria-hidden="true"> · </span><span className="sr">custo </span>{use.cost}</span>}
+        {session.fullAccess === true && !asChat && <span className="fx-chip warn" title="Acesso total: este agente executa sem pedir confirmação de permissão">acesso total</span>}
+        {session.worktreeId && !asChat && <span className="fx-chip" title={session.branch ? `Worktree próprio na branch ${session.branch}` : 'Roda num worktree próprio'}>{session.branch ? shortCwd(session.branch) : 'worktree'}</span>}
+        {!asChat && permChip(session) && <span className="fx-chip" title={`Permissões com que este terminal abriu: ${permById(session.permission).text}`}>{permChip(session)}</span>}
+        {/* o modo é do workspace; aqui só esta sessão troca de visão, sem reiniciar */}
+        {onView && session.chat === 'full' && <button type="button" className="fx-ibtn sm" onClick={() => onView(asChat ? 'terminal' : 'chat')} aria-label={asChat ? 'Ver esta conversa no terminal' : chatMode ? 'Voltar ao chat' : 'Ver este terminal como chat'} title={asChat ? 'Ver no terminal' : chatMode ? 'Voltar ao chat' : 'Ver como chat'}><Icon name={asChat ? 'terminal' : 'chat'} size={13} /></button>}
+        {hasUse && !asChat && <span className="fx-pmeta" title={use.title}><span className="sr">Consumo: </span>{use.tokens} tok<span aria-hidden="true"> · </span><span className="sr">custo </span>{use.cost}</span>}
         <span className="fx-pacts">
           {onFocus && <button type="button" className="fx-ibtn sm" onClick={onFocus} aria-label="Colocar este terminal em foco" title="Colocar em foco"><Icon name="fit" size={13} /></button>}
           <button type="button" className="fx-ibtn sm" onClick={onMaximize} aria-label={maximized ? 'Restaurar o terminal' : 'Ampliar o terminal'} title={maximized ? 'Restaurar (duplo clique no cabeçalho)' : 'Ampliar (duplo clique no cabeçalho)'}><Icon name={maximized ? 'restore' : 'fit'} size={13} /></button>
           {onClose && <button type="button" className="fx-ibtn sm close" onClick={onClose} aria-label={running ? 'Encerrar o terminal' : 'Remover o terminal'} title={running ? 'Encerrar' : 'Remover'}><Icon name="close" size={13} /></button>}
         </span>
-      </header>
-      <div className="oc-pbody" ref={hostRef}>{running && !started && <div className="oc-boot fx-boot" role="status"><StatusGlyph state="boot" size={14} />Iniciando {session.providerLabel || 'o agente'}…</div>}</div>
+      </header>}
+      <div className={`oc-pbody${asChat ? ' is-chat' : ''}`} ref={hostRef}>{asChat && <ChatPane autonomous={maestro?.autonomous === true} session={session} stream={stream} visible={visible} onTerminal={() => onView('terminal')} dropped={dropped} options={switchOptions} />}{running && !started && !asChat && <div className="oc-boot fx-boot" role="status"><StatusGlyph state="boot" size={14} />Iniciando {session.providerLabel || 'o agente'}…</div>}</div>
     </section>
   );
 }
@@ -194,13 +216,13 @@ function TermTab({ s, state, on, onPick, onClose }) {
       <button type="button" role="tab" aria-selected={on} className="fx-tab-b" onClick={onPick} title={`${s.title}${s.model ? ` · ${s.model}` : ''}`}>
         <StatusGlyph state={state} size={12} /><ProviderLogo id={s.provider || 'claude'} size={12} /><span>{s.title}</span>
       </button>
-      <button type="button" className="fx-tab-x" onClick={onClose} aria-label={`${s.status === 'running' ? 'Encerrar' : 'Remover'} o terminal ${s.title}`} title={s.status === 'running' ? 'Encerrar' : 'Remover'}><Icon name="close" size={11} /></button>
+      <button type="button" className="fx-tab-x" onClick={onClose} aria-label={`${s.status === 'running' ? 'Encerrar' : 'Remover'} ${s.view === 'chat' ? 'a conversa' : 'o terminal'} ${s.title}`} title={s.status === 'running' ? 'Encerrar' : 'Remover'}><Icon name="close" size={11} /></button>
     </div>
   );
 }
 
-export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenSessions, stream: shared = null, liveOpen = false, onToggleLive = null, narrow = false, onMenu = null, menuIcon = 'menu', focusRequest = null, onFocusHandled = null, hiddenIds = null }) {
-  const { state, notify, terminals, maestro, setMaestro, workingIds, loadTerminals, accounts, lastAccount, loadAccounts } = useStore();
+export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenSessions, stream: shared = null, liveOpen = false, onToggleLive = null, narrow = false, onMenu = null, menuIcon = 'menu', focusRequest = null, onFocusHandled = null, request = null, onRequestHandled = null, onWorkspaceMenu = null, onWorkspaceDialog = null, hiddenIds = null }) {
+  const { state, workspaces, act, refresh, notify, terminals, maestro, setMaestro, workingIds, loadTerminals, accounts, lastAccount, loadAccounts } = useStore();
   const [prefs, setPref] = usePrefs();
   const [busy, setBusy] = useState(false);
   // Conta por provider ao abrir terminais: a escolhida no seletor (nesta sessão da tela), senão a última usada (servidor). Sem nenhuma das duas, o servidor escolhe a única ou responde account_required.
@@ -209,7 +231,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
   const sq = useSquads(); // equipes salvas (/api/team-templates); a gestão delas mora em Configurações > Equipes
   const [launchingId, setLaunchingId] = useState(null);
   const [layouts, layoutActions, layoutsReady] = useLayouts(); // layout por workspace (ordem, ampliado, trilhas), no servidor
-  const [restorable, setRestorable] = useState(0); // sessões deste workspace que estavam abertas e podem voltar
+  const [restorable, setRestorable] = useState(null); // sessões deste workspace que estavam abertas e podem voltar
   const [autoRestore] = useAutoRestore(); // restaurar sozinho as sessões do último encerramento ao entrar no workspace (liga/desliga em Configurações > Histórico de sessões)
   const attempted = useRef(new Set()), autoBusy = useRef(false); // 'já tentei' por registro+instante: uma sessão não é reaberta em laço nem notificada duas vezes
   const [focusBy, setFocusBy] = useState({}); // workspaceId -> id do terminal em foco (modo Foco)
@@ -223,9 +245,14 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
   const roles = terminals?.roles ?? [], byRole = Object.fromEntries(roles.map((r) => [r.id, r]));
   const isolate = prefs.isolate;
   const providers = terminals?.providers ?? [];
-  const provider = providers.find((p) => p.id === prefs.provider && p.available) ? prefs.provider : 'claude'; // agente padrão ao abrir um terminal sem escolha da vaga (os times de Configurações trazem o agente de cada vaga)
+  const provider = defaultAi(workspaces?.find((w) => w.id === ws?.id) ?? ws, providers, prefs.provider); // agente padrão ao abrir um terminal sem escolha da vaga (os times de Configurações trazem o agente de cada vaga)
   const sessions = useMemo(() => withoutFlowTerminals(terminals?.sessions, hiddenIds), [terminals?.sessions, hiddenIds]); // terminais de missões ficam na página Missões, fora desta grade
   // Sessões do workspace + tópico ativos. As demais seguem rodando e MONTADAS (ocultas): trocar de aba ou de tópico nunca encerra nem remonta terminal.
+  const wsRec = workspaces?.find((w) => w.id === ws?.id) ?? ws; // os ajustes do workspace (modo, permissão, IA) vêm da lista, relida a cada gravação
+  const wsView = viewOf({ view: modeOf(wsRec, prefs.view) }); // visão em que os PRÓXIMOS terminais deste workspace abrem
+  const [galleryFor, setGalleryFor] = useState(null); // modo chat sem sessões: "Abrir uma equipe" mostra a galeria deste workspace
+  const hadPanes = useRef(false);
+  const warned = useRef(new Set()); // aviso "esta IA ainda não tem chat": uma vez por workspace e IA
   const topicId = null; // a interface não usa mais tópicos: o workspace mostra todos os terminais dele e os novos nascem sem tópico
   const where = ws?.displayName || ws?.name || '';
   const L = (ws && layouts[ws.id]) || EMPTY_LAYOUT;
@@ -259,7 +286,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
   useEffect(() => {
     if (!ws || mine.length > 0) { setRestorable(0); return undefined; }
     let alive = true;
-    api.get('/api/terminals/history').then((d) => { if (alive) setRestorable(historyRows({ history: d?.sessions, workspaceId: ws.id }).restore.length); }).catch(() => {});
+    api.get('/api/terminals/history').then((d) => { if (alive) setRestorable(historyRows({ history: d?.sessions, workspaceId: ws.id }).restore.length); }).catch(() => { if (alive) setRestorable(0); });
     return () => { alive = false; };
   }, [ws?.id, mine.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // Restauração automática: workspace aberto, sem nenhum terminal, e o servidor diz que há sessões do último encerramento retomáveis. Nunca confirma sozinha a configuração de projeto não revisada.
@@ -297,9 +324,9 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
   const gridRef = useRef(null);
 
   const opening = useRef(false); // trava síncrona: dois cliques seguidos nunca abrem duas vezes (o estado `busy` só vale depois da renderização)
-  const nextSquad = () => 1 + Math.max(0, ...sessions.map((x) => Number(/ S(\d+)\.\d+$/.exec(x.title)?.[1] ?? 0)));
+  const nextSquad = () => 1 + Math.max(0, ...sessions.filter((x) => x.view !== 'chat').map((x) => Number(/ S(\d+)\.\d+$/.exec(x.title)?.[1] ?? 0))); // a conversa leva o assunto no título: não conta
   /** Abre os terminais. `join` = chave de squad (session.squadId) de um squad ATIVO deste workspace: o terminal entra no worktree dele. Devolve false se não abriu nada por decisão/trava. */
-  const open = async (list, { squad = false, join = null, confirmMore = true, provider: useProvider = provider, providers: perSlot = null, models: perModel = null, efforts: perEffort = null, templateId = null, slotIndexes = null } = {}) => {
+  const open = async (list, { squad = false, join = null, confirmMore = true, provider: useProvider = provider, providers: perSlot = null, models: perModel = null, efforts: perEffort = null, templateId = null, slotIndexes = null, view = null, permission = null, title = null, onSession = null } = {}) => {
     if (opening.current) return false;
     if (!ws) { onOpenWorkspaces?.(); return false; }
     if (squad && confirmMore && liveMine > 0 && !window.confirm(`Já há ${liveMine} ${liveMine === 1 ? 'terminal ativo' : 'terminais ativos'} em ${where}. Abrir MAIS ${list.length} terminais de uma nova equipe?`)) return false;
@@ -313,7 +340,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
       // time salvo/pronto: `templateId` + `slotIndex` da vaga (sempre os dois juntos) e o servidor aplica as skills e a instrução do time, conferindo papel e agente da vaga
       const slotOfTeam = (i) => (templateId && Number.isInteger(slotIndexes?.[i]) ? { templateId, slotIndex: slotIndexes[i] } : {});
       const accOf = (i) => { const id = accountFor((perSlot && perSlot[i]) || useProvider); return id ? { accountId: id } : {}; };
-      const spawn = (r, i, ack, squadId) => api.post('/api/terminals', { role: r, provider: (perSlot && perSlot[i]) || useProvider, ...accOf(i), ...(perModel?.[i] ? { model: perModel[i] } : {}), ...(perEffort?.[i] ? { effort: perEffort[i] } : {}), ...slotOfTeam(i), isolate: isolate ? true : 'auto', ...(!isolate && editors > 1 ? { expectEditors: editors } : {}), ...(squadId ? { squadId } : {}), workspaceId: ws.id, topicId, ...(ack ? { acknowledgeProjectConfig: true } : {}), ...(n ? { title: `${byRole[r]?.label ?? r} S${n}.${i + 1}` } : {}) });
+      const spawn = (r, i, ack, squadId) => api.post('/api/terminals', { role: r, provider: (perSlot && perSlot[i]) || useProvider, ...accOf(i), ...(perModel?.[i] ? { model: perModel[i] } : {}), ...(perEffort?.[i] ? { effort: perEffort[i] } : {}), ...slotOfTeam(i), isolate: isolate ? true : 'auto', ...(!isolate && editors > 1 ? { expectEditors: editors } : {}), ...(squadId ? { squadId } : {}), workspaceId: ws.id, topicId, ...(view ? { view } : {}), ...(permission ? { permission, ...(permission === 'bypass' ? { acknowledgeBypass: true } : {}) } : {}), ...(ack ? { acknowledgeProjectConfig: true } : {}), ...(n ? { title: `${byRole[r]?.label ?? r} S${n}.${i + 1}` } : title ? { title } : {}) });
       // Worktree: um squad inteiro compartilha UM worktree. O 1º terminal o cria; os outros entram nele (esperam o 1º para saber o id). Terminal avulso continua com o seu.
       let rs;
       if (isolate && squad && list.length > 1) {
@@ -329,10 +356,33 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
         held.forEach((i, k) => { rs[i] = again[k]; });
       }
       for (const x of rs) if (x.status === 'fulfilled' && x.value?.warning) notify(x.value.warning, 'error'); // ex.: sem Git, o isolamento automático não pôde criar o worktree
+      for (const x of rs) {
+        const ses = x.status === 'fulfilled' ? x.value?.session : null; if (!ses) continue;
+        const key = `${ws.id}|${ses.provider ?? ''}`;
+        if (openedWithoutChat(view ?? wsView, ses) && !warned.current.has(key)) { warned.current.add(key); notify(NO_CHAT_NOTE); }
+        onSession?.(ses);
+      }
       const bad = rs.filter((r) => r.status === 'rejected');
       const needAccount = bad.some((x) => x.reason?.code === 'account_required') ? ' Escolha a conta no seletor da barra do workspace.' : bad.some((x) => ['no_account', 'account_disconnected'].includes(x.reason?.code)) ? ' Veja Configurações > Contas.' : '';
       if (bad.length) notify(`${bad.length} de ${list.length} terminais não abriram: ${bad[0].reason?.message ?? 'erro'}${needAccount}`, 'error');
     } finally { opening.current = false; setBusy(false); loadTerminals(); loadAccounts?.(); } // o servidor lembra a última conta usada: relê para o seletor
+    return true;
+  };
+  // ---- modo chat ----
+  const changeView = async (s, view) => { try { await setSessionView(s.id, view); } catch (e) { notify(e.message, 'error'); } finally { loadTerminals(); } };
+  const pickMode = (view) => applyWorkspaceView({ wsId: ws.id, view, sessions, refresh, loadTerminals, notify });
+  /** A conversa ocupa a área toda, como um chat de IA: os agentes que ela abrir viram abas ao lado ("Todos" mostra tudo junto). */
+  const spotlight = (s) => { if (ws && s?.recordId && s.chat !== 'none') layoutActions.setMaximized(ws.id, s.recordId); };
+  const chatAi = providers.find((p) => p.id === provider) ?? null; // sempre a IA padrão; se ela ainda não tem chat, a tela diz e oferece a que tem
+  const chatAlt = chatAi && chatAi.capabilities?.chat !== true ? providers.find((p) => p.available && p.capabilities?.chat === true) ?? null : null;
+  /** Começo do chat: cria a sessão pelo mesmo caminho dos terminais e manda a mensagem, que espera na fila do servidor. Devolve false se nada abriu (o texto fica no campo). */
+  const startChat = async (text, ai = chatAi?.id ?? provider, { model = '', effort = '' } = {}) => { // modelo e esforço: da lista fechada do servidor, que confere de novo; '' = padrão da CLI
+    let opened = null;
+    const can = providers.find((p) => p.id === ai)?.capabilities; await open([can?.mcp === false ? 'builder' : 'assistant'], { provider: ai, ...(model ? { models: [model] } : {}), ...(effort ? { efforts: [effort] } : {}), title: chatTitle(text), view: 'chat', onSession: (s) => { opened = s; } });
+    if (!opened) return false;
+    if (opened.chat === 'none') return false; // abriu no terminal (já avisado): o texto continua no campo do começo
+    spotlight(opened);
+    try { await postMessage(opened.id, newClientId(), text); } catch (e) { setDraft(opened.id, text); notify(`A mensagem não foi enviada: ${e.message}. Ela está no campo da conversa.`, 'error'); }
     return true;
   };
   // ---- equipes ----
@@ -359,7 +409,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
     const at = visible && focusPlan ? focusPlan.cells[i] : null, strip = !!at && at.col === 2;
     return (
       <div key={s.id} className={`oc-cell${maxId === s.id ? ' is-max' : ''}${strip ? ' is-strip' : ''}`} hidden={!visible || (!!maxId && maxId !== s.id)} style={{ ...(span ? { gridColumn: '1 / -1' } : {}), ...(at ? { gridColumn: at.col, gridRow: at.row } : {}), order: i }}>
-        <TerminalPane session={s} stream={stream} role={byRole[s.role]} state={paneState(s, workingIds, pendingIds)} waiting={waitingBy.get(s.id)} fontSize={prefs.fontSize} maximized={maxId === s.id} onClose={() => close(s)} onMaximize={() => layoutActions.setMaximized(ws.id, maxId === s.id ? null : (s.recordId ?? null))} onFocus={strip ? () => setFocusBy({ ...focusBy, [ws.id]: s.id }) : undefined} />
+        <TerminalPane session={s} stream={stream} role={byRole[s.role]} state={paneState(s, workingIds, pendingIds)} waiting={waitingBy.get(s.id)} fontSize={prefs.fontSize} maximized={maxId === s.id} visible={visible && (!maxId || maxId === s.id)} onView={(v) => changeView(s, v)} chatMode={wsView === 'chat'} bare={mine.length === 1 || maxId === s.id} switchOptions={providers.find((p) => p.id === (s.provider || 'claude'))?.capabilities?.modelOnResume === true ? slotOptions(sq.options, s.provider || 'claude') : null} onClose={() => close(s)} onMaximize={() => layoutActions.setMaximized(ws.id, maxId === s.id ? null : (s.recordId ?? null))} onFocus={strip ? () => setFocusBy({ ...focusBy, [ws.id]: s.id }) : undefined} />
       </div>
     );
   };
@@ -374,8 +424,17 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
     if (s.recordId && L.maximized !== s.recordId) layoutActions.setMaximized(ws.id, s.recordId);
     onFocusHandled?.();
   }, [focusRequest, ws?.id, mine.map((x) => x.id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
-  const closeTab = (s) => { if (s.status === 'running' && !window.confirm(`Encerrar o terminal "${s.title}"? O agente em andamento será interrompido.`)) return; close(s); };
-  const solo = (id = provider) => open(['builder'], { squad: false, provider: id });
+  const closeTab = (s) => { if (s.status === 'running' && !window.confirm(`Encerrar ${s.view === 'chat' ? 'a conversa' : 'o terminal'} "${s.title}"? O agente em andamento será interrompido.`)) return; close(s); };
+  // Pedidos do menu do workspace (App): o menu ativa o workspace e o Cockpit abre, pelo mesmo caminho de sempre (conta, worktree e confirmações).
+  const ran = useRef(0);
+  useEffect(() => {
+    if (!request || request.workspaceId !== ws?.id || !terminals || ran.current === request.at) return;
+    ran.current = request.at; onRequestHandled?.();
+    if (request.kind === 'team') openSquad(request.squad);
+    else open(Array(request.count ?? 1).fill(request.role ?? 'builder'), { provider: request.provider ?? provider, models: request.model ? Array(request.count ?? 1).fill(request.model) : null, efforts: request.effort ? Array(request.count ?? 1).fill(request.effort) : null, permission: request.permission ?? null, view: request.view ?? null });
+  }, [request, ws?.id, !!terminals]); // eslint-disable-line react-hooks/exhaustive-deps
+  const solo = (id = provider) => open(['builder'], { squad: false, provider: id, view: 'terminal' });
+  const talk = () => { const p = chatAi?.capabilities?.chat === true ? chatAi : chatAlt; if (p) open(['assistant'], { provider: p.id, title: 'Conversa', view: 'chat', onSession: wsView === 'chat' ? spotlight : null }); }; // no modo terminal a conversa entra na grade, sem esconder os outros
   // "+" com mais de uma IA instalada: menu para escolher qual abre (as sem Maestro abrem como terminal livre). Com uma só, abre direto.
   const installedAis = providers.filter((p) => p.available);
   const [addMenu, setAddMenu] = useState(false);
@@ -388,27 +447,30 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
     return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key, true); };
   }, [addMenu]);
 
+  useEffect(() => { if (mine.length) hadPanes.current = true; else if (hadPanes.current) { hadPanes.current = false; setGalleryFor(null); } }, [mine.length]); // fechou a última sessão: volta ao começo do chat, não à galeria
   return (
     <div className={`tg fx-cockpit${maxId ? ' tg-full' : ''}`}>
       {/* faixa de abas (como as abas de arquivo do Orca): "Todos" mostra a grade; uma aba por terminal amplia aquele; "+" abre um terminal avulso */}
       <div className="fx-tabs" role="tablist" aria-label={ws ? `Terminais de ${where}` : 'Terminais'}>
         {narrow && onMenu && <button type="button" className="fx-ibtn fx-tabs-menu" onClick={onMenu} aria-label={menuIcon === 'menu' ? 'Abrir a navegação' : 'Mostrar a barra lateral'} title={menuIcon === 'menu' ? 'Navegação' : 'Mostrar a barra lateral'} {...(menuIcon === 'menu' ? { 'aria-haspopup': 'dialog', 'aria-controls': 'nav-drawer' } : {})}><Icon name={menuIcon} size={16} /></button>}
-        {ws && mine.length > 0 && (
+        {ws && mine.length > (wsView === 'chat' ? 1 : 0) && (
           <div className={`fx-tab all${!maxId ? ' on' : ''}`} role="presentation">
             <button type="button" role="tab" aria-selected={!maxId} className="fx-tab-b" onClick={() => maxId && layoutActions.setMaximized(ws.id, null)} title="Todos os terminais lado a lado"><Icon name="cockpit" size={13} /><span>Todos</span><span className="fx-n">{mine.length}</span></button>
           </div>
         )}
         {ws && mine.map((s) => <TermTab key={s.id} s={s} state={paneState(s, workingIds, pendingIds)} on={maxId === s.id} onPick={() => layoutActions.setMaximized(ws.id, maxId === s.id ? null : (s.recordId ?? null))} onClose={() => closeTab(s)} />)}
         {ws && <span className="fx-add" ref={addRef}>
-          <button type="button" className="fx-ibtn fx-tab-add" onClick={() => (installedAis.length > 1 ? setAddMenu((v) => !v) : solo())} disabled={busy || room <= 0}
-            aria-label="Abrir um terminal" aria-haspopup={installedAis.length > 1 ? 'menu' : undefined} aria-expanded={installedAis.length > 1 ? addMenu : undefined}
-            title={room <= 0 ? 'Limite de terminais atingido' : installedAis.length > 1 ? 'Abrir um terminal: escolha a IA' : `Abrir um terminal (${providers.find((p) => p.id === provider)?.label ?? 'Claude Code'})`}><Icon name="plus" size={14} /></button>
+          <button type="button" className="fx-ibtn fx-tab-add" onClick={() => setAddMenu((v) => !v)} disabled={busy || room <= 0}
+            aria-label="Abrir um terminal" aria-haspopup="menu" aria-expanded={addMenu}
+            title={room <= 0 ? 'Limite de terminais atingido' : 'Abrir um terminal ou uma conversa'}><Icon name="plus" size={14} /></button>
           {addMenu && <div className="fx-add-menu" role="menu" aria-label="IA do novo terminal">
+            {(chatAi?.capabilities?.chat === true || chatAlt) && <button type="button" role="menuitem" onClick={() => { setAddMenu(false); talk(); }}><Icon name="chat" size={14} /><span>Nova conversa</span></button>}
             {installedAis.map((p) => (
               <button key={p.id} type="button" role="menuitem" onClick={() => { setAddMenu(false); solo(p.id); }} title={p.capabilities?.mcp === false ? 'Terminal livre: esta IA ainda não conversa com o Maestro' : undefined}>
                 <AiIcon id={p.id} size={14} /><span>{aiShortName(p.id, p.label)}</span>{p.capabilities?.mcp === false && <small>terminal livre</small>}
               </button>
             ))}
+            {onWorkspaceDialog && <button type="button" role="menuitem" onClick={() => { setAddMenu(false); onWorkspaceDialog({ type: 'terminal', wsId: ws.id }); }}><Icon name="sliders" size={14} /><span>Com opções</span></button>}
           </div>}
         </span>}
         <span className="grow" />
@@ -416,7 +478,8 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
       </div>
 
       {ws && <div className="oc-bar tbx fx-path" role="toolbar" aria-label={`Controles dos terminais de ${where}`}>
-        <span className="fx-crumb" title={ws.path}><b>{where}</b><span className="fx-crumb-sep" aria-hidden="true">/</span><span className="fx-crumb-p">{shortCwd(ws.path)}</span></span>
+        <span className="fx-crumb" title={ws.path} onContextMenu={(e) => { if (onWorkspaceMenu) { e.preventDefault(); onWorkspaceMenu(ws.id, { x: e.clientX, y: e.clientY }); } }}><b>{where}</b><span className="fx-crumb-sep" aria-hidden="true">/</span><span className="fx-crumb-p">{shortCwd(ws.path)}</span></span>
+        {onWorkspaceMenu && <button type="button" className="fx-ibtn sm" aria-haspopup="menu" aria-label={`Opções de ${where}`} title="Opções do workspace" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onWorkspaceMenu(ws.id, { x: r.left, y: r.bottom + 4, opener: e.currentTarget }); }}><Icon name="more" size={14} /></button>}
         {/* Controles operacionais (à direita). O workspace ("Arquivos") fica na sidebar; equipes, visualização e histórico, em Configurações */}
         <div className="tbx-g tbx-end">
             <label className="oc-iso fx-switch" title="Desligado (automático): cada agente que edita ganha um worktree Git próprio assim que há mais de um no workspace, sem conflito de arquivos (sem Git, abre na pasta normal e avisa). Ligado: sempre worktree, e um squad inteiro compartilha UM (os terminais do squad editam os mesmos arquivos). Exige repositório Git.">
@@ -437,7 +500,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
             })}
             {total.panes > 0 && <span className="oc-total" title={total.partialCost ? 'Há panes sem custo conhecido: o total em dólares não é exibido. Crie data/pricing.json com os preços por modelo (USD por milhão de tokens) para ver o custo.' : total.cost === '—' ? 'Custo indisponível: crie data/pricing.json com os preços por modelo (USD por milhão de tokens).' : 'Soma dos terminais deste workspace'}>{total.tokens} tok · {total.cost}</span>}
             {mine.length > 1 && <Btn kind="quiet" disabled={busy} onClick={closeAll} title="Encerrar todos os terminais deste workspace (pede confirmação)" aria-label="Encerrar todos">Encerrar<span className="tbx-l"> todos</span></Btn>}
-            {maestro && (maestro.autonomous || maestro.tasks.length > 0 || mine.some((x) => x.role === 'maestro' && x.status === 'running')) && <MaestroPopover onOpenSettings={onOpenSettings} />}
+            {maestro && (maestro.autonomous || maestro.tasks.length > 0 || maestro.openings?.length > 0 || mine.some((x) => (x.role === 'maestro' || x.role === 'assistant') && x.status === 'running')) && <MaestroPopover onOpenSettings={onOpenSettings} />}
         </div>
       </div>}
 
@@ -448,14 +511,24 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
           <p className="dim">Cada ambiente é uma pasta de projeto. Os terminais dos agentes abrem nela.</p>
           <Btn kind="primary" onClick={onOpenWorkspaces}>Abrir ou adicionar workspace</Btn>
         </div>
+      ) : needsMode(wsRec, mine.length, prefs.view) ? (terminals && restorable !== null && <ViewChoice key={ws.id} name={where} onPick={pickMode}>
+          {restorable > 0 && <div className="oc-empty-act"><Btn kind="quiet" onClick={() => onOpenSessions?.()} title="Abre as Sessões para retomá-las, na ordem em que estavam">Restaurar {restorable} {restorable === 1 ? 'sessão' : 'sessões'}</Btn></div>}
+        </ViewChoice>
+      ) : mine.length === 0 && wsView === 'chat' && galleryFor !== ws.id ? (
+        <ChatStart key={ws.id} wsId={ws.id} name={where} busy={busy} room={room} aiId={chatAi?.id} aiLabel={chatAi?.label} permLabel={wsRec.permission && wsRec.permission !== 'bypass' ? permById(wsRec.permission).label : ''} autonomous={maestro?.autonomous === true} full={maestro?.autonomous === true || wsRec.permission === 'bypass'}
+          noChat={chatAi && chatAi.capabilities?.chat !== true ? chatAi.label : ''} alt={chatAlt} options={chatAi ? slotOptions(sq.options, chatAi.id) : null} onStart={startChat} onManageTeams={() => setGalleryFor(ws.id)} onOptions={() => onWorkspaceDialog?.({ type: 'edit', wsId: ws.id })}>
+          {restorable > 0 && <div className="oc-empty-act"><Btn kind="quiet" onClick={() => onOpenSessions?.()} title="Abre as Sessões para retomá-las, na ordem em que estavam">Continuar {restorable} {restorable === 1 ? 'conversa anterior' : 'conversas anteriores'}</Btn></div>}
+        </ChatStart>
       ) : mine.length === 0 ? (
         <div className="oc-empty min has-squads">
           <Icon name="terminal" size={18} />
           <h3>{where}</h3>
-          <p className="dim">Nenhum terminal ativo. Abra uma equipe com um clique.</p>
-          <SquadGallery mine={sq.missing ? [] : sq.squads} mineTitle="Times prontos" mineHint="os que você instalou ou montou em Configurações" byRole={byRole} providers={providers} busy={busy} launchingId={launchingId} room={room} onOpen={openSquad} onManage={() => onOpenSettings?.('equipes')}
+          <p className="dim">Nenhum terminal ativo. Abra um time com um clique ou um terminal só.</p>
+          <div className="oc-empty-act"><Btn kind="primary" disabled={busy || room <= 0} onClick={() => solo()}>Abrir um terminal</Btn>{onWorkspaceDialog && <Btn kind="quiet" onClick={() => onWorkspaceDialog({ type: 'terminal', wsId: ws.id })}>Com opções</Btn>}</div>
+          <SquadGallery mine={sq.missing ? [] : sq.squads} mineTitle="Times prontos" mineHint="os que você instalou ou montou em Configurações" byRole={byRole} providers={providers} busy={busy} launchingId={launchingId} room={room} builtins={sq.ready && !sq.missing && sq.squads.length === 0 ? readyTeams(sq.presets) : []} onOpen={openSquad} onManage={() => onOpenSettings?.('equipes')}
             empty={<div className="oc-noteams"><b>{sq.ready ? 'Nenhum time pronto ainda' : 'Carregando os times…'}</b><p className="dim small">Os times que abrem aqui vêm de Configurações. Instale um time pronto ou monte o seu, e escolha qual abrir em cada workspace.</p>{sq.ready && <Btn kind="primary" onClick={() => onOpenSettings?.('equipes')}>Abrir Times prontos</Btn>}</div>} />
           {restorable > 0 && <div className="oc-empty-act"><Btn kind="quiet" onClick={() => onOpenSessions?.()} title="Abre as Sessões para retomá-las, na ordem em que estavam">Restaurar {restorable} {restorable === 1 ? 'sessão' : 'sessões'}</Btn></div>}
+          {wsView === 'chat' && <div className="oc-empty-act"><Btn kind="quiet" onClick={() => setGalleryFor(null)}>Voltar ao chat</Btn></div>}
           <p className="dim small oc-foot">Os terminais <b>não passam</b> pelas aprovações do ciclo automático: o que o agente faz ali é decisão sua.</p>
         </div>
       ) : null}

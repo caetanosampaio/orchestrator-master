@@ -10,18 +10,23 @@ import { gitInfo } from './git.js';
 import { asyncRoute } from './async-route.js';
 import { createGitProbe, prereqsOf, probeLogin } from './prereqs.js';
 import { createClaudeProbe } from './claude-probe.js';
-import { validateDir, setupWorkspaceRemoval, setupWorkspaceRename } from './workspaces.js';
+import { validateDir, setupWorkspaceRemoval, setupWorkspaceRename, setupWorkspaceSettings } from './workspaces.js';
 import { topicsState, openAndActivate, snapshotTabs, restoreTabs, setupWorkspaceTabs, setupTopics } from './topics.js';
 import { setupUiSettings } from './ui-settings.js';
 import { setupGolem } from './golem.js';
 import { createLoadouts, setupLoadouts } from './loadouts.js';
 import { createAgentStatus, hooksJson } from './agent-status.js';
+import { createApprovals, setupAgentHook, writeHooksPlugin, HOOK_ENV } from './chat-approvals.js';
+import { createChat, setupChat } from './chat.js';
+import { coordinates, getProvider, isProvider } from './providers/index.js';
+import { modesOf } from './permissions.js';
+import { applyInstallPrefs } from './install-prefs.js';
 import { setupLayouts } from './layouts.js';
 import { setupTeamTemplates, findTeam } from './team-templates.js';
 import { setupHarness, terminalDefaults, routesForMaestro, routeFor, taskHint } from './harness.js';
 import { createConversationStore, setupConversations, startConversationCapture } from './conversations.js';
 import { createWorktreeManager, setupWorktrees } from './worktrees.js';
-import { createTerminalManager, setupTerminals } from './terminals.js';
+import { createTerminalManager, setupTerminals, MAX_SESSIONS, ROLES, VIEWS } from './terminals.js';
 import { setupFlows } from './flows.js';
 import { createPreviewManager, setupLivePreview } from './live-preview.js';
 import { createChangesService, setupLiveChanges } from './live-changes.js';
@@ -66,8 +71,9 @@ const lock = acquireInstanceLock({ dir: store.dataDir, autoRelease: true });
 if (!lock.ok) { console.error(`[forge] ${lock.message}`); process.exit(1); }
 let livePreview = null; // gerenciador do preview do painel Live (criado junto das rotas); o encerramento o fecha
 let flowsManager = null; // Missions v2 (criado junto das rotas): o encerramento para o runner e o agendador das automações antes de matar os terminais
-installShutdown({ lock, children: [{ killActiveSync: () => worktrees.killActiveSync() }, { killActiveSync: () => terminals.killAllSync() }, { killActiveSync: () => logins.killActiveSync() }, { killActiveSync: () => { void livePreview?.close(); } }, { killActiveSync: () => flowsManager?.stop() }], store }); // ao sair: encerra os filhos (preparação de worktrees, terminais, logins, preview), grava o que está pendente e libera a trava
+installShutdown({ lock, children: [{ killActiveSync: () => worktrees.killActiveSync() }, { killActiveSync: () => approvals.closeAll() }, { killActiveSync: () => terminals.killAllSync() }, { killActiveSync: () => logins.killActiveSync() }, { killActiveSync: () => { void livePreview?.close(); } }, { killActiveSync: () => flowsManager?.stop() }], store }); // ao sair: encerra os filhos (preparação de worktrees, terminais, logins, preview), grava o que está pendente e libera a trava
 const db = store.load();
+if (apiToken) applyInstallPrefs({ db, dataDir: store.dataDir }); // agente padrão escolhido no instalador (só no app desktop)
 // Worktrees (modo Git das missões v2 e dos terminais). A recuperação só concilia o registro com o Git: não relança nada nem remove nada.
 const worktrees = createWorktreeManager({ db, track: childRegistry.track, children: childRegistry });
 // Credenciais MCP dos panes: com ORCH_DATA_DIR (testes, app desktop) ficam na pasta de dados; no modo dev, FORA do repositório (um agente com cwd no repositório leria data/ sem pedir permissão).
@@ -118,13 +124,22 @@ const trustOptions = inTest ? {} : {
   ...(process.env.ORCH_NO_TRUST === '1' ? {} : { trustFolders: ({ provider, cwd, configDir }) => { if (provider === 'claude') trustClaudeFolder(cwd, { configDir }); } }),
   ...(strictProjectConfig() ? {} : { inspectConfig: async () => [] }),
 };
-const terminals = createTerminalManager({ ...trustOptions, ...(inTest ? {} : { autoFullAccess: () => maestro.isAutonomous() }), db, defaults: (role, providerId) => terminalDefaults(db, role, providerId), findTemplate: (id) => findTeam(db, id), accounts, loadouts, agentStatus, statusLine: rateLimits, onEnd: (rec) => { if ((rec.provider ?? 'claude') === 'claude' && db.workspaces.some((w) => w.id === rec.workspaceId)) conversations.sync(rec); }, track: childRegistry.track, worktrees, mcp: maestro, paneFilesDir, persist: store.saveOrThrow, isChildAlive: (terminalId) => childRegistry.pending().some((r) => r && r.kind === 'terminal' && r.terminalId === terminalId && pidAlive(r.pid)), usage: createUsageReader({ pricesFile: path.join(store.dataDir, 'pricing.json') }) }); // terminais interativos (PTY) do Claude Code: um processo por pane, em paralelo
+// Modo chat (docs/chat-spec.md): pedidos por hook (token por terminal) e o plugin dos hooks, regravado a cada boot porque a porta muda no app desktop. Fora do workspace do usuário, como os demais.
+// Sem token de sessão (npm run server/dev, num navegador) um processo local, inclusive o próprio agente, conseguiria chamar as rotas e aprovar o pedido dele: ali as permissões ficam no terminal.
+const approvals = createApprovals({ enabled: () => !!apiToken || inTest, paneOf: (id) => terminals.chatPane(id), onChange: (id) => chat.poke(id), onEvent: (id, ev) => terminals.noteHook(id, ev) });
+const chatHooksPlugin = () => writeHooksPlugin(customData ? path.join(store.dataDir, 'chat-hooks') : path.join(devHome, 'chat-hooks'), `http://127.0.0.1:${PORT}/agent-hook`);
+chatHooksPlugin(); // deixa o plugin pronto no boot; é regravado antes de cada terminal
+const chat = createChat({ terminals: () => terminals, maestro: () => maestro, approvals });
+// Acesso total por escolha do usuário: só com token de sessão (app). Sem ele, qualquer processo local, inclusive um agente, poderia chamar a rota e se dar acesso total.
+const allowBypass = () => !!apiToken || inTest;
+const terminals = createTerminalManager({ allowBypass, chat: { approvals, tokenEnv: HOOK_ENV, pluginDir: chatHooksPlugin }, ...trustOptions, ...(inTest ? {} : { autoFullAccess: () => maestro.isAutonomous() }), db, defaults: (role, providerId) => terminalDefaults(db, role, providerId), findTemplate: (id) => findTeam(db, id), accounts, loadouts, agentStatus, statusLine: rateLimits, onEnd: (rec) => { if ((rec.provider ?? 'claude') === 'claude' && db.workspaces.some((w) => w.id === rec.workspaceId)) conversations.sync(rec); }, track: childRegistry.track, worktrees, mcp: maestro, paneFilesDir, persist: store.saveOrThrow, isChildAlive: (terminalId) => childRegistry.pending().some((r) => r && r.kind === 'terminal' && r.terminalId === terminalId && pidAlive(r.pid)), usage: createUsageReader({ pricesFile: path.join(store.dataDir, 'pricing.json') }) }); // terminais interativos (PTY) do Claude Code: um processo por pane, em paralelo
 let worktreeRecovery = { settled: [], inconsistent: [], unregistered: [], unverified: [] }; // E3: preenchido logo DEPOIS do reclaim dos processos filhos (abaixo)
 const app = express();
 // Host válido em toda a /api, Origin permitido quando enviado e OBRIGATÓRIO em POST/PUT/PATCH/DELETE (CSRF, DNS rebinding e chamadas locais sem Origin; ver origin-guard.js).
 // ANTES do parser de JSON: uma requisição recusada nem chega a ter o corpo lido (e um corpo malformado vindo de origem externa dá 403, não 400).
 app.use('/api', apiGuard);
 if (apiToken) app.use('/api', createTokenGuard(apiToken)); // M2: com token (app desktop), ações mutáveis e fluxos de terminal só da interface
+setupAgentHook(app, { approvals, express }); // CLI -> FORGE: pedidos do modo chat (fora de /api, token por terminal). ANTES do parser geral: um Write grande passa de 100 KB
 app.use(express.json({ limit: '100kb' }));
 
 const str = (v, max = 300) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -162,6 +177,7 @@ app.post('/api/workspaces', (req, res) => {
   if (db.workspaces.some((w) => w.path.toLowerCase() === v.path.toLowerCase())) {
     return bad(res, 'Workspace já cadastrado.', 409);
   }
+  const view = req.body?.view; if (view !== undefined && !VIEWS.includes(view)) return bad(res, 'view deve ser "chat" ou "terminal".');
   const ws = {
     id: uid('ws'),
     name: str(req.body?.name, 80) || path.basename(v.path),
@@ -169,6 +185,7 @@ app.post('/api/workspaces', (req, res) => {
     hasGit: v.hasGit,
     hasPackageJson: v.hasPackageJson,
     createdAt: now(),
+    ...(view === undefined ? {} : { view }), // chat | terminal: como as sessões deste workspace abrem (ausente = terminal)
   };
   const snap = snapshotTabs(db);
   try {
@@ -182,6 +199,15 @@ app.post('/api/workspaces', (req, res) => {
   store.log('workspace', `Workspace cadastrado: ${ws.name}`, { workspaceId: ws.id });
   commit();
   res.status(201).json(ws);
+});
+
+// Como as PRÓXIMAS sessões deste workspace abrem; as abertas não mudam (cada uma troca no próprio painel).
+app.post('/api/workspaces/:id/view', (req, res) => {
+  const ws = find(db.workspaces, req.params.id); if (!ws) return bad(res, 'Workspace não encontrado.', 404);
+  const view = req.body?.view; if (!VIEWS.includes(view)) return bad(res, 'view deve ser "chat" ou "terminal".');
+  const had = Object.hasOwn(ws, 'view'), prev = ws.view;
+  try { ws.view = view; store.saveOrThrow(); } catch { if (had) ws.view = prev; else delete ws.view; return bad(res, 'Não foi possível gravar a escolha: o banco não pôde ser gravado; nada foi alterado.', 500); }
+  res.json(ws);
 });
 
 app.post('/api/workspaces/:id/activate', (req, res) => {
@@ -211,7 +237,7 @@ const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'c
 if (fs.existsSync(dist)) {
   const CSP = UI_CSP; // csp.js: restritiva; o iframe do painel Live só aceita loopback
   app.use((req, res, next) => {
-    if (req.path === '/api' || req.path.startsWith('/api/') || req.path === '/mcp' || req.path.startsWith('/mcp/')) return next();
+    if (req.path === '/api' || req.path.startsWith('/api/') || req.path === '/mcp' || req.path.startsWith('/mcp/') || req.path === '/agent-hook') return next();
     res.setHeader('Content-Security-Policy', CSP); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'no-referrer');
     next();
   });
@@ -223,6 +249,7 @@ childRegistry.reclaim(); // órfãos de um servidor anterior (terminais, logins,
 worktreeRecovery = await worktrees.recover(); // E3: a conciliação dos worktrees (inclusive `prepare` interrompido) só roda DEPOIS do reclaim: ela depende de saber se o preparador ainda vive
 setupWorkspaceRemoval(app, { db, terminals, onRemoved: (id) => conversations.removeWorkspace(id) });
 setupWorkspaceRename(app, { db });
+setupWorkspaceSettings(app, { db, isProvider, allowBypass }); // modo (chat/terminal), permissões da IA e IA padrão de cada workspace
 setupWorkspaceTabs(app, { db });
 setupTopics(app, { db });
 setupLoadouts(app, { loadouts }); // skills por papel: GET/PUT /api/loadouts
@@ -234,11 +261,26 @@ setupTeamTemplates(app, { db }); // squads salvos (equipes nomeadas com o agente
 setupConversations(app, { db, conversations }); // GET/DELETE /api/workspaces/:id/conversations[/:rec]
 { const capture = startConversationCapture({ db, conversations }); setTimeout(() => { capture.sweep().catch(() => {}); }, 3000).unref?.(); } // captura ao vivo das sessões rodando + varredura única das interrompidas // layout da grade de terminais por workspace (db.settings.layouts): GET /api/layouts, PUT /api/workspaces/:id/layout
 setupWorktrees(app, { db, manager: worktrees });
+setupChat(app, { chat, terminals: () => terminals }); // modo chat: /api/terminals/:id/chat... e /api/terminals/:id/view
 setupTerminals(app, { manager: terminals });
 livePreview = createPreviewManager({ db, dataDir: store.dataDir }); // painel Live: preview da pasta do workspace (somente leitura) em listener próprio 127.0.0.1:<porta efêmera>, origem diferente da API
 setupLivePreview(app, { db, manager: livePreview }); // POST/GET /api/live/preview (Origin + token de sessão no desktop)
 setupLiveChanges(app, { db, service: createChangesService({ db }) }); // GET /api/live/changes: arquivos criados/alterados (git status/numstat ou varredura por mtime)
 flowsManager = setupFlows(app, { db, terminals, maestro, worktrees, accounts }); // Missions v2: /api/flows (missões em etapas com agentes em terminais reais; recover() deixa run órfão de um boot anterior `interrupted`, esperando Retomar) + agendador das automações (o boot não inicia nada: horário vencido vira pulo). `worktrees` liga o modo Git (branch da missão + worktree por etapa); recoverGit() concilia os diários em segundo plano, depois do a conciliação dos worktrees acima
+maestro.setOpener({ // open_agents: a IA pede, o usuário aprova e o servidor abre com os padrões do workspace (conta, permissões e worktree automático); a permissão nunca vem da IA
+  providers: () => terminals.providers().map((p) => ({ id: p.id, label: p.label, available: p.available === true, coordinates: coordinates(p.id) })),
+  defaultProvider: (wsId) => terminals.defaultProvider(wsId),
+  room: () => MAX_SESSIONS - terminals.count(),
+  async open({ workspaceId, agents, acknowledgeProjectConfig, by, from }) {
+    // Teto = as permissões da conversa que pediu: um agente aberto por ela nunca tem mais do que ela (acesso total só quando a própria conversa já o tem, e aí vale o padrão do workspace).
+    const cap = terminals.get(from)?.permission ?? 'default';
+    const permOf = (provider) => (cap === 'bypass' ? null : modesOf(getProvider(provider)).includes(cap) ? cap : 'default');
+    const editors = agents.filter((a) => ROLES[a.role]?.edits === true).length;
+    const rs = await Promise.all(agents.map((a) => terminals.create({ workspaceId, role: a.role, provider: a.provider, permission: permOf(a.provider), ...(a.title ? { title: a.title } : {}), isolate: 'auto', ...(editors > 1 ? { expectEditors: editors } : {}), view: 'terminal', acknowledgeProjectConfig })));
+    const n = rs.filter((r) => r.ok).length; if (n) store.log('terminal', `Terminais abertos a pedido da conversa: ${n} (${by === 'auto' ? 'Maestro autônomo ligado' : 'aprovado pelo usuário'})`, { workspaceId });
+    return rs;
+  },
+});
 maestro.setPlanner(flowsManager.plannerPort()); // missões por briefing: mission_options/propose_mission do papel planner (o maestro.js não importa flows.js)
 // Limite real de uso por conta (5 h e semana), somente leitura, sem caminhos/ids/e-mails; a interface consulta a cada ~15-30 s (memo de 2 s). Mesmo apiGuard (Host/Origin) das demais rotas de /api.
 app.get('/api/limits', (req, res) => { try { res.set('Cache-Control', 'no-store').json(rateLimits.view()); } catch { bad(res, 'Não foi possível ler os limites de uso.', 500); } });

@@ -65,7 +65,7 @@ test('sequência: cada etapa só começa depois que a anterior TERMINA de verdad
   await w.start([S('s1', { model: 'opus', effort: 'high' }), S('s2', { dependsOn: ['s1'], role: 'reviewer', provider: 'codex' }), S('s3', { dependsOn: ['s2'] })]);
   assert.deepEqual(statuses(w), ['running', 'pending', 'pending']);
   assert.equal(w.created.length, 1);
-  assert.deepEqual(w.created[0], { workspaceId: 'ws_1', role: 'builder', provider: 'claude', model: 'opus', effort: 'high', title: 'Etapa s1', fullAccess: false });
+  assert.deepEqual(w.created[0], { workspaceId: 'ws_1', role: 'builder', provider: 'claude', model: 'opus', effort: 'high', title: 'Etapa s1', permission: 'default', fullAccess: false });
   assert.equal(w.dispatches.length, 1); assert.equal(w.dispatches[0].text, '[Missão: Missão X | Objetivo: Meta Y] Etapa "Etapa s1": Faça s1'); assert.equal(w.dispatches[0].from, null); assert.equal(w.dispatches[0].source, 'flow');
   assert.equal(w.step('s1').taskId, w.dispatches[0].taskId); assert.equal(w.step('s1').terminalId, 'term_' + hex(1));
   await w.tick(); assert.deepEqual(statuses(w), ['running', 'pending', 'pending'], 'sem o fim da tarefa nada avança');

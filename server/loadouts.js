@@ -282,6 +282,7 @@ export const ROLE_DEFAULTS = Object.freeze({
   builder: known(['protocolo-do-squad', 'implementar-em-passos-pequenos', 'design-de-interface', 'relato-de-conclusao']),
   reviewer: known(['protocolo-do-squad', 'revisar-alteracoes', 'relato-de-conclusao']),
   scout: known(['protocolo-do-squad', 'mapear-codigo', 'relato-de-conclusao']),
+  assistant: known(['protocolo-do-squad', 'delegar-com-clareza', 'implementar-em-passos-pequenos', 'design-de-interface']), // conversa principal do chat: faz e delega
   planner: known(['planejar-missao']), // Planejador de missões: não recebe tarefas do squad (sem protocolo-do-squad nem relato); só a skill de planejar
 });
 export const LOADOUT_ROLES = Object.freeze(Object.keys(ROLE_DEFAULTS));

@@ -68,7 +68,7 @@ const NO_SUMMARY = 'Concluída sem resumo.', NO_AUTO_SUMMARY = 'O agente parou s
 const SERVER_SUMMARIES = new Set([NO_SUMMARY, NO_AUTO_SUMMARY]); // textos do servidor, não do agente: não viram contexto da etapa seguinte
 const editsFiles = (role) => ROLES[role]?.edits === true; // papel que edita a pasta do workspace (hoje: builder)
 export const KINDS = Object.freeze(['project', 'automation']);
-export const STEP_ROLES = Object.freeze(Object.keys(ROLES).filter((r) => r !== 'maestro' && r !== 'planner')); // Maestro e planejador não recebem tarefas (maestro.js): não são papéis de etapa
+export const STEP_ROLES = Object.freeze(Object.keys(ROLES).filter((r) => r !== 'maestro' && r !== 'planner' && r !== 'assistant')); // Maestro e planejador não recebem tarefas (maestro.js): não são papéis de etapa
 // Missões por briefing (docs/missions-v2-briefing.md): propostas do planejador, SÓ em memória (somem no reinício).
 export const MAX_PROPOSALS = 20, PROPOSAL_TTL_MS = 24 * 60 * 60 * 1000, PLANNER_TITLE = 'Planejador de missão';
 const PROPOSAL_ID_RE = /^prop_[0-9a-f]{8}$/;
@@ -911,7 +911,7 @@ export function createFlows({ db, terminals, maestro, accounts = null, flowGit =
 
   // modo pasta: o terminal abre na pasta do workspace; modo Git: SEMPRE dentro do worktree da etapa (2º parâmetro interno do terminals.create, nunca vindo do cliente)
   // conta: a FIXADA no run para o provider da etapa (run.accounts, resolvida no startRun); sem ela (run antigo, sem módulo de contas) o terminals.create aplica a regra dele
-  const createArgs = (flow, step, run) => { const accountId = runAccountOf(run, step.provider); return { workspaceId: flow.workspaceId, role: step.role, provider: step.provider, model: step.model, effort: step.effort, title: step.title, fullAccess: flow.fullAccess === true, ...(accountId ? { accountId } : {}) }; };
+  const createArgs = (flow, step, run) => { const accountId = runAccountOf(run, step.provider); return { workspaceId: flow.workspaceId, role: step.role, provider: step.provider, model: step.model, effort: step.effort, title: step.title, permission: 'default', fullAccess: flow.fullAccess === true, /* a missão tem as próprias regras: nunca herda a permissão (nem o acesso total) do workspace */ ...(accountId ? { accountId } : {}) }; };
   const recordOf = (r) => (typeof r?.session?.recordId === 'string' && r.session.recordId ? r.session.recordId : null);
   async function createTerminal(run, flow, step, flowWorktreeId = null) {
     try { return await (flowWorktreeId ? terminals.create(createArgs(flow, step, run), { flowWorktreeId }) : terminals.create(createArgs(flow, step, run))); } catch (e) { return { ok: false, error: String(e?.message ?? e).slice(0, 160) }; }

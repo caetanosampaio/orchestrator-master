@@ -128,7 +128,7 @@ test('terminais: sessão do Codex não é retomável (histórico informa e a ret
 test('terminais: providers() lista Claude e Codex com disponibilidade e capacidades (os novos em new-providers.test.mjs); a API traz o mesmo', async () => {
   const w = world({ resolveCommands: { codex: () => null } });
   assert.deepEqual(w.mgr.providers().slice(0, 2), [
-    { id: 'claude', label: 'Claude Code', available: true, capabilities: { resume: true, plugins: true, mcp: true, readOnly: true } },
+    { id: 'claude', label: 'Claude Code', available: true, capabilities: { resume: true, plugins: true, mcp: true, readOnly: true, chat: true, modelOnResume: true } },
     { id: 'codex', label: 'Codex CLI', available: false, capabilities: { resume: false, plugins: false, mcp: true, readOnly: true } },
   ]);
 });

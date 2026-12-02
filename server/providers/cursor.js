@@ -49,12 +49,13 @@ export const cursorProvider = Object.freeze({
   submit: Object.freeze({ bracketed: true, delayMs: 300 }),
   // .cursor (mcp.json, cli.json com permissões, regras): qualquer arquivo não versionado ou alterado pede confirmação.
   projectConfig: Object.freeze({ files: Object.freeze([]), dirs: Object.freeze(['.cursor']) }),
+  permissionModes: Object.freeze(['plan', 'bypass']), // permissions.js
   envFor: withoutClaudeEnv,
   /** Argumentos do pane (sempre sessão nova). `readOnly` -> `--mode ask` (e nunca `--force`); `fullAccess` (só o true estrito) -> `--force`. */
-  paneArgs({ mode = 'new', model = null, fullAccess = false, readOnly = false } = {}) {
+  paneArgs({ mode = 'new', model = null, fullAccess = false, readOnly = false, permission = null } = {}) {
     if (mode !== 'new') throw new Error('O Cursor CLI não oferece retomada nem bifurcação neste adaptador.');
     const args = [];
-    if (readOnly === true) args.push('--mode', 'ask');
+    if (readOnly === true || permission === 'plan') args.push('--mode', 'ask');
     else if (fullAccess === true) args.push('--force');
     if (model) args.push('--model', model);
     return args;

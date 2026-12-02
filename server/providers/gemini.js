@@ -83,6 +83,7 @@ export const geminiProvider = Object.freeze({
   notFoundMessage: 'O Gemini CLI não foi encontrado no PATH (instale com "npm i -g @google/gemini-cli" e entre na sua conta ao abrir o gemini).',
   install: 'npm i -g @google/gemini-cli',
   capabilities: Object.freeze({ resume: false, fork: false, hooks: false, plugins: false, accounts: false, transcript: false, mcp: true, mcpVerified: false, readOnly: true, planner: false }),
+  permissionModes: Object.freeze(['edits', 'plan', 'bypass']), // permissions.js
   mcpTransport: 'env', mcpTokenEnv: MCP_TOKEN_ENV, // credencial do Maestro só no ambiente do processo
   paneFiles: geminiPaneFiles,
   // HIPÓTESE (não verificada sem a CLI): o TUI aceita colagem entre colchetes, como o Codex; o Enter segue separado.
@@ -91,9 +92,9 @@ export const geminiProvider = Object.freeze({
   projectConfig: Object.freeze({ files: Object.freeze([]), dirs: Object.freeze(['.gemini']) }),
   envFor: withoutClaudeEnv,
   /** Argumentos do pane (sempre sessão nova). `readOnly` (planejador) usa o modo `plan`; `fullAccess` (só o true estrito) usa `yolo`; o resto pede aprovação (`default`). */
-  paneArgs({ mode = 'new', model = null, fullAccess = false, readOnly = false } = {}) {
+  paneArgs({ mode = 'new', model = null, fullAccess = false, readOnly = false, permission = null } = {}) {
     if (mode !== 'new') throw new Error('O Gemini CLI não oferece retomada nem bifurcação neste adaptador.');
-    const approval = readOnly === true ? 'plan' : fullAccess === true ? 'yolo' : 'default';
+    const approval = readOnly === true || permission === 'plan' ? 'plan' : fullAccess === true ? 'yolo' : permission === 'edits' ? 'auto_edit' : 'default';
     const args = ['--approval-mode', approval];
     if (model) args.push('-m', model); // já validado contra a lista fechada: só [a-z-]
     return args;

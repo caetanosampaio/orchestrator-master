@@ -3,7 +3,7 @@
 import { DEFAULT_THEME, themeId } from './themes.js';
 
 const KEY = 'orch.prefs.v1';
-export const DEFAULT_PREFS = Object.freeze({ name: '', isolate: false, role: 'builder', provider: 'claude', autoRestore: true, liveAutoOpen: true, fontSize: 13, motion: 'auto', theme: DEFAULT_THEME, setupDone: false });
+export const DEFAULT_PREFS = Object.freeze({ name: '', isolate: false, role: 'builder', provider: 'claude', providerChosen: false, view: null, autoRestore: true, liveAutoOpen: true, fontSize: 13, motion: 'auto', theme: DEFAULT_THEME, setupDone: false });
 export const FONT_RANGE = Object.freeze({ min: 11, max: 18 });
 
 /** Aceita qualquer coisa; devolve sempre um objeto completo e válido. */
@@ -15,6 +15,8 @@ export function sanitizePrefs(raw) {
     isolate: r.isolate === true,
     role: typeof r.role === 'string' && /^[a-z]{1,20}$/.test(r.role) ? r.role : DEFAULT_PREFS.role,
     provider: typeof r.provider === 'string' && /^[a-z]{1,20}$/.test(r.provider) ? r.provider : DEFAULT_PREFS.provider,
+    providerChosen: r.providerChosen === true,
+    view: ['chat', 'terminal', 'ask'].includes(r.view) ? r.view : null, // modo padrão dos workspaces; 'ask' = perguntar em cada um; null = ainda não escolheu
     autoRestore: r.autoRestore !== false,
     liveAutoOpen: r.liveAutoOpen !== false, // padrão LIGADO (abre o painel Live quando a equipe começa a trabalhar): só um false explícito desliga
     fontSize: Number.isFinite(fs) ? Math.min(FONT_RANGE.max, Math.max(FONT_RANGE.min, Math.round(fs))) : DEFAULT_PREFS.fontSize,

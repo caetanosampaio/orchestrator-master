@@ -207,7 +207,7 @@ test('retomar: POST .../resume reabre o run interrompido do boot (terminal novo 
   const second = await jr(await call(url(), 'POST', {})); assert.equal(second.status, 409, 'retomar duas vezes'); assert.ok(['busy', 'not_interrupted'].includes(second.j.code), second.j.code);
   await flows.tick();
   const got = (await jr(await call('/api/flows/flow_0000beef/runs/run_0000beef'))).j, st = got.steps[0];
-  assert.equal(created.length, n + 1, 'um terminal novo (a interface simulada não tem resume: cai no create)'); assert.deepEqual(created.at(-1), { workspaceId: 'ws_1', role: 'builder', provider: 'claude', model: null, effort: null, title: 'A', fullAccess: false });
+  assert.equal(created.length, n + 1, 'um terminal novo (a interface simulada não tem resume: cai no create)'); assert.deepEqual(created.at(-1), { workspaceId: 'ws_1', role: 'builder', provider: 'claude', model: null, effort: null, title: 'A', permission: 'default', fullAccess: false });
   assert.deepEqual([st.status, st.resumeMode, st.resumePending], ['running', 'restart', false]); assert.match(st.terminalId, /^term_/); assert.notEqual(st.terminalId, 'term_deadbeef'); assert.equal(terms.get(st.terminalId).status, 'running'); assert.ok(!('recordId' in st));
   assert.equal(sent.at(-1).text, '[Missão: Antiga] Etapa "A": a (Retomada: pode haver trabalho parcial desta etapa nesta pasta; confira antes de refazer.)'); assert.equal(st.taskId, sent.at(-1).taskId);
   const saved = disk().flowRuns.find((x) => x.id === 'run_0000beef'); assert.deepEqual([saved.status, saved.resumes, saved.steps[0].resumeMode], ['running', 1, 'restart']);

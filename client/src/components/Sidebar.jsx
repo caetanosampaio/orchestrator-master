@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { api, nav } from '../api.js';
+import { nav } from '../api.js';
 import { useStore } from '../store.jsx';
 import { environments, friendlyNames, wsTone, wsAlert, paneState, pendingPanes } from '../env-view.js';
 import { Icon } from './ui.jsx';
@@ -39,23 +39,6 @@ function describe(e) {
 export function WsIcon({ tone }) { // eslint-disable-line no-unused-vars -- `agent` é aceito e ignorado
   return <span className={`wsi wsi-${tone}`} aria-hidden="true"><StatusGlyph state={tone} size={13} /></span>;
 }
-const MAX_NAME = 80;
-
-/** Campo de edição do nome amigável: Enter confirma, Esc cancela, sair do campo confirma. Só o rótulo muda (pasta e identidade do workspace ficam como estão). */
-function EnvRename({ env, onSave, onCancel }) {
-  const [value, setValue] = useState(env.name);
-  const done = useRef(false);
-  const finish = (save) => { if (done.current) return; done.current = true; if (save) onSave(value); else onCancel(); };
-  return (
-    <div className="fx-ws-head editing">
-      <StatusGlyph state={wsTone(env)} size={13} />
-      <input className="fx-ws-input" autoFocus maxLength={MAX_NAME} value={value} aria-label={`Novo nome para o ambiente ${env.original}`} title={`Pasta: ${env.path}\nEnter confirma, Esc cancela. Vazio restaura "${env.original}".`}
-        onFocus={(e) => e.target.select()} onChange={(e) => setValue(e.target.value)} onBlur={() => finish(true)}
-        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); } }} />
-    </div>
-  );
-}
-
 /** Um terminal dentro do cartão do workspace: glifo de estado, logo do agente, título, modelo e há quanto tempo roda. Clicar abre o terminal em destaque no Cockpit. */
 function TermRow({ s, state, now, onOpen }) {
   const meta = [s.model, elapsed(s.startedAt, now)].filter(Boolean).join(' · ');
@@ -71,24 +54,28 @@ function TermRow({ s, state, now, onOpen }) {
   );
 }
 
+/** Onde o menu abre quando vem de um botão: logo abaixo dele. */
+const under = (e) => { const r = e.currentTarget.getBoundingClientRect(); return { x: r.left, y: r.bottom + 4, opener: e.currentTarget }; };
+
 /** Um workspace = um cartão: estado + nome + contagem, a pasta embaixo e os terminais dele aninhados. O aberto fica destacado (como o projeto ativo do Orca). */
-function EnvCard({ env, terms, now, editing, onPick, onEdit, onSave, onCancel, onOpenTerm }) {
+function EnvCard({ env, terms, now, menuOpen, onPick, onMenu, onOpenTerm }) {
   const tone = wsTone(env), alert = wsAlert(tone, env.finished);
   const full = `${env.name}: ${TONE_LABEL[tone]}; ${describe(env)}${env.active ? ' (aberto)' : ''}`;
   const shown = terms.slice(0, MAX_TERMS), more = terms.length - shown.length;
   return (
-    <li className={`fx-ws${env.active ? ' on' : ''}${terms.length ? ' has-terms' : ''}`}>
-      {editing ? <EnvRename env={env} onSave={onSave} onCancel={onCancel} /> : (
-        <div className="fx-ws-row">
+    <li className={`fx-ws${env.active ? ' on' : ''}${terms.length ? ' has-terms' : ''}${menuOpen ? ' menu' : ''}`} onContextMenu={(e) => { if (!onMenu) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); onMenu(env.id, { x: e.clientX || r.left + 24, y: e.clientY || r.top + 28, opener: e.currentTarget.querySelector('.fx-ws-head') }); }}>
+      <div className="fx-ws-row">
           <button type="button" className={`fx-ws-head tone-${tone}`} onClick={() => onPick(env)} aria-current={env.active ? 'true' : undefined} aria-label={full} title={env.renamed ? `${env.path}\nNome original: ${env.original}` : env.path}>
             <StatusGlyph state={tone} size={13} />
             <span className="fx-ws-name">{env.name}</span>
             {env.waiting + env.pendingTasks > 0 && <span className="fx-chip warn" title={describe(env)}>{env.waiting + env.pendingTasks} aguardando</span>}
             {alert && <span className={`fx-new${tone === 'err' ? ' err' : ''}`} title={tone === 'err' ? TONE_LABEL.err : 'A equipe terminou tudo: o aviso some quando você entrar neste workspace'} />}
           </button>
-          <button type="button" className="fx-ibtn fx-ws-pen" onClick={() => onEdit(env.id)} aria-label={`Renomear o ambiente ${env.name}`} title="Renomear (só o nome exibido)"><Icon name="pencil" size={12} /></button>
+          {onMenu && <span className="fx-ws-acts">
+            <button type="button" className="fx-ibtn sm" onClick={(e) => onMenu(env.id, { ...under(e), panel: 'add' })} aria-haspopup="menu" aria-label={`Adicionar um terminal em ${env.name}`} title="Adicionar um terminal"><Icon name="plus" size={13} /></button>
+            <button type="button" className="fx-ibtn sm" onClick={(e) => onMenu(env.id, under(e))} aria-haspopup="menu" aria-label={`Opções de ${env.name}`} title="Opções (ou botão direito)"><Icon name="more" size={13} /></button>
+          </span>}
         </div>
-      )}
       <div className="fx-ws-sub" title={env.path}>
         <span>{shortPath(env.path)}</span>
       </div>
@@ -154,10 +141,9 @@ function SideSmith({ onOpen, workspaces }) {
   );
 }
 
-export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOpenSessions = null, onOpenSettings = null, view = 'cockpit', onView = () => {}, onOpenTerminal = null, flows = null, flowsSeenAt = 0, hiddenIds = null, onCollapse = null, desktop = false }) {
+export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOpenSessions = null, onOpenSettings = null, view = 'cockpit', onView = () => {}, onOpenTerminal = null, onWorkspaceMenu = null, menuId = null, flows = null, flowsSeenAt = 0, hiddenIds = null, onCollapse = null, desktop = false }) {
   const { workspaces, state, terminals, maestro, workingIds, openWorkspaceIds, act, unseenWs } = useStore();
   const box = useRef(null), searchRef = useRef(null);
-  const [editId, setEditId] = useState(null);
   const [query, setQuery] = useState('');
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
@@ -197,12 +183,6 @@ export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOp
     return () => document.removeEventListener('keydown', key);
   }, [modal, onClose]);
 
-  const save = async (env, text) => {
-    setEditId(null);
-    const next = String(text).replace(/\s+/g, ' ').trim();
-    if (next === env.name || (!env.renamed && next === env.original)) return; // nada mudou
-    await act(() => api.post(`/api/workspaces/${env.id}/rename`, { displayName: next }));
-  };
   const pick = async (env) => {
     if (!env.active) await act(async () => { if (!openWorkspaceIds.includes(env.id)) await nav.openWorkspace(env.id); return nav.activateWorkspace(env.id); });
     onView('cockpit');
@@ -250,7 +230,7 @@ export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOp
         {envs.length === 0
           ? <div className="fx-empty-side"><p>Nenhum workspace ainda.</p><button type="button" className="fx-link" onClick={onOpenWorkspaces}>Adicionar um workspace</button></div>
           : shown.length === 0 ? <p className="fx-empty-side">Nada encontrado para “{query}”.</p>
-          : <ul>{shown.map((e) => <EnvCard key={e.id} env={e} terms={termsOf.get(e.id) ?? []} now={now} editing={editId === e.id} onPick={pick} onEdit={setEditId} onSave={(t) => save(e, t)} onCancel={() => setEditId(null)} onOpenTerm={openTerm} />)}</ul>}
+          : <ul>{shown.map((e) => <EnvCard key={e.id} env={e} terms={termsOf.get(e.id) ?? []} now={now} menuOpen={menuId === e.id} onPick={pick} onMenu={onWorkspaceMenu} onOpenTerm={openTerm} />)}</ul>}
       </nav>
 
       <SideSmith onOpen={() => onOpenSettings?.('ferreiro')} workspaces={workspaces} />

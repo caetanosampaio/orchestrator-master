@@ -9,10 +9,12 @@ import AccountsPanel from '../components/AccountsPanel.jsx';
 import StatusGlyph from '../components/StatusGlyph.jsx';
 import ProviderLogo from '../components/ProviderLogo.jsx';
 import { Icon } from '../components/ui.jsx';
+import AgentPick from '../components/AgentPick.jsx';
 
 const STEPS = [
   { id: 'welcome', label: 'Boas-vindas' },
   { id: 'tools', label: 'Ferramentas' },
+  { id: 'agent', label: 'Agente' },
   { id: 'account', label: 'Conta' },
   { id: 'workspace', label: 'Workspace' },
   { id: 'done', label: 'Pronto' },
@@ -50,6 +52,8 @@ export default function Setup({ onFinish }) {
   const [name, setName] = useState(prefs.name || '');
   const [checking, setChecking] = useState(false);
   const [path, setPath] = useState(''), [wsName, setWsName] = useState(''), [check, setCheck] = useState(null), [busy, setBusy] = useState(false);
+  const [agent, setAgent] = useState(() => (prefs.providerChosen ? prefs.provider : null)); // do instalador, se ele perguntou; senão nada vem marcado
+  const saveAgent = () => { if (agent) { setPref('provider', agent); setPref('providerChosen', true); } go(3); };
   const step = STEPS[i];
   const p = state?.prereqs ?? {};
   const issues = useMemo(() => prereqIssues(state, terminals?.providers), [state, terminals]);
@@ -66,7 +70,7 @@ export default function Setup({ onFinish }) {
     try {
       const ws = await api.post('/api/workspaces', { path, name: wsName });
       await api.post(`/api/workspaces/${ws.id}/activate`);
-      notify(`Workspace "${ws.name}" pronto.`); await refresh(); go(4);
+      notify(`Workspace "${ws.name}" pronto.`); await refresh(); go(5);
     } catch (err) { setCheck({ ok: false, error: err.message }); } finally { setBusy(false); }
   };
   // Enter avança nos passos sem formulário; Esc não fecha (o setup só sai por "Pular" ou "Abrir o Forge")
@@ -113,14 +117,24 @@ export default function Setup({ onFinish }) {
               <button type="button" className="btn primary" data-autofocus="" onClick={() => go(2)}>{anyAi ? 'Continuar' : 'Continuar mesmo assim'}<Icon name="arrowRight" size={14} /></button>
             </div>
           </>}
+          {step.id === 'agent' && <>
+            <h1 id="fx-setup-t">O seu agente padrão</h1>
+            <p className="fx-setup-lead">{prefs.providerChosen ? 'Você escolheu na instalação; pode mudar agora.' : 'Terminais e conversas abrem com ele quando você não escolher outro.'}</p>
+            <AgentPick providers={terminals?.providers} value={agent} onChange={setAgent} />
+            <div className="fx-setup-actions">
+              <button type="button" className="btn quiet" onClick={() => go(1)}>Voltar</button>
+              <span className="grow" />
+              <button type="button" className="btn primary" data-autofocus="" onClick={saveAgent}>{agent ? 'Continuar' : 'Decidir depois'}<Icon name="arrowRight" size={14} /></button>
+            </div>
+          </>}
           {step.id === 'account' && <>
             <h1 id="fx-setup-t">Conecte a sua conta</h1>
             <p className="fx-setup-lead">{loginOk ? 'Encontramos uma conta conectada. Você pode adicionar outras agora ou depois, em Configurações > Contas.' : 'O Forge precisa de uma conta conectada de alguma IA. A do Claude Code entra pelo navegador e volta para cá sozinha; a do Codex, com codex login num terminal.'}</p>
             <div className="fx-setup-embed"><AccountsPanel /></div>
             <div className="fx-setup-actions">
-              <button type="button" className="btn quiet" onClick={() => go(1)}>Voltar</button>
+              <button type="button" className="btn quiet" onClick={() => go(2)}>Voltar</button>
               <span className="grow" />
-              <button type="button" className="btn primary" data-autofocus="" onClick={() => go(3)}>Continuar<Icon name="arrowRight" size={14} /></button>
+              <button type="button" className="btn primary" data-autofocus="" onClick={() => go(4)}>Continuar<Icon name="arrowRight" size={14} /></button>
             </div>
           </>}
           {step.id === 'workspace' && <>
@@ -136,11 +150,11 @@ export default function Setup({ onFinish }) {
               </label>
               {check && (check.ok ? <p className="fx-setup-note ok" role="status"><StatusGlyph state="done" size={12} /> Pasta válida · {check.hasGit ? 'repositório Git' : 'sem Git'}</p> : <p className="fx-setup-note err" role="alert">{check.error}</p>)}
               <div className="fx-setup-actions">
-                <button type="button" className="btn quiet" onClick={() => go(2)}>Voltar</button>
+                <button type="button" className="btn quiet" onClick={() => go(3)}>Voltar</button>
                 <span className="grow" />
                 <button type="button" className="btn" onClick={validate} disabled={!path.trim()}>Validar</button>
                 {path.trim() ? <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Adicionando…' : 'Adicionar e continuar'}</button>
-                  : <button type="button" className="btn primary" onClick={() => go(4)}>{workspaces.length ? 'Continuar' : 'Fazer depois'}<Icon name="arrowRight" size={14} /></button>}
+                  : <button type="button" className="btn primary" onClick={() => go(5)}>{workspaces.length ? 'Continuar' : 'Fazer depois'}<Icon name="arrowRight" size={14} /></button>}
               </div>
             </form>
           </>}

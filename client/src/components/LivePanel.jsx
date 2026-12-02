@@ -41,7 +41,7 @@ function useLiveTail(stream, sessions) {
       for (const s of sessions) {
         const t = tails.current.get(s.id) ?? '';
         for (const u of detectLocalUrls(t)) if (!urls.some((x) => x.url === u)) urls.push({ url: u, from: s });
-        lines[s.id] = lastLines(t, 3);
+        lines[s.id] = s.view === 'chat' ? [] : lastLines(t, 3); // sessão em chat: a saída crua do terminal não diz nada a quem escolheu o chat
       }
       setSnap({ urls, lines });
     };

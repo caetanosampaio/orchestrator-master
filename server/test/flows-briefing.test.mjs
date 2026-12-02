@@ -74,7 +74,7 @@ test('papel planner: em ROLES, sem edits, prompt sem metacaracteres de shell; N�
 test('tools/list por papel: o planner vê SÓ mission_options e propose_mission; maestro e builder não as veem', () => {
   const pl = as(addPane('planner')), ma = as(addPane('maestro')), b = as(addPane('builder'));
   assert.deepEqual(names(pl), ['mission_options', 'propose_mission']);
-  assert.deepEqual(names(ma), ['list_panes', 'send_task', 'list_routes', 'read_pane_output', 'list_tasks', 'report_done']);
+  assert.deepEqual(names(ma), ['list_panes', 'send_task', 'list_routes', 'read_pane_output', 'list_tasks', 'report_done', 'open_agents']);
   assert.deepEqual(names(b), ['list_panes', 'list_tasks', 'report_done']);
 });
 
@@ -319,7 +319,7 @@ test('terminals.create: planner com fullAccess interno true continua SEM acesso 
   const i = a.indexOf('--disallowedTools'); assert.ok(i > 0); assert.deepEqual(a.slice(i, i + 4), ['--disallowedTools', 'Edit', 'Write', 'NotebookEdit']);
   assert.equal(a[i + 4], '--mcp-config', 'logo depois vem outra flag: nada é engolido pela lista variádica'); assert.deepEqual(a.slice(-2), ['--allowedTools', 'mcp__forge_abc123']);
   for (const role of ['builder', 'reviewer', 'scout', 'maestro']) { const x = await mgr.create({ workspaceId: 'w1', role }); assert.equal(x.ok, true, x.error); assert.ok(!spawned.at(-1).args.includes('--disallowedTools'), role); }
-  assert.deepEqual(mgr.roles().map((x) => [x.id, x.team]), [['maestro', true], ['builder', true], ['reviewer', true], ['scout', true], ['planner', false]], 'o planejador não entra em times nem no seletor do Cockpit');
+  assert.deepEqual(mgr.roles().map((x) => [x.id, x.team]), [['maestro', true], ['builder', true], ['reviewer', true], ['scout', true], ['assistant', false], ['planner', false]], 'o planejador e a conversa não entram em times nem no seletor do Cockpit');
 });
 
 // ---------- integração: gerente de terminais REAL (PTY simulado) + Maestro REAL (MCP com credencial do pane) + flows REAL ----------

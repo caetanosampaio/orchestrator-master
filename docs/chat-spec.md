@@ -1,0 +1,105 @@
+# Modo chat
+
+Chat e terminal são **duas visões da mesma sessão** (o mesmo processo, conta, worktree, Maestro e permissões). O chat é para quem não usa terminal; o terminal, para quem tem experiência. Troca-se a qualquer momento, sem reiniciar nada.
+
+## Decisões
+
+- A conversa vem do **transcript** que a CLI grava; permissões, perguntas e planos são respondidos pelo hook oficial **`PermissionRequest`** (decisão presa àquele pedido). **Nunca por teclas**: o chat não responde diálogo digitando, nem quando "parece" seguro. (Na pergunta de confiança da pasta, por exemplo, Enter escolhe "No, exit".)
+- Mensagem só é digitada no terminal com o agente comprovadamente livre; senão espera na fila do FORGE.
+- Quem já usa continua em terminal (`view` ausente = `terminal`). Ao cadastrar um workspace, o usuário escolhe entre dois cartões, **sem sugestão pré-marcada**.
+- Maestro autônomo: mesma permissão nos dois modos, com o selo "acesso total" sempre visível no chat.
+- Chat completo: Claude Code. As outras IAs abrem no terminal, com aviso ("Esta IA ainda não tem chat no FORGE").
+
+## Ensaio com o Claude Code 2.1.333 (2026-12-01)
+
+| O que | Resultado |
+|---|---|
+| Hook `http` por `--plugin-dir`, com `Bearer $FORGE_HOOK_TOKEN` e `allowedEnvVars` | funciona (o cliente é axios, sem `Origin` nem `Sec-Fetch-*`) |
+| `SessionStart` por http | **não chega**: usar o hook `command` que já existe |
+| Diálogo do terminal enquanto o hook espera | aparece; quem responde primeiro vence e o diálogo some |
+| Terminal responde primeiro | a conexão do hook **não fecha sozinha**; a resposta tardia é inofensiva. O cartão sai por outro evento (`PostToolUse`, `Stop`, `UserPromptSubmit`…) |
+| Negar com `message` | o agente recebe o texto; o comando não roda |
+| `updatedPermissions` com `destination: "session"` (`setMode acceptEdits`) | funciona: o 2º arquivo não pergunta |
+| `AskUserQuestion` por `PermissionRequest` com `updatedInput.answers` | funciona, também no modo `auto` |
+| `ExitPlanMode` com `updatedInput` igual ao original | funciona; volta ao modo manual e pede cada edição |
+| Colagem entre colchetes com várias linhas + Enter | chega como uma mensagem só |
+| ESC | não há `Stop`; o transcript ganha uma linha de usuário `[Request interrupted by user]` com `interruptedMessageId` |
+| Perfil que inicia em modo `auto` | não há pedido de permissão para comandos simples (igual ao terminal) |
+
+## API (interface)
+
+Tudo sob `/api/terminals/:id`, com as guardas que já existem (Host, Origin, token de sessão). Erros: `{ error, code? }`.
+
+- `GET /chat?since=<rev>` → `Chat` (com `since` igual à `rev` atual: `{ rev, unchanged: true }`). Sempre a conversa em memória (até 600 itens; `hasMore` se cortou o começo; arquivo acima de 8 MB é lido a partir do fim).
+- `POST /chat/messages` `{ clientId, text }` → 202 `{ item }`. `clientId` = `[A-Za-z0-9_-]{8,40}`; repetir o mesmo devolve o mesmo item. Texto de 1 a 16000 caracteres. 400 `chat_prefix` se começa (depois de espaços) com `!`, `/`, `#` ou `&`. 409 `chat_queue_full` (5 na fila), `chat_unavailable` (IA sem chat, sessão encerrada).
+- `DELETE /chat/messages/:itemId` → 200 (só `queued`; senão 409).
+- `POST /chat/stop` → 200 `{ stopped }` (409 se não há trabalho em curso ou há pedido aberto).
+- `POST /chat/requests/:reqId` → 200 `{ request }`:
+  - permissão: `{ decision: "allow" | "allow_session" | "deny", message? }`
+  - pergunta: `{ answers: [{ options: [índices], other?: "texto" }] }` (um por pergunta, na ordem)
+  - plano: `{ decision: "allow" | "deny", message? }`
+  - 404 pedido inexistente; 409 `request_closed` (já respondido ou retirado); 400 inválido.
+- `POST /view` `{ view: "chat" | "terminal" }` → 200 `{ session }`. 409 `chat_unavailable` se a IA não tem chat. Ir para o terminal libera os pedidos abertos **sem decisão** (o diálogo continua no terminal).
+- `POST /api/terminals` aceita `view?`; sem ele vale a do workspace. A sessão (`GET /api/terminals`, SSE `init`) ganha `view: "chat" | "terminal"` e `chat: "full" | "none"`.
+- `POST /api/workspaces` aceita `view?`; `POST /api/workspaces/:id/view` `{ view }` → o workspace. O campo aparece em `workspace.view` (ausente = `terminal`).
+- SSE existente (`/api/terminals/stream`): evento novo `chat` com `{ id, rev }`, só uma campainha para buscar de novo.
+
+```
+Chat = { rev, id, view, chat: "full"|"none", reason?, health: "ok"|"waiting_file"|"unreadable",
+  state: "starting"|"ready"|"working"|"needs_you"|"error"|"ended"|"unknown",
+  activity: { label, target } | null,        // "Lendo", "index.html"
+  permissionMode: string|null, fullAccess: bool, model: string|null, hasMore: bool,
+  items: Item[], requests: Request[] }
+
+Item = { id, at, kind }  +
+  user    { text, truncated, status: "queued"|"sent"|"confirmed"|"unconfirmed", source: "you"|"maestro" }
+  text    { text, truncated }                        // Markdown da IA: NUNCA HTML
+  tool    { label, target, status: "running"|"ok"|"error"|"denied", detail?, diff? }
+  notice  { code: "compacted"|"interrupted", text }
+  error   { code: "limit"|"login"|"billing"|"model"|"server"|"unknown", text }
+diff = { path, kind: "create"|"edit", added, removed, lines: [{ t: "+"|"-"|" ", s }], truncated }
+
+Request = { id, at, kind: "permission"|"question"|"plan"|"unknown", status: "open"|"sent",
+  label?, subject?, subjectTruncated, detail?,      // permission: "Rodar um comando", o comando LITERAL
+  canAllow, canAllowSession, sessionText?, mustSee?,          // "Permitir alterações de arquivos nesta conversa"
+  questions?: [{ header, question, multiSelect, options: [{ label, description }] }],
+  plan?: "Markdown" }
+```
+
+`kind: "unknown"` = o agente espera algo sem dado estruturado: só "Ver no terminal", nunca um botão de aprovar. `canAllow: false` (texto grande demais para ler inteiro) = só negar ou ver no terminal.
+
+## CLI → servidor
+
+`POST /agent-hook` (fora de `/api`): Host local, sem `Origin`/`Sec-Fetch-Site`, `Authorization: Bearer` de 24 bytes **por terminal** (diferente do token do MCP, só o hash em memória, revogado no fim), corpo até 1 MB. O token só **abre** um pedido e espera; quem decide é a interface. Resposta 204 (sem decisão) se a visão não é chat, se o `session_id` não é o da sessão, com 8 pedidos abertos, ou em qualquer dúvida.
+
+Regras da resposta: permissão **nunca** leva `updatedInput`; pergunta ecoa `questions` e monta `answers` por índice; plano ecoa o input. `allow_session` usa só as sugestões da própria CLI, com `destination: "session"`, e nunca `bypassPermissions`.
+
+O cartão sai quando: a conexão fecha; chega `PostToolUse`/`PostToolUseFailure` da mesma ferramenta com o mesmo input; `Stop`, `StopFailure`, `UserPromptSubmit` ou `SessionEnd`; ou o processo acaba. Nada é restaurado no boot.
+
+Segurança extra (revisões de 2026-12-01): o token é conferido antes de ler o corpo; o plugin dos hooks é regravado antes de cada terminal; o que vai ser **escrito** num arquivo (`mustSee`) tem de caber inteiro na tela, senão não dá para aprovar por aqui; se a CLI mudar de sessão (ex.: `/clear` no terminal) o chat para de digitar e de aceitar cartões; sem token de sessão (servidor aberto num navegador) as permissões ficam no terminal; mensagem não entregue sai da fila ao ir para o terminal ou quando o processo acaba.
+
+## Tela
+
+Coluna única, minimalista, com os tokens do tema (nada de cenas). Enter envia, Shift+Enter quebra linha, e **Enter nunca aprova** um pedido. O comando do pedido aparece inteiro e literal, com caracteres de controle e bidi visíveis. Sem HTML, sem imagem remota; links só http/https, abertos fora. Não aparecem tokens, pid, branch, JSON, nomes internos de ferramenta nem ANSI. O terminal (xterm) continua montado por trás, porque responde às perguntas iniciais da CLI.
+
+## Modo, agente padrão e menu do workspace (2026-12-01)
+
+- **Agente padrão**: escolhido no instalador (página do NSIS, `desktop/build/installer.nsh`, grava `%APPDATA%\FORGE\install-prefs.json`, lido uma vez por `server/install-prefs.js`), no setup (passo "Agente") ou em Configurações > Preferências gerais (`ui.provider` + `ui.providerChosen`). Terminal ou conversa sem IA escolhida abre com ele (`terminals.defaultProvider`: workspace > usuário > Claude, sempre uma instalada).
+- **Modo padrão**: tela inicial dentro do FORGE (uma vez, depois do setup), em `ui.view` = `chat` | `terminal` | `ask` (perguntar em cada workspace). Workspace sem escolha própria segue o padrão; com `ask`, a escolha aparece no meio da tela daquele workspace. O modo do workspace (`POST /api/workspaces/:id/settings` `{ view?, permission?, provider?, acknowledgeBypass? }`) também troca as sessões abertas dele.
+- **Menu do workspace** (botão direito, "⋯", "+" e Shift+F10): adicionar terminal (por IA ou com opções: função, modelo, esforço, permissões, quantidade, terminal ou chat), nova conversa, abrir time, modo, permissões da IA, IA padrão, sessões, copiar caminho, editar, encerrar terminais, excluir (com worktrees, avisa antes e não encerra nada).
+- **Permissões da IA** (`server/permissions.js`): `default` | `ask` | `edits` | `auto` | `plan` | `bypass`, só os que cada IA oferece (`providers/*.js` `permissionModes`). Acesso total: confirmação marcada, só com token de sessão, na trilha de atividade; missão e planejador nunca herdam.
+
+## A conversa abre agentes (`open_agents`)
+
+A conversa principal do chat usa o papel **Assistente** (`assistant`: edita, coordena, não recebe tarefas, não é vaga de time nem etapa). Ela e o Maestro têm a ferramenta MCP `open_agents` (`server/open-agents.js`): até 6 agentes, cada um com IA (instalada e com coordenação), função (`builder` | `reviewer` | `scout`), título e tarefa. A IA nunca escolhe workspace, conta, modelo, permissão nem confirmação de configuração: vêm do workspace de quem pediu.
+
+- O pedido aparece como **cartão na conversa** (e no painel do Maestro); nada abre antes de "Abrir". Com o Maestro autônomo, abre na hora (até 12 agentes a cada 10 minutos; o autônomo nunca confirma configuração do projeto).
+- Aprovado: `POST /api/maestro/openings/:id/approve` (`{ acknowledgeProjectConfig? }`), `.../reject`. Os terminais abrem em visão terminal, com worktree automático, e cada tarefa é entregue sozinha quando o agente fica pronto (as regras de `busyReason`); desistindo, volta a pedir aprovação. O relatório volta digitado na conversa e aparece como "Relatório de <agente>".
+- O Assistente só vê e só manda tarefas aos terminais do próprio workspace; ninguém manda tarefa para a conversa.
+
+## Limites conhecidos
+
+- Respondido primeiro no terminal, o cartão só sai quando a ferramenta termina (a CLI não avisa antes); a resposta tardia é inofensiva.
+- Um rascunho deixado no campo do terminal é juntado à mensagem; a conversa mostra o que de fato foi enviado.
+- O texto aparece por bloco, não letra a letra.
+- Ainda não há: anexos e imagens, chat das outras IAs, e a conversa da equipe com o Maestro como principal.

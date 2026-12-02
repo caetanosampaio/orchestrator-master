@@ -14,7 +14,7 @@ const loadouts = {
 const rows = [{ id: 'x', label: 'Tarefa X', effective: { skills: ['a', 'c'] } }, { id: 'y', label: 'Tarefa Y', effective: { skills: ['c'] } }, { id: 'z', label: 'Sem skill', effective: { skills: [] } }];
 
 test('papéis e tabela: quem recebe cada skill (ordem de exibição, papel desconhecido por último) e onde a tabela a cita', () => {
-  assert.deepEqual(ROLE_ORDER, ['maestro', 'builder', 'reviewer', 'scout', 'planner']); // planner = Planejador de missões, por último
+  assert.deepEqual(ROLE_ORDER, ['maestro', 'builder', 'reviewer', 'scout', 'assistant', 'planner']); // planner = Planejador de missões, por último
   assert.deepEqual(rolesLoading(loadouts, 'a'), ['maestro', 'builder']); assert.deepEqual(rolesLoading(loadouts, 'c'), ['builder', 'estranho']); assert.deepEqual(rolesLoading(loadouts, 'd'), []); assert.deepEqual(rolesLoading(null, 'a'), []);
   assert.deepEqual(tasksUsing(rows, 'c').map((t) => t.id), ['x', 'y']); assert.deepEqual(tasksUsing(rows, 'd'), []); assert.deepEqual(tasksUsing(null, 'a'), []);
   assert.equal(callName('mapear-codigo'), '/squad:mapear-codigo');

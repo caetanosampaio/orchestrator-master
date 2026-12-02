@@ -14,11 +14,11 @@ export default function MaestroPopover({ onOpenSettings }) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [tl, setTl] = useState(false);
   const box = useRef(null), seen = useRef(null);
   const tasks = maestro?.tasks ?? [];
-  const pending = tasks.filter((t) => t.status === 'pending'), sum = maestroSummary(tasks), rows = useMemo(() => timelineRows(tasks, 20), [tasks]);
+  const asks = (maestro?.openings ?? []).filter((o) => o.status === 'pending'), pending = tasks.filter((t) => t.status === 'pending' && !t.authorized), sum = maestroSummary(tasks), rows = useMemo(() => timelineRows(tasks, 20), [tasks]);
 
   // abre sozinho quando surge uma tarefa pendente que ainda não foi mostrada (a 1ª leitura só registra as já existentes)
   useEffect(() => {
-    const ids = new Set(pending.map((t) => t.id));
+    const ids = new Set(pending.map((t) => t.id)); // pedidos de terminais já aparecem como cartão na conversa: só contam no botão
     if (seen.current === null) { seen.current = ids; return; }
     if ([...ids].some((id) => !seen.current.has(id))) setOpen(true);
     seen.current = new Set([...seen.current, ...ids]);
@@ -38,7 +38,7 @@ export default function MaestroPopover({ onOpenSettings }) {
       <button type="button" className={`mpo-btn tone-${tone}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="true" aria-controls="mpo-panel"
         title={`Maestro: ${collapsedLine(tasks, maestro.autonomous)}${maestro.autonomous ? ' · autônomo ligado' : ''}`}>
         <i className="mpo-led" aria-hidden="true" /><span>Maestro</span>
-        {pending.length > 0 && <b className="mpo-n warn" aria-label={`${pending.length} aguardando você`}>{pending.length}</b>}
+        {pending.length + asks.length > 0 && <b className="mpo-n warn" aria-label={`${pending.length + asks.length} aguardando você`}>{pending.length + asks.length}</b>}
         {sum.failed > 0 && <b className="mpo-n err" aria-label={`${sum.failed} com falha`}>{sum.failed}</b>}
         {maestro.autonomous && <span className="mpo-auto" title="Maestro autônomo ligado: tarefas são entregues sem aprovação"><span className="tbx-l">autônomo</span><span className="tbx-s" aria-hidden="true">auto</span></span>}
       </button>
@@ -48,6 +48,11 @@ export default function MaestroPopover({ onOpenSettings }) {
             <Btn kind="quiet" onClick={() => { setOpen(false); onOpenSettings?.('orquestracao'); }} title="Ligar ou desligar o modo autônomo">Configurar</Btn>
           </header>
           <p className={`small mpo-mode${maestro.autonomous ? ' on' : ' dim'}`} role="status">{maestro.autonomous ? 'Modo autônomo ligado: as tarefas são entregues sem aprovação.' : 'Modo autônomo desligado: cada tarefa espera a sua aprovação.'}</p>
+          {asks.length > 0 && <ul className="mp-list" aria-label="Pedidos para abrir terminais">{asks.map((o) => (
+            <li key={o.id} className="mp-item">
+              <div className="mp-txt"><b>Abrir {o.agents.length} {o.agents.length === 1 ? 'terminal' : 'terminais'}</b>{o.note && <span className="dim small"> · {o.note}</span>}{o.agents.map((a, i) => <div key={i} className="mp-task">{a.providerLabel} ({a.role}): {a.task}</div>)}</div>
+              <div className="mp-act"><Btn kind="primary" disabled={busy} onClick={() => run(async () => { try { return await api.post(`/api/maestro/openings/${o.id}/approve`); } catch (e) { if (e.code === 'project_config_unreviewed' && window.confirm(`${e.message}\n\nAbrir mesmo assim?`)) return api.post(`/api/maestro/openings/${o.id}/approve`, { acknowledgeProjectConfig: true }); throw e; } })}>Aprovar e abrir</Btn><Btn disabled={busy} onClick={() => run(() => api.post(`/api/maestro/openings/${o.id}/reject`))}>Recusar</Btn></div>
+            </li>))}</ul>}
           {pending.length > 0 && <ul className="mp-list" aria-label="Tarefas aguardando aprovação">{pending.map((t) => (
             <li key={t.id} className="mp-item" title="Confira o terminal de destino antes de aprovar: o Enter enviado com a tarefa também confirma qualquer pergunta que ele esteja mostrando.">
               <div className="mp-txt"><b>Para {t.toTitle}</b>{t.note && <span className="dim small"> · {t.note}</span>}<div className="mp-task">{t.text}</div></div>

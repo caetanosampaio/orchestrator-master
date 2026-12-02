@@ -138,7 +138,9 @@ export const claudeAccount = Object.freeze({
   limits: async () => null,
 });
 
+const CLAUDE_PERMISSION = Object.freeze({ ask: 'manual', edits: 'acceptEdits', auto: 'auto', plan: 'plan' });
 export const claudeProvider = Object.freeze({
+  permissionModes: Object.freeze(['ask', 'edits', 'auto', 'plan', 'bypass']), // permissions.js
   id: 'claude',
   label: 'Claude Code',
   resolve: resolveClaude,
@@ -146,7 +148,7 @@ export const claudeProvider = Object.freeze({
   account: claudeAccount, // contrato de conta (providers/index.js > accountSpecOf)
   notFoundMessage: 'Claude Code não foi encontrado no PATH.',
   // O que a CLI sabe fazer; o terminals.js só liga o recurso quando o provedor declara a capacidade.
-  capabilities: Object.freeze({ resume: true, fork: true, hooks: true, plugins: true, accounts: true, transcript: true, statusLine: true }),
+  capabilities: Object.freeze({ resume: true, fork: true, hooks: true, plugins: true, accounts: true, transcript: true, statusLine: true, chat: true, modelOnResume: true }), // chat: transcript legível + pedidos por hook (docs/chat-spec.md); provedor sem a chave não tem chat
   mcpTransport: 'file', // credencial do Maestro em arquivo (--mcp-config)
   // Variáveis acrescentadas ao ambiente do pane (só se o ambiente ainda não define a variável: quem quiser outro valor exporta antes). CLAUDE_CODE_NO_FLICKER=1 liga o renderer em tela cheia
   // (alt-screen, preenche o terminal). Sem isto o Claude Code o DESLIGA SOZINHO na máquina quando um lançamento "não terminou de iniciar" (acontece quando o servidor reinicia e mata os panes
@@ -161,21 +163,24 @@ export const claudeProvider = Object.freeze({
    * `pluginDir` = plugin de sessão com as skills do papel (loadouts.js); vale também na retomada, porque o plugin não faz parte da sessão gravada.
    *   Vem ANTES dos argumentos de MCP: `--mcp-config` e `--allowedTools` aceitam vários valores e um argumento depois deles seria lido como valor.
    */
-  paneArgs({ mode, prompt, label, sessionId, resumeSessionId, mcp = null, pluginDir = null, settingsFile = null, model = null, effort = null, fullAccess = false, readOnly = false }) {
+  paneArgs({ mode, prompt, label, sessionId, resumeSessionId, mcp = null, pluginDir = null, chatPluginDir = null, settingsFile = null, model = null, effort = null, fullAccess = false, readOnly = false, permission = null }) {
     // `readOnly` (papel somente leitura, hoje o planejador; decidido no terminals.js a partir do PAPEL, nunca do cliente): as ferramentas de edição do Claude Code ficam BLOQUEADAS na própria CLI
     // (--disallowedTools tira as ferramentas do agente) e o acesso total nunca liga, mesmo se alguém passar fullAccess.
     // LIMITE: o Bash continua disponível (pedindo permissão, como em qualquer pane sem acesso total); um comando de shell aprovado pelo usuário ainda pode alterar arquivos.
     const ro = readOnly === true, full = fullAccess === true && !ro;
     // `settingsFile` = arquivo JSON com a status line do FORGE (rate-limits.js), que grava o limite real da conta. Vale nos três modos, junto do plugin e ANTES do MCP; sem ele, nenhum argumento.
-    const pluginArgs = [...(pluginDir ? ['--plugin-dir', pluginDir] : []), ...(settingsFile ? ['--settings', settingsFile] : [])];
+    const pluginArgs = [...(pluginDir ? ['--plugin-dir', pluginDir] : []), ...(chatPluginDir ? ['--plugin-dir', chatPluginDir] : []), ...(settingsFile ? ['--settings', settingsFile] : [])];
     // --disallowedTools é variádico (como --mcp-config/--allowedTools): fica no grupo FINAL, logo antes do MCP; o que vem depois dele é sempre outra flag (ou nada), então nenhum argumento é engolido.
     const roArgs = ro ? ['--disallowedTools', ...READ_ONLY_DENIED] : [];
     const mcpArgs = mcp ? ['--mcp-config', mcp.configPath, '--allowedTools', `mcp__${mcp.serverName ?? 'forge'}`] : [];
     // `model`/`effort` (já validados contra as listas fechadas, ver providers/index.js) só valem na sessão NOVA: retomada e fork herdam o modelo da sessão gravada. Vão ANTES de plugin/MCP (que aceitam vários valores).
     // `fullAccess` ("acesso total" da missão): SÓ o booleano true estrito liga o modo sem confirmação de permissão. Vale também na retomada/fork, mas só quando a sessão gravada JÁ tinha acesso total (terminals.js):
     // o Claude Code não restaura o bypass sozinho. Flag sem valor: não engole o argumento seguinte.
-    const modelArgs = [...(full ? ['--dangerously-skip-permissions'] : []), ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : [])];
+    const perm = !full && !ro && Object.hasOwn(CLAUDE_PERMISSION, permission) ? ['--permission-mode', CLAUDE_PERMISSION[permission]] : []; // só na sessão nova: ao retomar, a própria CLI restaura o modo
+    const modelArgs = [...(full ? ['--dangerously-skip-permissions'] : mode === 'new' ? perm : []), ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : [])];
     if (mode === 'new') return ['--append-system-prompt', prompt, '--name', label, '--session-id', sessionId, ...modelArgs, ...pluginArgs, ...roArgs, ...mcpArgs];
-    return ['--resume', resumeSessionId, ...(mode === 'fork' ? ['--fork-session', '--session-id', sessionId] : []), ...(full ? ['--dangerously-skip-permissions'] : []), ...pluginArgs, ...roArgs, ...mcpArgs];
+    // troca de modelo/esforço no meio da conversa (terminals.switchModel): a CLI aceita --model/--effort junto do --resume e vale para a sessão retomada. Sem escolha, os argumentos de sempre.
+    const pick = mode === 'resume' ? [...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : [])] : [];
+    return ['--resume', resumeSessionId, ...(mode === 'fork' ? ['--fork-session', '--session-id', sessionId] : []), ...(full ? ['--dangerously-skip-permissions'] : []), ...pick, ...pluginArgs, ...roArgs, ...mcpArgs];
   },
 });

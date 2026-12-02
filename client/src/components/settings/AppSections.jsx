@@ -1,5 +1,6 @@
 import React from 'react';
 import { useStore } from '../../store.jsx';
+import { agentChoices } from '../../workspace-menu.js';
 import { usePrefs, useLayoutMode } from '../../hooks.js';
 import { LAYOUT_MODES } from '../../env-view.js';
 import { FONT_RANGE } from '../../prefs.js';
@@ -22,9 +23,15 @@ export function ProfileSection() {
 }
 
 export function GeneralSection() {
-  const [prefs, setPref] = usePrefs();
+  const [prefs, setPref] = usePrefs(), { terminals } = useStore();
   return (
     <Card>
+      <Row title="Agente padrão" hint="Terminais e conversas abrem com ele quando você não escolhe outro. Cada workspace pode ter o seu (botão direito nele).">
+        <select className="set-select" aria-label="Agente padrão" value={prefs.provider} onChange={(e) => { setPref('provider', e.target.value); setPref('providerChosen', true); }}>{agentChoices(terminals?.providers).map((p) => <option key={p.id} value={p.id}>{p.label}{p.available ? '' : ' (não instalado)'}</option>)}</select>
+      </Row>
+      <Row title="Como os workspaces abrem" hint="Chat para conversar em linguagem comum; Terminal para a linha de comando. Um workspace com escolha própria não muda.">
+        <select className="set-select" aria-label="Como os workspaces abrem" value={prefs.view ?? 'ask'} onChange={(e) => setPref('view', e.target.value)}><option value="chat">Chat</option><option value="terminal">Terminal</option><option value="ask">Perguntar em cada um</option></select>
+      </Row>
       <Row title="Isolar novos terminais em worktree" hint="Cada terminal trabalha numa branch Git própria, sem pisar nos arquivos dos outros. Exige repositório Git.">
         <Switch checked={prefs.isolate} onChange={(v) => setPref('isolate', v)} label="Isolar novos terminais em worktree" />
       </Row>

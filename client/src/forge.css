@@ -166,8 +166,6 @@ body.fx-resizing iframe { pointer-events: none; }
 .fx-ws-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-ws:not(.on) .fx-ws-head { color: var(--text); }
 .fx-ws-input { flex: 1; min-width: 0; height: 24px; border: 1px solid var(--line-control); border-radius: 5px; background: var(--surface); color: var(--strong); font: 500 13px var(--sans); padding: 0 6px; outline: none; }
-.fx-ws-pen { opacity: 0; margin-right: 4px; transition: opacity var(--dur-1) ease, background-color var(--dur-1) ease, color var(--dur-1) ease; }
-.fx-ws:hover .fx-ws-pen, .fx-ws-pen:focus-visible { opacity: 1; }
 .fx-ws-sub { display: flex; align-items: center; gap: 6px; min-height: 16px; padding: 0 8px 0 30px; color: var(--faint); font: 400 11.5px var(--mono); }
 .fx-ws-sub > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-new { width: 6px; height: 6px; border-radius: 50%; background: var(--st-ok); flex: none; animation: fx-pop .3s var(--ease) both; }

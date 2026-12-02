@@ -266,6 +266,7 @@ export const codexProvider = Object.freeze({
   oscState: codexOscState, // estado do agente lido do terminal (terminals.js), no lugar de hooks
   authProbe: createCodexAuthProbe(), // login do Codex (o terminals.js expõe em /api/terminals > providers[].auth)
   notFoundMessage: 'O Codex CLI não foi encontrado no PATH (instale com "npm i -g @openai/codex" e faça "codex login").',
+  permissionModes: Object.freeze(['auto', 'plan', 'bypass']), // permissions.js (o padrão já pede aprovação quando o modelo precisa sair do sandbox)
   capabilities: Object.freeze({ resume: false, fork: false, hooks: false, plugins: false, accounts: false, transcript: false }),
   mcpTransport: 'env', mcpTokenEnv: MCP_TOKEN_ENV, // credencial do Maestro só no ambiente do processo
   // O TUI do Codex detecta colagem em rajada; o bloco vai entre marcadores de colagem entre colchetes e o Enter segue separado.
@@ -283,14 +284,14 @@ export const codexProvider = Object.freeze({
    * `quote: false` é para wrapper .cmd. As ferramentas do Maestro são pré-aprovadas só nesse servidor (default_tools_approval_mode), como o --allowedTools do Claude;
    * a aprovação humana das TAREFAS continua no próprio Maestro (send_task fica pendente até o usuário decidir).
    */
-  paneArgs({ mode = 'new', prompt, mcp = null, quote = true, trustDir = null, model = null, effort = null, fullAccess = false, readOnly = false, env = null }) {
+  paneArgs({ mode = 'new', prompt, mcp = null, quote = true, trustDir = null, model = null, effort = null, fullAccess = false, readOnly = false, permission = null, env = null }) {
     if (mode !== 'new') throw new Error('O Codex CLI não oferece retomada nem bifurcação neste adaptador.');
     // `fullAccess` (acesso total da missão): SÓ o booleano true estrito troca o sandbox + aprovação padrão pelo modo sem confirmação e sem sandbox. A flag é exclusiva de -s/-a na CLI, por isso substitui os dois.
     // `readOnly` (papel somente leitura, hoje o planejador; decidido no terminals.js a partir do PAPEL): sandbox `read-only` no lugar de `workspace-write`, com a mesma aprovação `on-request`, e o acesso
     // total nunca liga. HIPÓTESE (não verificada contra a CLI real nesta máquina, sem login): o sandbox do Codex restringe os comandos de shell e a aplicação de patches que o MODELO pede; as chamadas às
     // ferramentas MCP (mission_options/propose_mission) são feitas pelo próprio processo do Codex (cliente MCP por HTTP), fora do sandbox, e continuam funcionando.
     const ro = readOnly === true;
-    const args = ['--no-alt-screen', '--no-daemon', ...(fullAccess === true && !ro ? ['--dangerously-bypass-approvals-and-sandbox'] : ['-s', ro ? 'read-only' : 'workspace-write', '-a', 'on-request'])];
+    const args = ['--no-alt-screen', '--no-daemon', ...(fullAccess === true && !ro ? ['--dangerously-bypass-approvals-and-sandbox'] : permission === 'auto' && !ro ? ['--approve-for-me'] : ['-s', ro || permission === 'plan' ? 'read-only' : 'workspace-write', '-a', 'on-request'])]; // `auto` = revisão automática dos pedidos, no mesmo sandbox (exclusiva de -s/-a)
     // Confiança da pasta SÓ para este processo (o Codex não pergunta "confiar nesta pasta?"): nada é gravado no config do usuário. O caminho vai como CHAVE de uma tabela inline (`projects={'<pasta>'={trust_level='trusted'}}`) e não como
     // `projects.'<pasta>'.trust_level=...`: o parser do -c do Codex quebra a chave no PONTO mesmo entre aspas, e uma pasta com ponto (ex.: `C:\proj.orch-worktrees\wt_x`, a dos worktrees do FORGE) tinha a confiança IGNORADA, com o aviso
     // "Codex is ignoring 1 unrecognized configuration setting" e a pergunta de confiança na tela (verificado no 0.167.0). A tabela inline é mesclada ao config: as pastas que o usuário já confiou continuam valendo. Aspas simples (literal TOML) valem até no cmd.exe;

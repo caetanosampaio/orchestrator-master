@@ -169,7 +169,7 @@ test('fallbacks por código: continue recusado → reopen; reopen recusado → c
   a2.refuse.continue = { code: 'transcript_missing' }; a2.refuse.reopen = { code: 'not_reopenable' };
   await a2.resume(); await a2.tick();
   assert.deepEqual(a2.resumeCalls.map((c) => !!c.reopen), [false, true]); assert.equal(a2.created.length, 1);
-  assert.deepEqual(a2.created[0], { workspaceId: 'ws_1', role: 'builder', provider: 'claude', model: null, effort: null, title: 'Etapa s1', fullAccess: false });
+  assert.deepEqual(a2.created[0], { workspaceId: 'ws_1', role: 'builder', provider: 'claude', model: null, effort: null, title: 'Etapa s1', permission: 'default', fullAccess: false });
   assert.equal(a2.rawStep('s1').resumeMode, 'restart'); assert.ok(a2.dispatches[0].text.endsWith(RESTART)); assert.ok(a2.raw().ownedTerminalIds.includes(a2.rawStep('s1').terminalId));
   for (const code of ['provider_no_resume', 'superseded', 'account_missing', undefined]) { // qualquer outra recusa (inclusive sem código) passa ao próximo modo
     const b = world(); await b.start([S('s1')]); const b2 = reboot(b); b2.refuse.continue = { code };

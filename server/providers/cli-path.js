@@ -50,12 +50,13 @@ export function cliProvider(spec) {
     submit: Object.freeze({ bracketed: true, delayMs: 300 }),
     projectConfig: Object.freeze({ files: Object.freeze([...(spec.projectFiles ?? [])]), dirs: Object.freeze([...(spec.projectDirs ?? [])]), ...(spec.projectFiles?.length ? { keys: '*' } : {}) }),
     envFor: withoutClaudeEnv,
+    permissionModes: Object.freeze([...(capabilities.readOnly === true ? ['plan'] : []), ...(spec.bypass === false ? [] : ['bypass'])]), // permissions.js: só o que a CLI oferece de fato
     ...(spec.extra ?? {}),
     paneArgs(opts = {}) {
       const { mode = 'new', readOnly = false } = opts;
       if (mode !== 'new') throw new Error(`O ${spec.label} não oferece retomada nem bifurcação neste adaptador.`);
       if (readOnly === true && capabilities.readOnly === false) throw new Error(`O ${spec.label} não garante somente leitura.`);
-      return spec.paneArgs({ model: opts.model ?? null, fullAccess: opts.fullAccess === true, readOnly: readOnly === true });
+      return spec.paneArgs({ model: opts.model ?? null, fullAccess: opts.fullAccess === true, readOnly: readOnly === true || (opts.permission === 'plan' && capabilities.readOnly === true) });
     },
   });
 }

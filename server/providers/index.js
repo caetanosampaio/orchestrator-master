@@ -55,7 +55,7 @@ export const canStep = (id) => coordinates(id) && providerCan(id, 'state');
 export function coordinationBlock(id, { role = 'builder', group = false, step = false } = {}) {
   if (!isProvider(id)) return null;
   const label = PROVIDERS[id].label;
-  if (!coordinates(id) && (role === 'maestro' || group || step)) return { code: 'provider_no_coordination', message: noCoordinationMessage(id) };
+  if (!coordinates(id) && (role === 'maestro' || role === 'assistant' || group || step)) return { code: 'provider_no_coordination', message: noCoordinationMessage(id) };
   if (role === 'maestro' && !canLead(id)) return { code: 'provider_no_lead', message: `${label} ainda não pode ser o Maestro: o FORGE não consegue passar o papel a ele nem saber quando ele está livre. Use-o numa vaga que recebe tarefas.` };
   if (step && !canStep(id)) return { code: 'provider_no_step', message: `${label} ainda não entra em etapas de missão: o FORGE não sabe quando ele está livre para receber a etapa. Use-o num time, numa vaga que recebe tarefas.` };
   return null;

@@ -165,7 +165,7 @@ test('terminais: providers() traz disponibilidade, capacidades (retomada, skills
   const w = world({ resolveCommands: { codex: () => null, gemini: () => ({ file: '/fake/gemini', args: [], viaShell: false }), opencode: () => null, cursor: () => null } });
   const list = w.mgr.providers();
   assert.deepEqual(list.slice(0, 5).map((p) => [p.id, p.available]), [['claude', true], ['codex', false], ['gemini', true], ['opencode', false], ['cursor', false]]);
-  assert.deepEqual(list[0].capabilities, { resume: true, plugins: true, mcp: true, readOnly: true });
+  assert.deepEqual(list[0].capabilities, { resume: true, plugins: true, mcp: true, readOnly: true, chat: true, modelOnResume: true }); // chat: só quem tem o modo chat completo; modelOnResume: troca de modelo no meio da conversa
   assert.deepEqual(list[2].capabilities, { resume: false, plugins: false, mcp: true, readOnly: true, mcpVerified: false, planner: false });
   assert.deepEqual(list[4].capabilities, { resume: false, plugins: false, mcp: true, readOnly: true, mcpVerified: false, planner: false, state: false, rolePrompt: false });
   assert.deepEqual(list[3].capabilities, { resume: false, plugins: false, mcp: false, readOnly: false });

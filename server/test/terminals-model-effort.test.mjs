@@ -53,15 +53,18 @@ test('validateChoice: omitido vale; fora da lista, vazio, não-texto e `__proto_
   assert.deepEqual(P.tolerantChoice('claude', null), {});
 });
 
-test('claude.paneArgs: --model e --effort só na sessão nova, antes de plugin/MCP; sem eles nada muda; retomada não repassa', () => {
+test('claude.paneArgs: --model e --effort na sessão nova e na retomada (troca de modelo no meio da conversa), antes de plugin/MCP; sem eles nada muda; fork não repassa', () => {
   const base = { prompt: 'p', label: 'L', sessionId: 'sid' };
   assert.deepEqual(claudeProvider.paneArgs({ mode: 'new', ...base }), ['--append-system-prompt', 'p', '--name', 'L', '--session-id', 'sid']);
   const a = claudeProvider.paneArgs({ mode: 'new', ...base, model: 'opus', effort: 'high', pluginDir: '/pl', mcp: { configPath: '/c.json', serverName: 'f' } });
   assert.equal(after_(a, '--model'), 'opus'); assert.equal(after_(a, '--effort'), 'high');
   assert.ok(a.indexOf('--effort') < a.indexOf('--plugin-dir') && a.indexOf('--effort') < a.indexOf('--mcp-config'));
   assert.deepEqual(claudeProvider.paneArgs({ mode: 'new', ...base, model: 'sonnet' }).slice(-2), ['--model', 'sonnet']);
-  const r = claudeProvider.paneArgs({ mode: 'resume', resumeSessionId: 'old', model: 'opus', effort: 'high' });
-  assert.ok(!r.includes('--model') && !r.includes('--effort'));
+  // contrato mudou em 01/12 (pedido do usuário): a retomada leva o modelo/esforço quando vêm (troca no meio da conversa e retomada de quem escolheu); sem eles, os argumentos de sempre
+  const r = claudeProvider.paneArgs({ mode: 'resume', resumeSessionId: 'old', model: 'opus', effort: 'high', pluginDir: '/pl' });
+  assert.equal(after_(r, '--model'), 'opus'); assert.equal(after_(r, '--effort'), 'high'); assert.ok(r.indexOf('--effort') < r.indexOf('--plugin-dir'));
+  assert.deepEqual(claudeProvider.paneArgs({ mode: 'resume', resumeSessionId: 'old' }), ['--resume', 'old']);
+  const f = claudeProvider.paneArgs({ mode: 'fork', resumeSessionId: 'old', sessionId: 'novo', model: 'opus', effort: 'high' }); assert.ok(!f.includes('--model') && !f.includes('--effort'), 'fork nunca troca');
 });
 
 test('codex.paneArgs: -m e -c model_reasoning_effort; wrapper .cmd (quote:false) sem aspas; sem eles nada muda', () => {

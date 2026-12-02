@@ -14,7 +14,7 @@ export const RECONNECT_MIN_MS = 1000, RECONNECT_MAX_MS = 15000;
 export function createTerminalStream({ url = '/api/terminals/stream', EventSourceImpl = globalThis.EventSource, setTimeoutImpl = globalThis.setTimeout, clearTimeoutImpl = globalThis.clearTimeout } = {}) {
   const screens = new Map();   // id -> texto já impresso (cauda)
   const exited = new Map();    // id -> código de saída
-  const subs = new Map();      // id -> Set<{ onReset, onData, onExit }>
+  const subs = new Map();      // id -> Set<{ onReset, onData, onExit, onChat }>
   let es = null, closed = false;
   // Reconexão: o EventSource só reconecta sozinho em queda de rede; com 429 (limite de conexões) ou queda definitiva ele fica CLOSED e os terminais ficariam mudos sem aviso.
   let status = 'connecting', delay = RECONNECT_MIN_MS, retry = null;
@@ -40,6 +40,7 @@ export function createTerminalStream({ url = '/api/terminals/stream', EventSourc
     es.addEventListener('init', (e) => { alive(); const m = parse(e); if (!m) return; screens.set(m.id, clip(String(m.replay ?? ''))); exited.delete(m.id); each(m.id, (s) => s.onReset?.(screens.get(m.id))); });
     es.addEventListener('data', (e) => { alive(); const m = parse(e); if (!m || typeof m.d !== 'string') return; screens.set(m.id, clip((screens.get(m.id) ?? '') + m.d)); each(m.id, (s) => s.onData?.(m.d)); });
     es.addEventListener('exit', (e) => { const m = parse(e); if (!m) return; exited.set(m.id, m.exitCode ?? null); each(m.id, (s) => s.onExit?.(m.exitCode ?? null)); });
+    es.addEventListener('chat', (e) => { alive(); const m = parse(e); if (m) each(m.id, (s) => s.onChat?.(Number.isFinite(m.rev) ? m.rev : null)); }); // modo chat: só a campainha (a conversa vem por GET /chat)
     es.addEventListener('closed', (e) => { const m = parse(e); if (!m) return; screens.delete(m.id); exited.delete(m.id); });
   }
 

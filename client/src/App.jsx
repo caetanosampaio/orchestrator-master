@@ -18,6 +18,9 @@ import { flowTerminalIds } from './flow-terminals.js';
 import { useLiveAutoOpen } from './use-live.js';
 import { usePrefs, useUi } from './hooks.js';
 import PrereqModal from './components/PrereqModal.jsx';
+import WorkspaceActions from './components/WorkspaceActions.jsx';
+import StartMode from './components/StartMode.jsx';
+import { needsStart } from './workspace-menu.js';
 import { Icon, PersistenceNote } from './components/ui.jsx';
 
 const NARROW = '(max-width: 900px)';
@@ -43,8 +46,11 @@ export default function App() {
   const toggleLive = useCallback(() => { setLiveHint(null); setLiveOpen((o) => { try { localStorage.setItem('forge.live.open', o ? '0' : '1'); } catch { /* local */ } return !o; }); }, []);
   const toggleSide = useCallback(() => { setSideHidden((h) => { try { localStorage.setItem('forge.side.hidden', h ? '0' : '1'); } catch { /* local */ } return !h; }); setTimeout(() => window.dispatchEvent(new Event('resize')), 220); }, []);
   const [focusReq, setFocusReq] = useState(null); // terminal clicado na sidebar: o Cockpit o amplia assim que ele é do workspace aberto
+  const [wsMenu, setWsMenu] = useState(null), [cockpitReq, setCockpitReq] = useState(null); // menu e janelas do workspace; o que o menu pede ao Cockpit (abrir terminal ou time)
+  const onWorkspaceMenu = useCallback((wsId, at) => setWsMenu({ wsId, ...at, at: Date.now() }), []);
+  const onWorkspaceDialog = useCallback((d) => { setNavOpen(false); setDialog(d); }, []); // { type, wsId } = janela de um workspace (WorkspaceActions)
   const desktop = desktopInfo()?.platform === 'darwin';
-  const [dialog, setDialog] = useState(null); // 'workspaces' | 'sessions' | null (as Configurações são uma página: view 'settings')
+  const [dialog, setDialog] = useState(null); // 'workspaces' | 'sessions' | { type, wsId } (janela de um workspace) | null (as Configurações são uma página: view 'settings')
   const [settingsTab, setSettingsTab] = useState(() => /^#\/settings\/([a-z-]+)/.exec(location.hash)?.[1] ?? 'perfil'), [settingsKey, setSettingsKey] = useState(0); // #/settings/<seção> abre direto na seção (ex.: #/settings/ferreiro) // a chave refaz a página para ela abrir na aba pedida
   const [ui] = useUi();
   const narrow = useNarrow();
@@ -94,9 +100,10 @@ export default function App() {
   const backToCockpit = useCallback(() => goView(cockpitFrom.current), [goView]); // Missões é uma página à parte: o botão do topo da lista volta ao centro do FORGE
 
   const openSessions = useCallback(() => { setNavOpen(false); setDialog('sessions'); }, []);
-  const side = { onOpenWorkspaces: openWorkspaces, onOpenSessions: openSessions, onOpenSettings: openSettings, view, onView: goView, flows: flowsData.flows, flowsSeenAt, hiddenIds: flowTermIds, onOpenTerminal: (t) => setFocusReq({ id: t.id, at: Date.now() }), desktop };
+  const side = { onOpenWorkspaces: openWorkspaces, onOpenSessions: openSessions, onOpenSettings: openSettings, view, onView: goView, flows: flowsData.flows, flowsSeenAt, hiddenIds: flowTermIds, onOpenTerminal: (t) => setFocusReq({ id: t.id, at: Date.now() }), onWorkspaceMenu, menuId: wsMenu?.wsId ?? null, desktop };
   const settings = view === 'settings';
   const showSetup = prefs.setupDone !== true && ui.status.state !== 'loading';
+  const start = !showSetup && ui.status.state !== 'loading' && needsStart(prefs); // tela inicial (Chat ou Terminal): o resto fica inerte por trás (foco e leitor de tela)
   const missions = view === 'missions'; // Missões tem a própria barra lateral (lista de missões + "Voltar ao Cockpit"), também como gaveta nas telas estreitas
   const showSide = !settings && !missions && !narrow && !sideHidden;
   const menu = narrow ? () => setNavOpen(true) : sideHidden ? toggleSide : null; // telas estreitas: gaveta; barra recolhida: reabre
@@ -104,7 +111,7 @@ export default function App() {
     <div className={`oc-app fx-app${desktop ? ' is-desktop' : ''}${settings ? ' in-settings' : ''}`}>
       <button type="button" className="skip" onClick={() => document.getElementById('main')?.focus()}>Pular para o conteúdo</button>
       {settings && <DesktopTitleBar />}
-      <div className="fx-body">
+      <div className="fx-body" inert={start ? '' : undefined}>
         {showSide && <Sidebar {...side} onCollapse={toggleSide} />}
         {narrow && navOpen && !settings && !missions && <><div className="oc-scrim fx-scrim" onClick={closeNav} aria-hidden="true" /><Sidebar modal onClose={closeNav} {...side} /></>}
         <div className="fx-main">
@@ -119,7 +126,7 @@ export default function App() {
           <main id="main" tabIndex={-1} className="oc-content fx-content">
             {/* O Cockpit fica SEMPRE montado (só escondido nas outras páginas): os terminais não são recriados ao voltar, então rolagem e texto digitado se mantêm.
                 Escondido, o contêiner mede 0 e o terminal não se reajusta (TerminalGrid só ajusta acima de 40px): nenhum redimensionamento vai ao servidor. */}
-            <div className="oc-view fx-view" hidden={view !== 'cockpit'}><Cockpit stream={termStream} hiddenIds={flowTermIds} flows={flowsData.flows} liveHint={liveHint} liveVisible={view === 'cockpit'} onOpenWorkspaces={openWorkspaces} onOpenSettings={openSettings} onOpenSessions={openSessions} liveOpen={liveOpen} onToggleLive={toggleLive} narrow={narrow || sideHidden} onMenu={menu} menuIcon={narrow ? 'menu' : 'panel'} focusRequest={focusReq} onFocusHandled={() => setFocusReq(null)} /></div>
+            <div className="oc-view fx-view" hidden={view !== 'cockpit'}><Cockpit stream={termStream} hiddenIds={flowTermIds} flows={flowsData.flows} liveHint={liveHint} liveVisible={view === 'cockpit'} onOpenWorkspaces={openWorkspaces} onOpenSettings={openSettings} onOpenSessions={openSessions} liveOpen={liveOpen} onToggleLive={toggleLive} narrow={narrow || sideHidden} onMenu={menu} menuIcon={narrow ? 'menu' : 'panel'} focusRequest={focusReq} onFocusHandled={() => setFocusReq(null)} request={cockpitReq} onRequestHandled={() => setCockpitReq(null)} onWorkspaceMenu={onWorkspaceMenu} onWorkspaceDialog={onWorkspaceDialog} /></div>
             {view === 'home' && <div className="fx-view fx-page"><Home onOpenWorkspaces={openWorkspaces} onOpenWorkspace={openCockpit} /></div>}
             {view === 'missions' && <div className="fx-view fx-page"><Missions onOpenCockpit={openCockpit} data={flowsData} stream={termStream} onBack={backToCockpit} backLabel={cockpitFrom.current === 'cockpit' ? 'Terminais' : 'Início'} narrow={narrow}
               side={{ onView: goView, onOpenSessions: openSessions, onOpenSettings: openSettings, onOpenWorkspaces: openWorkspaces, desktop }} /></div>}
@@ -134,7 +141,9 @@ export default function App() {
           <span className="toast-text">{toast.text}</span>
         </div>
       )}
+      {start && <StartMode />} {/* primeira tela dentro do FORGE: Chat ou Terminal (uma vez) */}
       {showSetup && <Setup onFinish={() => goView(workspaces?.length ? 'cockpit' : 'home')} />} {/* setup animado do 1º uso: só depois de ler as preferências do servidor (sem piscar para quem já usa) */}
+      <WorkspaceActions menu={wsMenu} dialog={dialog?.type ? dialog : null} setMenu={setWsMenu} setDialog={onWorkspaceDialog} onRun={setCockpitReq} onGo={() => goView('cockpit')} onOpenSessions={openSessions} onOpenSettings={openSettings} />
       <PrereqModal suspended={!!dialog || view === 'settings' || showSetup} onOpenAccounts={() => openSettings('accounts')} /> {/* se afasta enquanto um diálogo (ex.: Configurações > Contas) está aberto */}
       {dialog === 'workspaces' && <WorkspaceDialog onClose={closeDialog} onPicked={view === 'home' ? () => goView('cockpit') : undefined} />} {/* aberto no Início: escolher ou criar um workspace segue para o Cockpit */}
       {dialog === 'sessions' && <SessionsDialog onClose={closeDialog} />}

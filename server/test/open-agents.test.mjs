@@ -1,0 +1,146 @@
+// open_agents: a conversa pede terminais, o usuário aprova e o servidor abre. Agente padrão (instalador, preferências, workspace) e modo padrão. Tudo com terminais falsos e relógio de mentira.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import express from 'express';
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-open-'));
+process.env.ORCH_DATA_DIR = path.join(root, 'app', 'data'); fs.mkdirSync(process.env.ORCH_DATA_DIR, { recursive: true });
+const M = await import('../maestro.js');
+const O = await import('../open-agents.js');
+const T = await import('../terminals.js');
+const U = await import('../ui-settings.js');
+const I = await import('../install-prefs.js');
+const { getProvider, providerIds } = await import('../providers/index.js');
+test.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
+let n = 0;
+const ID = (c) => `term_${c.repeat(8)}`;
+
+function world({ autonomous = false, room = 10, openFail = null } = {}) {
+  const panes = new Map(), writes = [], timers = [], calls = [];
+  const pane = (id, o = {}) => { const p = { id, role: 'builder', provider: 'claude', status: 'running', title: id, workspaceId: 'ws_1', agent: { state: 'idle', at: '2020-01-01T00:00:00.000Z' }, lastOutputAt: '2020-01-01T00:00:00.000Z', startedAt: '2020-01-01T00:00:00.000Z', ...o }; panes.set(id, p); return p; };
+  pane(ID('a'), { role: 'assistant', title: 'Conversa' });
+  const terminals = { get: (id) => panes.get(id) ?? null, /* o peek real não traz workspaceId: o maestro o lê pelo get */ list: () => [...panes.values()], write: (id, d) => { writes.push([id, d]); return { ok: true }; }, readOutput: () => 'saída', peek: (id) => { const p = panes.get(id); if (!p) return null; const { workspaceId, ...rest } = p; return rest; } };
+  const m = M.createMaestro({ getTerminals: () => terminals, url: 'http://127.0.0.1:1/mcp', autonomous, setTimer: (fn) => { timers.push(fn); return { unref() {} }; }, watchTimer: () => ({ unref() {} }) });
+  const provs = [{ id: 'claude', label: 'Claude Code', available: true, coordinates: true }, { id: 'codex', label: 'Codex CLI', available: true, coordinates: true }, { id: 'opencode', label: 'OpenCode', available: true, coordinates: false }, { id: 'gemini', label: 'Gemini', available: false, coordinates: true }];
+  m.setOpener({ providers: () => provs, defaultProvider: () => 'codex', room: () => room, async open(o) { calls.push(structuredClone(o)); return o.agents.map((a, i) => (openFail?.(i, o) ? openFail(i, o) : { ok: true, session: pane(`term_${String(++n).padStart(8, '0')}`, { role: a.role, provider: a.provider, title: a.title || 'T' }) })); } });
+  const call = (name, args, c = { terminalId: ID('a'), role: 'assistant' }) => { const r = m.rpc(c, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }).result; return { err: r.isError === true, text: r.content[0].text }; };
+  const tick = () => { for (const f of timers.splice(0)) f(); };
+  return { m, panes, pane, writes, calls, call, tick, ask: (agents, c) => call('open_agents', { agents }, c), open: () => m.snapshot().openings };
+}
+const A = (o = {}) => ({ task: 'Crie a página de contato', ...o });
+
+test('pedir não abre nada: espera o usuário; aprovar abre com os padrões do servidor e entrega as tarefas sozinho', async () => {
+  const w = world(), r = w.ask([A({ role: 'builder', title: 'Páginas' }), A({ provider: 'claude', role: 'reviewer', task: 'Revise o formulário' })]); assert.equal(r.err, false); assert.match(r.text, /AGUARDANDO/); await new Promise((x) => setImmediate(x));
+  assert.equal(w.calls.length, 0); assert.equal(w.writes.length, 0); const [o] = w.open(); assert.equal(o.status, 'pending'); assert.deepEqual(o.agents.map((a) => [a.provider, a.role]), [['codex', 'builder'], ['claude', 'reviewer']], 'sem IA escolhida vale a padrão do usuário');
+  assert.equal((await w.m.decideOpening(o.id, true)).ok, true); assert.equal(w.calls.length, 1); assert.deepEqual(Object.keys(w.calls[0]).sort(), ['acknowledgeProjectConfig', 'agents', 'by', 'from', 'workspaceId']); assert.equal(w.calls[0].workspaceId, 'ws_1'); assert.equal(w.calls[0].acknowledgeProjectConfig, false); assert.equal(w.calls[0].by, 'user');
+  const tasks = w.m.snapshot().tasks; assert.equal(tasks.length, 2); assert.ok(tasks.every((t) => t.authorized && t.from === ID('a'))); w.tick(); const typed = w.writes.filter(([, d]) => /Tarefa task_/.test(d)); assert.equal(typed.length, 2); assert.ok(typed.some(([, d]) => d.includes('Revise o formulário')));
+  assert.ok(w.m.snapshot().tasks.every((t) => t.status === 'delivered')); assert.equal((await w.m.decideOpening(o.id, true)).status, 409, 'um pedido só abre uma vez');
+});
+
+test('a tarefa só é digitada com o agente pronto: abrindo, trabalhando ou esperando permissão = espera', async () => {
+  const w = world(); w.ask([A()]); await w.m.decideOpening(w.open()[0].id, true); const id = w.open()[0].opened[0].id, p = w.panes.get(id), sent = () => w.writes.some(([x, d]) => x === id && /Tarefa/.test(d));
+  for (const agent of [null, { state: 'running', at: 'x' }, { state: 'waiting', at: 'x' }]) { p.agent = agent; p.lastOutputAt = new Date().toISOString(); w.tick(); assert.equal(sent(), false, JSON.stringify(agent)); }
+  p.agent = { state: 'idle', at: '2020-01-01T00:00:00.000Z' }; p.lastOutputAt = '2020-01-01T00:00:00.000Z'; w.tick(); assert.equal(sent(), true);
+});
+
+test('desistência: depois das tentativas a tarefa volta a precisar do usuário; terminal que acabou marca falha', async () => {
+  const w = world(); w.ask([A()]); await w.m.decideOpening(w.open()[0].id, true); const p = w.panes.get(w.open()[0].opened[0].id); p.agent = null; for (let i = 0; i < O.DELIVER_TRIES; i++) w.tick(); let t = w.m.snapshot().tasks[0]; assert.equal(t.status, 'pending'); assert.equal(t.authorized, undefined); assert.match(t.note, /não foi entregue sozinha/);
+  const x = world(); x.ask([A()]); await x.m.decideOpening(x.open()[0].id, true); x.panes.get(x.open()[0].opened[0].id).status = 'exited'; x.tick(); t = x.m.snapshot().tasks[0]; assert.equal(t.status, 'failed');
+});
+
+test('a IA não escolhe workspace, conta, permissão nem acesso total; entrada inválida recusa o pedido inteiro', () => {
+  const w = world(); for (const k of ['workspaceId', 'cwd', 'permission', 'acknowledgeBypass', 'fullAccess', 'accountId', 'model', 'view', 'isolate', 'acknowledgeProjectConfig', 'command', '__proto__x']) { const r = w.ask([A(), A({ [k]: 'x' })]); assert.equal(r.err, true, k); assert.match(r.text, /não permitidas/); }
+  for (const bad of [undefined, null, [], 'x', {}, Array(7).fill(A()), [null], ['x'], [A({ task: '' })], [A({ task: '   ' })], [A({ task: 7 })].map((x) => ({ ...x, task: '' })), [A({ task: 'x'.repeat(2001) })], [A({ role: 'maestro' })], [A({ role: 'assistant' })], [A({ role: 'planner' })], [A({ provider: 'inexistente' })], [A({ provider: 'gemini' })], [A({ provider: 'opencode' })], [A({ provider: 7 })]]) assert.equal(w.ask(bad).err, true, JSON.stringify(bad)?.slice(0, 80));
+  assert.equal(w.open().length, 0); assert.equal(w.calls.length, 0); w.ask([A({ task: 'linha 1\n\u001b[31mlinha 2\u0007', title: 'A\u0000B'.repeat(30) })]); const a = w.open()[0].agents[0]; assert.ok(!/[\u0000-\u001f\u007f]/.test(a.task + a.title)); assert.ok(a.title.length <= O.MAX_TITLE);
+});
+
+test('quem pode pedir: a conversa e o Maestro; construtor, revisor, batedor e planejador não', () => {
+  const w = world(); for (const role of ['builder', 'reviewer', 'scout', 'planner']) { w.pane(ID('b'), { role }); assert.equal(w.ask([A()], { terminalId: ID('b'), role }).err, true, role); const names = w.m.rpc({ terminalId: ID('b'), role }, { jsonrpc: '2.0', id: 1, method: 'tools/list' }).result.tools.map((t) => t.name); assert.ok(!names.includes('open_agents')); }
+  w.pane(ID('c'), { role: 'maestro' }); assert.equal(w.ask([A()], { terminalId: ID('c'), role: 'maestro' }).err, false); w.pane(ID('d'), { role: 'builder' }); assert.equal(w.ask([A()], { terminalId: ID('d'), role: 'assistant' }).err, true, 'vale o papel do TERMINAL, não só o do chamador'); w.panes.get(ID('a')).status = 'exited'; assert.equal(w.ask([A()]).err, true);
+});
+
+test('a conversa só alcança o próprio workspace e só vê as próprias tarefas', () => {
+  const w = world(); w.pane(ID('b')); w.pane(ID('c'), { workspaceId: 'ws_2' }); w.pane(ID('d'), { role: 'maestro', workspaceId: 'ws_2' });
+  const ids = JSON.parse(w.call('list_panes', {}).text).map((p) => p.pane_id); assert.ok(ids.includes(ID('b')) && !ids.includes(ID('c')) && !ids.includes(ID('a')) && !ids.includes(ID('d'))); assert.equal(w.call('send_task', { pane_id: ID('c'), task: 'x' }).err, true); assert.equal(w.call('read_pane_output', { pane_id: ID('c') }).err, true); assert.equal(w.call('read_pane_output', { pane_id: ID('b') }).err, false);
+  assert.equal(w.call('send_task', { pane_id: ID('b'), task: 'minha' }).err, false); const ma = { terminalId: ID('d'), role: 'maestro' }; assert.equal(w.call('send_task', { pane_id: ID('c'), task: 'segredo do outro' }, ma).err, false); assert.doesNotMatch(w.call('list_tasks', {}).text, /segredo/); assert.match(w.call('list_tasks', {}).text, /minha/);
+  assert.match(w.call('send_task', { pane_id: ID('a'), task: 'x' }, ma).text, /conversa do usuário/, 'ninguém manda tarefa para a conversa');
+});
+
+test('recusar não abre; pedido de quem saiu ou velho demais expira; no máximo 2 esperando; sem vagas é recusado na hora', async () => {
+  const w = world(); w.ask([A()]); const id = w.open()[0].id; assert.equal((await w.m.decideOpening(id, false)).ok, true); assert.equal(w.open()[0].status, 'rejected'); assert.equal((await w.m.decideOpening(id, true)).status, 409); assert.equal((await w.m.decideOpening('open_x', true)).status, 404); assert.equal(w.calls.length, 0);
+  w.ask([A()]); w.ask([A()]); assert.match(w.ask([A()]).text, /aguarde/i); w.panes.get(ID('a')).status = 'exited'; assert.ok(w.open().filter((o) => o.status === 'pending').length === 0); assert.match(w.call('list_tasks', {}).text, /Pedidos de open_agents/);
+  assert.match(world({ room: 1 }).ask([A(), A()]).text, /Só há 1 vaga/); assert.match(world({ room: 0 }).ask([A()]).text, /Não há vagas/);
+});
+
+test('configuração do projeto não revisada: nada abre, o pedido continua na tela e só abre com a confirmação; falha parcial é contada', async () => {
+  const w = world({ openFail: (i, o) => (o.acknowledgeProjectConfig ? null : { ok: false, code: 'project_config_unreviewed', error: 'Há configuração executável não revisada.' }) }); w.ask([A(), A()]); const id = w.open()[0].id; const r = await w.m.decideOpening(id, true); assert.deepEqual([r.status, r.code], [409, 'project_config_unreviewed']); assert.equal(w.open()[0].status, 'pending');
+  assert.equal((await w.m.decideOpening(id, true, { acknowledgeProjectConfig: 'true' })).ok, false, 'só o booleano vale'); assert.equal((await w.m.decideOpening(id, true, { acknowledgeProjectConfig: true })).ok, true); assert.equal(w.open()[0].opened.length, 2);
+  const p = world({ openFail: (i) => (i === 1 ? { ok: false, error: 'limite' } : null) }); p.ask([A(), A()]); await p.m.decideOpening(p.open()[0].id, true); assert.equal(p.open()[0].status, 'opened'); assert.match(p.open()[0].note, /1 de 2 não abriram: limite/); assert.equal(p.m.snapshot().tasks.length, 1);
+});
+
+test('Maestro autônomo: abre na hora, com limite; acima dele volta a esperar o usuário; desligar no meio segura as tarefas', async () => {
+  const w = world({ autonomous: true, room: 50 }); for (let i = 0; i < 2; i++) { assert.match(w.ask(Array(3).fill(A())).text, /abrindo 3/); await new Promise((x) => setImmediate(x)); } assert.equal(w.calls.length, 2); assert.equal(w.calls[0].by, 'auto'); assert.equal(w.calls[0].acknowledgeProjectConfig, false, 'o autônomo nunca confirma configuração do projeto'); assert.match(w.ask([A()]).text, /AGUARDANDO/, `limite de ${O.AUTO_OPEN_PER_10MIN}`); assert.equal(w.calls.length, 2);
+  { const v = world({ autonomous: true, room: 50 }); let hold; v.m.setOpener({ providers: () => [{ id: 'claude', label: 'Claude Code', available: true, coordinates: true }], defaultProvider: () => 'claude', room: () => 50, open: () => new Promise((r) => { hold = r; }) }); assert.match(v.ask([A()]).text, /abrindo 1/); assert.match(v.ask([A()]).text, /AGUARDANDO/, 'um pedido automático por vez'); hold([]); }
+  w.m.setAutonomous(false); w.tick(); const t = w.m.snapshot().tasks; assert.ok(t.every((x) => x.status === 'pending' && !x.authorized)); assert.ok(!w.writes.some(([, d]) => /Tarefa/.test(d)));
+});
+
+test('rotas: aprovar e recusar pelo usuário; corpo fora do tipo não confirma nada', async () => {
+  const w = world(); const app = express(); app.use(express.json()); M.setupMaestro(app, { maestro: w.m }); const srv = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); }); const post = async (u, b) => { const r = await fetch(`http://127.0.0.1:${srv.address().port}${u}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b ?? {}) }); return { status: r.status, j: await r.json() }; };
+  try { w.ask([A()]); const id = w.open()[0].id; const r = await post(`/api/maestro/openings/${id}/approve`, { acknowledgeProjectConfig: 'sim', permission: 'bypass' }); assert.equal(r.status, 200); assert.equal(r.j.openings[0].status, 'opened'); assert.equal(w.calls[0].acknowledgeProjectConfig, false); assert.equal((await post(`/api/maestro/openings/${id}/reject`)).status, 409); assert.equal((await post('/api/maestro/openings/nada/approve')).status, 404); } finally { srv.closeAllConnections(); await new Promise((r) => srv.close(r)); }
+});
+
+// ---------- agente e modo padrão
+function mgr({ ui = undefined, ws = {}, installed = providerIds() } = {}) {
+  const dir = path.join(root, `w${++n}`); fs.mkdirSync(dir); const ptys = [], cmd = () => ({ file: 'x', args: [], viaShell: false }); const db = { workspaces: [{ id: 'ws_aaaaaaaa', name: 'p', path: dir, hasGit: false, ...ws }], settings: { ui, activeWorkspaceId: 'ws_aaaaaaaa' }, terminalSessions: [], worktrees: [] };
+  const lib = { spawn(f, args) { const p = { pid: 1_960_000_000 + n * 100 + ptys.length, args, onData() {}, onExit() {}, write() {}, resize() {} }; ptys.push(p); return p; } };
+  return T.createTerminalManager({ db, ptyLib: lib, persist: () => {}, inspectConfig: async () => [], resolveCommand: installed.includes('claude') ? cmd : () => null, resolveCommands: Object.fromEntries(providerIds().map((id) => [id, installed.includes(id) ? cmd : () => null])), killTree: () => {}, waitFor: () => true, transcriptExists: () => true, usage: { read: () => null } });
+}
+
+test('agente padrão: o do workspace, o do usuário e, se não estiver instalado, o de sempre', () => {
+  assert.equal(mgr().defaultProvider('ws_aaaaaaaa'), 'claude'); assert.equal(mgr({ ui: { provider: 'codex' } }).defaultProvider('ws_aaaaaaaa'), 'codex'); assert.equal(mgr({ ui: { provider: 'codex' }, ws: { provider: 'gemini' } }).defaultProvider('ws_aaaaaaaa'), 'gemini'); assert.equal(mgr({ ui: { provider: 'codex' }, installed: ['claude'] }).defaultProvider(null), 'claude'); for (const bad of ['lixo', '__proto__', 7, null]) assert.equal(mgr({ ui: { provider: bad }, ws: { provider: bad } }).defaultProvider('ws_aaaaaaaa'), 'claude');
+});
+
+test('rota: terminal sem IA escolhida abre com a padrão; escolhida vence', async () => {
+  const m = mgr({ ui: { provider: 'codex' } }), app = express(); app.use(express.json()); T.setupTerminals(app, { manager: m }); const srv = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); }); const post = async (b) => (await (await fetch(`http://127.0.0.1:${srv.address().port}/api/terminals`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json()).session;
+  try { assert.equal((await post({ workspaceId: 'ws_aaaaaaaa', role: 'builder' })).provider, 'codex'); assert.equal((await post({ workspaceId: 'ws_aaaaaaaa', role: 'builder', provider: 'claude' })).provider, 'claude'); } finally { srv.closeAllConnections(); await new Promise((r) => srv.close(r)); }
+});
+
+test('modo padrão: vale onde o workspace não escolheu; pedido explícito vence; `ask` e lixo = terminal', async () => {
+  const v = async (o, c = {}) => (await mgr(o).create({ workspaceId: 'ws_aaaaaaaa', role: 'builder', ...c })).session.view;
+  assert.equal(await v({ ui: { view: 'chat' } }), 'chat'); assert.equal(await v({ ui: { view: 'chat' }, ws: { view: 'terminal' } }), 'terminal'); assert.equal(await v({ ui: { view: 'terminal' }, ws: { view: 'chat' } }), 'chat'); assert.equal(await v({ ui: { view: 'chat' } }, { view: 'terminal' }), 'terminal'); for (const view of ['ask', 'lixo', null]) assert.equal(await v({ ui: { view } }), 'terminal');
+  assert.equal(await v({ ui: { view: 'chat' } }, { provider: 'codex' }), 'terminal', 'IA sem chat abre no terminal');
+});
+
+test('papel Assistente: edita, conversa, coordena; não é vaga de time nem etapa de missão; IA sem coordenação não o abre', async () => {
+  assert.equal(T.ROLES.assistant.edits, true); assert.ok(!T.TEAM_ROLES.includes('assistant')); assert.ok(!(await import('../flows.js')).STEP_ROLES.includes('assistant')); assert.ok(/^[\x20-\x7e]+$/.test(T.ROLES.assistant.prompt) && !/[&|<>^%"`]/.test(T.ROLES.assistant.prompt), 'sem acentos nem metacaracteres de shell');
+  const r = await mgr().create({ workspaceId: 'ws_aaaaaaaa', role: 'assistant', view: 'chat' }); assert.ok(r.ok, r.error); assert.equal(r.session.chat, 'full'); assert.equal((await mgr().create({ workspaceId: 'ws_aaaaaaaa', role: 'assistant', provider: 'opencode' })).code, 'provider_no_coordination');
+});
+
+test('com o gerente de terminais REAL: o pedido conhece o workspace de quem pediu e abre nele', async () => {
+  const t = mgr(), m = M.createMaestro({ getTerminals: () => t, url: 'http://127.0.0.1:1/mcp', setTimer: () => ({ unref() {} }), watchTimer: () => ({ unref() {} }) }); const a = (await t.create({ workspaceId: 'ws_aaaaaaaa', role: 'assistant', view: 'chat' })).session;
+  const got = []; m.setOpener({ providers: () => [{ id: 'claude', label: 'Claude Code', available: true, coordinates: true }], defaultProvider: () => 'claude', room: () => 5, async open(o) { got.push(o); return Promise.all(o.agents.map((x) => t.create({ workspaceId: o.workspaceId, role: x.role, provider: x.provider, view: 'terminal' }))); } });
+  const r = m.rpc({ terminalId: a.id, role: 'assistant' }, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'open_agents', arguments: { agents: [{ task: 'Crie o rodapé' }] } } }).result; assert.notEqual(r.isError, true, r.content[0].text);
+  assert.equal((await m.decideOpening(m.snapshot().openings[0].id, true)).ok, true); assert.equal(got[0].workspaceId, 'ws_aaaaaaaa'); assert.equal(t.list().length, 2); assert.equal(t.list()[1].view, 'terminal');
+  const ids = JSON.parse(m.rpc({ terminalId: a.id, role: 'assistant' }, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_panes', arguments: {} } }).result.content[0].text).map((p) => p.pane_id); assert.deepEqual(ids, [t.list()[1].id]);
+});
+
+test('teto de permissões: a abertura usa as da conversa que pediu (código do boot)', () => {
+  const idx = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8'); assert.match(idx, /const cap = terminals\.get\(from\)\?\.permission \?\? 'default';/); assert.match(idx, /cap === 'bypass' \? null : modesOf\(getProvider\(provider\)\)\.includes\(cap\) \? cap : 'default'/); assert.match(idx, /permission: permOf\(a\.provider\)/);
+  assert.equal(O.AUTO_OPEN_PER_10MIN, 6); assert.doesNotMatch(O.OPEN_AGENTS_TOOL.description, /só leem/);
+});
+
+test('preferências: view e providerChosen têm leitura tolerante e gravação estrita', () => {
+  for (const [v, want] of [['chat', 'chat'], ['terminal', 'terminal'], ['ask', 'ask'], ['lixo', null], [7, null], [undefined, null]]) assert.equal(U.readUi({ settings: { ui: { view: v } }, workspaces: [] }).view, want); assert.equal(U.readUi({ settings: { ui: { providerChosen: 'true' } } }).providerChosen, false);
+  assert.deepEqual(U.validateUiPatch({ view: null }).patch, { view: null }); for (const bad of [{ view: 'x' }, { view: 1 }, { providerChosen: 1 }]) assert.ok(U.validateUiPatch(bad).error);
+});
+
+test('escolha do instalador: lida uma vez, conferida e apagada; arquivo estranho é ignorado; falha ao gravar tenta de novo depois', () => {
+  const dataDir = path.join(root, 'FORGE', 'data'), file = path.join(root, 'FORGE', I.INSTALL_FILE); fs.mkdirSync(dataDir, { recursive: true }); assert.equal(I.applyInstallPrefs({ db: {}, dataDir: process.env.ORCH_DATA_DIR }), null, 'fora da pasta do app nada é lido'); const _u = 0, put = (s) => fs.writeFileSync(file, s), run = (db, save = () => {}) => I.applyInstallPrefs({ db, dataDir, save });
+  let db = { settings: { ui: { name: 'Ana', theme: 'marfim' } }, workspaces: [] }; assert.equal(run(db), null, 'sem arquivo nada muda'); put('﻿{"provider":"codex"}'); assert.equal(run(db), 'codex'); assert.deepEqual([db.settings.ui.provider, db.settings.ui.providerChosen, db.settings.ui.name, db.settings.ui.theme], ['codex', true, 'Ana', 'marfim']); assert.equal(fs.existsSync(file), false);
+  for (const bad of ['lixo', '{}', 'null', '[]', '{"provider":"inexistente"}', '{"provider":"__proto__"}', '{"provider":7}', '{"provider":"claude & calc"}', `{"provider":"claude","x":"${'y'.repeat(2000)}"}`]) { db = { settings: {}, workspaces: [] }; put(bad); assert.equal(run(db), null, bad.slice(0, 30)); assert.deepEqual(db.settings, {}); assert.equal(fs.existsSync(file), false, 'arquivo inválido não fica para sempre'); }
+  db = { settings: {}, workspaces: [] }; put('{"provider":"gemini"}'); assert.equal(run(db, () => { throw new Error('disco'); }), null); assert.deepEqual(db.settings, {}); assert.equal(fs.existsSync(file), true); assert.equal(run(db), 'gemini'); fs.mkdirSync(file); assert.equal(run({ settings: {}, workspaces: [] }), null); assert.equal(fs.existsSync(file), true, 'pasta com esse nome não é tocada'); fs.rmdirSync(file);
+  const nsh = fs.readFileSync(new URL('../../desktop/build/installer.nsh', import.meta.url), 'utf8'); for (const id of ['claude', 'codex', 'gemini']) { assert.ok(nsh.includes(`StrCpy $ForgeAgent "${id}"`)); assert.ok(getProvider(id)); } assert.ok(nsh.includes(I.INSTALL_FILE)); assert.match(nsh, /\$\{If\} \$\{Silent\}\s+Abort/, 'instalação silenciosa não pergunta nem grava');
+});
