@@ -5,9 +5,10 @@ import { worktreeView, terminalWorktrees, markInUse, revalidateOutcome, needsEnv
 import { Btn, Status } from './ui.jsx';
 
 /** Apresentação pura (testável sem rede): cada ambiente, suas tentativas e as ações que o servidor aceitaria agora. */
-export function WorktreeView({ rows, busy = false, onAction = () => {}, onRevalidate = () => {}, results = {}, prep = {}, needsPrepareId = null, onPlan = () => {}, onApprove = () => {}, onDiscard = () => {}, onRefresh = () => {} }) {
+export function WorktreeView({ rows, busy = false, onAction = () => {}, onRevalidate = () => {}, results = {}, prep = {}, needsPrepareId = null, onPlan = () => {}, onApprove = () => {}, onDiscard = () => {}, onRefresh = () => {}, confirm = {}, onCleanup = () => {}, onCancelCleanup = () => {} }) {
   const [authorized, setAuthorized] = useState({});
   const [ack, setAck] = useState({}); // "autorizo executar" do plano: sempre desmarcado para um plano novo
+  const [gone, setGone] = useState({}); // "entendo, remover mesmo assim": sempre desmarcado para um aviso novo
   if (!rows.length) return null;
   return (
     <div className="small" data-testid="worktrees">
@@ -73,8 +74,22 @@ export function WorktreeView({ rows, busy = false, onAction = () => {}, onRevali
               {w.canRevalidate && <Btn disabled={busy} onClick={() => onRevalidate(w.id)} title="Reconfere o registro com o Git; não apaga nem corrige nada">{busy ? 'Revalidando…' : 'Revalidar'}</Btn>}
               {w.canCheck && <Btn disabled={busy} onClick={() => onAction(w.id, 'check', {}, 'Integração checada (nada foi alterado).')}>Checar integração</Btn>}
               {w.canSnapshot && <Btn disabled={busy} onClick={() => onAction(w.id, 'snapshot', {}, 'Snapshot registrado na branch do worktree.')}>Registrar snapshot</Btn>}
-              {w.canCleanup && <Btn disabled={busy} onClick={() => onAction(w.id, 'cleanup', {}, 'Worktree removido.')}>Limpar worktree</Btn>}
+              {w.canCleanup && !confirm[w.id] && <Btn disabled={busy} onClick={() => { setGone((g) => ({ ...g, [w.id]: false })); onCleanup(w.id); }}>Limpar worktree</Btn>}
             </div>
+            {w.canCleanup && confirm[w.id] && (() => { const c = confirm[w.id]; return ( // em uso (ou outro estado) desde o aviso: some; o servidor recusaria de qualquer jeito
+              // trabalho fora da branch de destino: o usuário decide, depois de ver o que se perde (alterações) e o que fica (commits, na branch)
+              <div className="form" data-testid="worktree-confirm-cleanup">
+                <b>Este worktree tem trabalho que não está na branch de destino</b>
+                {c.files > 0 && <div className="stale">{c.files} alteração(ões) não commitadas serão <b>apagadas</b>: <span className="mono">{c.sample.join(', ')}{c.files > c.sample.length ? '…' : ''}</span></div>}
+                {c.commits !== 0 && <div>{c.commits ?? 'Alguns'} commit(s) não integrados ficam guardados na branch <span className="mono">{c.branch}</span>; só a pasta do worktree sai.</div>}
+                <label className="check"><input type="checkbox" checked={!!gone[w.id]} onChange={(e) => setGone((g) => ({ ...g, [w.id]: e.target.checked }))} />
+                  Entendo{c.files > 0 ? ' que as alterações não commitadas serão perdidas' : ''} e quero remover mesmo assim</label>
+                <div className="actions">
+                  <Btn kind="danger" disabled={busy || !gone[w.id]} onClick={() => { setGone((g) => ({ ...g, [w.id]: false })); onCleanup(w.id, c.digest); }}>Remover mesmo assim</Btn>
+                  <Btn disabled={busy} onClick={() => onCancelCleanup(w.id)}>Cancelar</Btn>
+                </div>
+              </div>
+            ); })()}
             {w.authorization && (
               <div className="form" data-testid="worktree-authorize">
                 <label className="check">
@@ -99,6 +114,21 @@ export default function WorktreePanel({ mission = null, terminals = false, inUse
   const [prep, setPrep] = useState({}); // por worktree: { phase: planning | planned | approved | error, plan, error } (fases só da tela; o estado real vem do servidor)
   const setP = (id, v) => setPrep((p) => { const n = { ...p }; if (v) n[id] = v; else delete n[id]; return n; });
   const [results, setResults] = useState({});
+  const [confirm, setConfirm] = useState({}); // por worktree: o que o servidor disse que está pendente (aviso antes de remover mesmo assim)
+  const setC = (id, v) => setConfirm((p) => { const n = { ...p }; if (v) n[id] = v; else delete n[id]; return n; });
+  // Limpar: sem pendências, remove; com alterações ou commits fora da branch de destino, o servidor recusa e devolve o aviso. Só a confirmação marcada manda o digest
+  // daquele estado; se o worktree mudou desde o aviso, o servidor recusa de novo com o aviso novo.
+  const onCleanup = async (id, discard = null) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r = await api.post(`/api/worktrees/${id}/cleanup`, discard ? { discard } : {});
+      setC(id, null); notify(r?.keptBranch ? `Worktree removido. Os commits continuam na branch ${r.keptBranch}.` : 'Worktree removido.');
+    } catch (e) {
+      if (e?.code === 'cleanup_needs_confirm' && e.pending) { setC(id, e.pending); if (discard) notify(e.message, 'error'); }
+      else { setC(id, null); notify(e?.message || 'Não foi possível remover o worktree.', 'error'); }
+    } finally { setBusy(false); try { await refresh(); } catch { /* a próxima atualização automática tenta de novo */ } }
+  };
   const rows = terminals ? markInUse(worktreeView(terminalWorktrees(state?.worktrees?.items).filter((w) => !workspaceId || w.workspaceId === workspaceId)), inUse) : worktreeView(state?.worktrees?.items, { missionId: mission?.id });
   const onAction = async (id, op, body, ok) => {
     setBusy(true);
@@ -128,5 +158,5 @@ export default function WorktreePanel({ mission = null, terminals = false, inUse
     finally { setBusy(false); }
   };
   const onRefresh = async () => { try { await refresh(); } catch { /* a próxima atualização automática tenta de novo */ } };
-  return <WorktreeView rows={rows} busy={busy} onAction={onAction} onRevalidate={onRevalidate} results={results} prep={prep} needsPrepareId={mission ? needsEnvironment(mission) : null} onPlan={onPlan} onApprove={onApprove} onDiscard={(id) => setP(id, null)} onRefresh={onRefresh} />;
+  return <WorktreeView rows={rows} busy={busy} onAction={onAction} onRevalidate={onRevalidate} results={results} prep={prep} needsPrepareId={mission ? needsEnvironment(mission) : null} onPlan={onPlan} onApprove={onApprove} onDiscard={(id) => setP(id, null)} onRefresh={onRefresh} confirm={confirm} onCleanup={onCleanup} onCancelCleanup={(id) => setC(id, null)} />;
 }

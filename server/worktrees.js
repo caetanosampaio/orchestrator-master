@@ -4,7 +4,7 @@
 //   - só roda comandos Git com argumentos FIXOS (sem shell, sem hooks, sem rede: nunca push/fetch/--force);
 //   - detecta conflitos com `git merge-tree --write-tree` (só grava objetos: não toca em refs, índice nem working tree da branch de destino);
 //   - integra apenas com autorização explícita e verificável (digest da checagem), evidência do ciclo e destino limpo: ou a branch avança por inteiro (`merge --ff-only`), ou nada muda;
-//   - limpa apenas por chamada explícita e nunca descarta trabalho não integrado;
+//   - limpa apenas por chamada explícita; trabalho não integrado só sai com a confirmação do usuário para AQUELE estado (digest), e os commits ficam na branch;
 //   - recupera após queda SEM relançar missões e sem remover nada;
 //   - separa SEMPRE "o Git respondeu que algo é inválido/sujo" de "o Git não pôde responder" (ausente, tempo esgotado, saída ilegível): o segundo caso nunca vale como limpo,
 //     nunca invalida registros por si só e nunca autoriza uma ação destrutiva; o registro fica bloqueado com a razão até o Git voltar a responder.
@@ -708,8 +708,12 @@ export function createWorktreeManager({ db, root = null, now = store.now, runGit
     });
   }
 
-  // ---------- limpeza (só explícita e nunca destrutiva) ----------
-  async function cleanup(id) {
+  // ---------- limpeza (só explícita; trabalho pendente só sai com a confirmação do usuário) ----------
+  /** Digest do que está pendente: o worktree (id e pasta), o HEAD, os arquivos alterados e o CONTEÚDO deles (árvore), para a confirmação valer só para o estado que o usuário viu.
+   *  Não é autenticação: quem passa pelo guarda de origem e pelo token de sessão pode pedir o aviso e reenviar o digest; o que ele garante é que nada mudou desde o aviso. */
+  const pendingDigest = (r, head, files, tree) => crypto.createHash('sha256').update([r.id, r.path, head ?? '', tree ?? '', ...[...files].sort()].join('\n')).digest('hex').slice(0, 16);
+  // `discard`: o digest do aviso, enviado só depois de o usuário confirmar na tela. Sem ele (ou com outro estado), nada com trabalho pendente é removido.
+  async function cleanup(id, { discard = null } = {}) {
     const r = get(id); if (!r) return fail(404, 'Worktree não encontrado.');
     return withLock(norm(r.repoPath), async () => {
       if (r.state === 'removed') return fail(409, 'Este worktree já foi removido.');
@@ -720,7 +724,6 @@ export function createWorktreeManager({ db, root = null, now = store.now, runGit
       if (problems.length) return fail(409, `O worktree não passou na validação (${problems.map((p) => p.code).join(', ')}); por segurança nada foi removido.`);
       const st = await dirtyState(r.path);
       if (st.state === 'unknown') return fail(409, `${unknownText(st)}; por segurança nada foi removido.`);
-      if (st.state === 'dirty') return fail(409, `O worktree tem ${st.files.length} alteração(ões) não commitadas; nada foi removido.`);
       const hp = await probeHead(r.path);
       if (!hp.known) return fail(409, `Não foi possível ler o HEAD do worktree (${hp.reason}); por segurança nada foi removido.`);
       const head = hp.head;
@@ -728,15 +731,30 @@ export function createWorktreeManager({ db, root = null, now = store.now, runGit
       if (tgt.failed) return fail(409, `Não foi possível ler a branch de destino (${why(tgt)}); por segurança nada foi removido.`);
       const anc = head && tgt.code === 0 ? await G(r.repoPath, ['merge-base', '--is-ancestor', head, tgt.out.trim()]) : null;
       if (anc?.failed) return fail(409, `Não foi possível comparar o worktree com a branch de destino (${why(anc)}); por segurança nada foi removido.`);
-      if (!anc || anc.code !== 0) return fail(409, 'O worktree tem commits NÃO integrados à branch de destino; nada foi removido.');
-      r.op = { kind: 'cleanup', at: now(), prevState: r.state }; audit(r, 'cleanup_started');
+      const unmerged = !anc || anc.code !== 0, dirty = st.state === 'dirty';
+      let commits = 0;
+      if (unmerged && !head) commits = null;
+      if (unmerged && head) { const c = tgt.code === 0 ? await G(r.repoPath, ['rev-list', '--count', `${tgt.out.trim()}..${head}`]) : null; commits = c && c.code === 0 && /^\d+$/.test(c.out.trim()) ? Number(c.out.trim()) : null; } // null = não deu para contar
+      const forced = dirty || unmerged;
+      if (forced) {
+        // trabalho pendente: só sai com a confirmação para ESTE estado; em etapa de missão, nunca por aqui (a missão tem o próprio descarte)
+        const tree = dirty ? await treeOf(r.path) : null;
+        if (dirty && !tree) return fail(409, 'Não foi possível ler o conteúdo das alterações do worktree; por segurança nada foi removido.');
+        const digest = pendingDigest(r, head, st.files, tree), what = [dirty && `${st.files.length} alteração(ões) não commitadas`, unmerged && `${commits ?? 'alguns'} commit(s) NÃO integrados à branch de destino`].filter(Boolean).join(' e ');
+        if (r.flow) return fail(409, `Cópia de etapa de missão com ${what}: não sai por aqui; nada foi removido.`, { code: 'worktree_flow' });
+        // a remoção forçada só nos estados em que a tela oferece limpar
+        if (!['ready', 'finished', 'integrated'].includes(r.state)) return fail(409, `O worktree tem ${what} e está no estado ${r.state}; revalide antes. Nada foi removido.`, { code: 'worktree_state' });
+        if (discard !== digest) return fail(409, `O worktree tem ${what}; nada foi removido.${discard ? ' O worktree mudou desde o aviso: confira de novo.' : ''}`, { code: 'cleanup_needs_confirm', pending: { files: dirty ? st.files.length : 0, sample: st.files.slice(0, 8).map((l) => clip(l.slice(3), 160)), commits: unmerged ? commits : 0, branch: r.branch, digest } });
+      }
+      r.op = { kind: 'cleanup', at: now(), prevState: r.state }; audit(r, 'cleanup_started', forced ? { confirmed: true, discardedFiles: dirty ? st.files.length : 0, keptCommits: unmerged ? commits : 0, reason: `remoção confirmada pelo usuário: ${dirty ? `${st.files.length} alteração(ões) descartada(s)` : 'sem alterações soltas'}${unmerged ? `; commits mantidos na branch ${r.branch}` : ''}` } : undefined);
       try { store.saveOrThrow(); } catch (e) { r.op = null; return fail(503, `O banco não pôde ser gravado (${e?.code || e?.message || 'erro'}); nada foi removido.`); }
-      const rm = await G(r.repoPath, ['worktree', 'remove', r.path]); // SEM --force: recusa se houver qualquer alteração
+      // SEM --force, o Git recusa se houver qualquer alteração; o --force só com a confirmação do usuário para o estado conferido acima (o digest)
+      const rm = await G(r.repoPath, ['worktree', 'remove', ...(forced ? ['--force'] : []), '--', r.path]);
       const prev = r.op.prevState; r.op = null;
-      if (rm.code !== 0 && fs.existsSync(r.path)) { r.state = prev; audit(r, 'cleanup_refused', { reason: rm.err }); saveSoft(); return fail(409, `O Git recusou a remoção: ${clip(rm.err, 200)}. Nada foi removido.`, { record: r }); }
-      const br = await G(r.repoPath, ['branch', '-d', r.branch]); // -d: só apaga a branch se estiver integrada
+      if (rm.code !== 0 && fs.existsSync(r.path)) { r.state = prev; audit(r, 'cleanup_refused', { reason: rm.err }); saveSoft(); return fail(409, `O Git recusou a remoção: ${clip(rm.err, 200)}. ${forced ? 'Parte dos arquivos pode ter sido apagada; revalide o worktree.' : 'Nada foi removido.'}`, { record: r }); }
+      const br = await G(r.repoPath, ['branch', '-d', r.branch]); // -d: só apaga a branch se estiver integrada; com commits não integrados ela FICA (nada de commit perdido)
       r.state = 'removed'; audit(r, 'removed', { branchDeleted: br.code === 0 }); saveSoft();
-      return { ok: true, record: r, branchDeleted: br.code === 0 };
+      return { ok: true, record: r, branchDeleted: br.code === 0, keptBranch: br.code === 0 ? null : r.branch };
     });
   }
 
@@ -902,14 +920,14 @@ export function createWorktreeManager({ db, root = null, now = store.now, runGit
 
 // ---------- API ----------
 export function setupWorktrees(app, { db, manager }) {
-  const reply = (res, ok, extra = () => ({})) => (r) => (r.ok ? res.status(ok).json({ ...extra(r), worktree: manager.describe(r.record) }) : res.status(r.status).json({ error: r.error, ...(r.record ? { worktree: manager.describe(r.record) } : {}), ...(r.attempt ? { attempt: r.attempt } : {}) }));
+  const reply = (res, ok, extra = () => ({})) => (r) => (r.ok ? res.status(ok).json({ ...extra(r), worktree: manager.describe(r.record) }) : res.status(r.status).json({ error: r.error, ...(r.code ? { code: r.code } : {}), ...(r.pending ? { pending: r.pending } : {}), ...(r.record ? { worktree: manager.describe(r.record) } : {}), ...(r.attempt ? { attempt: r.attempt } : {}) }));
   const body = (req) => (req.body && typeof req.body === 'object' ? req.body : {});
   app.get('/api/worktrees', (req, res) => res.json(manager.list({ missionId: typeof req.query.missionId === 'string' ? req.query.missionId : null })));
   app.get('/api/worktrees/:id', (req, res) => { const r = manager.get(req.params.id); return r ? res.json(manager.describe(r)) : res.status(404).json({ error: 'Worktree não encontrado.' }); });
   app.post('/api/worktrees/:id/check', asyncRoute(async (req, res) => reply(res, 200, (r) => ({ attempt: r.attempt }))(await manager.check(req.params.id))));
   app.post('/api/worktrees/:id/snapshot', asyncRoute(async (req, res) => reply(res, 200)(await manager.snapshot(req.params.id, { message: body(req).message }))));
   app.post('/api/worktrees/:id/integrate', asyncRoute(async (req, res) => reply(res, 200, (r) => ({ attempt: r.attempt }))(await manager.integrate(req.params.id, { digest: body(req).digest, authorizedBy: 'user' }))));
-  app.post('/api/worktrees/:id/cleanup', asyncRoute(async (req, res) => reply(res, 200, (r) => ({ branchDeleted: r.branchDeleted }))(await manager.cleanup(req.params.id))));
+  app.post('/api/worktrees/:id/cleanup', asyncRoute(async (req, res) => reply(res, 200, (r) => ({ branchDeleted: r.branchDeleted, keptBranch: r.keptBranch }))(await manager.cleanup(req.params.id, { discard: typeof body(req).discard === 'string' ? body(req).discard.slice(0, 64) : null }))));
   // E1: somente leitura (nada é gravado nem executado); devolve o plano e o digest, ou a recusa com o código e o motivo.
   app.post('/api/worktrees/:id/prepare/plan', asyncRoute(async (req, res) => {
     const r = await manager.planPrepare(req.params.id);

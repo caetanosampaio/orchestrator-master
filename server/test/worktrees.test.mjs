@@ -198,7 +198,7 @@ test('workspaceFor: o ciclo usa o worktree; se ele ficar inutilizável o resulta
   w.m.cycle.worktreeId = 'wt_ffffffff'; assert.equal(w.mgr.workspaceFor(w.m), null);
 });
 
-test('LIMPEZA: só explícita e nunca destrutiva — recusa alterações, commits não integrados e uso; remove depois de integrado', async () => {
+test('LIMPEZA: só explícita; sem confirmação recusa alterações, commits não integrados e uso; remove depois de integrado', async () => {
   const w = world(), rec = await ready(w); const dir = rec.path;
   let r = await w.mgr.cleanup(rec.id); assert.equal(r.ok, false); assert.match(r.error, /não commitadas/); assert.equal(fs.existsSync(dir), true);
   await w.mgr.snapshot(rec.id); r = await w.mgr.cleanup(rec.id); assert.equal(r.ok, false); assert.match(r.error, /NÃO integrados/); assert.equal(fs.existsSync(dir), true); assert.equal(GX(w.repo, 'branch', '--list', rec.branch) !== '', true);
@@ -213,6 +213,30 @@ test('LIMPEZA: só explícita e nunca destrutiva — recusa alterações, commit
   const e = (await w.mgr.create({ mission: w.m, workspace: w.ws })).record; assert.equal((await w.mgr.cleanup(e.id)).ok, true);
   // e um worktree fora do padrão/adulterado nunca é removido
   const t = (await w.mgr.create({ mission: w.m, workspace: w.ws })).record; G(t.path, 'checkout', '-q', '-b', 'outra-branch'); r = await w.mgr.cleanup(t.id); assert.equal(r.ok, false); assert.match(r.error, /branch_changed/); assert.equal(fs.existsSync(t.path), true);
+});
+
+test('LIMPEZA confirmada: com trabalho pendente, só remove com o digest do aviso (do MESMO estado); os commits ficam na branch', async () => {
+  const w = world(), rec = await ready(w); const dir = rec.path;
+  // 1) alterações não commitadas: o aviso diz quantas e devolve o digest; sem ele (ou com outro), nada sai
+  let r = await w.mgr.cleanup(rec.id); assert.equal(r.code, 'cleanup_needs_confirm'); assert.ok(r.pending.files > 0); assert.equal(r.pending.commits, 0); assert.match(r.pending.digest, /^[0-9a-f]{16}$/); assert.equal(fs.existsSync(dir), true);
+  assert.equal((await w.mgr.cleanup(rec.id, { discard: 'f'.repeat(16) })).code, 'cleanup_needs_confirm', 'digest de outro estado'); assert.equal(fs.existsSync(dir), true);
+  // 2a) mesmo arquivo, conteúdo novo depois do aviso (a lista não muda): a confirmação antiga não vale
+  const seen = r.pending.digest, same = r.pending.sample[0]; wr(dir, same, 'editado depois do aviso\n');
+  r = await w.mgr.cleanup(rec.id, { discard: seen }); assert.equal(r.code, 'cleanup_needs_confirm'); assert.notEqual(r.pending.digest, seen, 'o digest cobre o conteúdo'); assert.equal(fs.existsSync(dir), true);
+  // 2b) estado em que a tela não oferece limpar: nem com o digest certo
+  rec.state = 'inconsistent'; const cur = r.pending.digest; r = await w.mgr.cleanup(rec.id, { discard: cur }); assert.equal(r.code, 'worktree_state'); assert.equal(fs.existsSync(dir), true); rec.state = 'finished';
+  // 2c) arquivo novo depois do aviso
+  const old = r.pending?.digest ?? cur; wr(dir, 'novo.txt', 'depois do aviso\n');
+  r = await w.mgr.cleanup(rec.id, { discard: old }); assert.equal(r.ok, false); assert.equal(r.code, 'cleanup_needs_confirm'); assert.match(r.error, /mudou desde o aviso/); assert.notEqual(r.pending.digest, old); assert.equal(fs.existsSync(dir), true);
+  // 3) commit não integrado + alteração solta: com a confirmação do estado atual sai a pasta, a branch FICA com o commit
+  await w.mgr.snapshot(rec.id); const tip = GX(dir, 'rev-parse', 'HEAD'); wr(dir, 'solto.txt', 'não rastreado\n');
+  r = await w.mgr.cleanup(rec.id); assert.equal(r.code, 'cleanup_needs_confirm'); assert.equal(r.pending.commits, 1); assert.equal(r.pending.files, 1); assert.equal(r.pending.branch, rec.branch);
+  const ok = await w.mgr.cleanup(rec.id, { discard: r.pending.digest }); assert.equal(ok.ok, true, ok.error); assert.equal(rec.state, 'removed'); assert.equal(fs.existsSync(dir), false);
+  assert.equal(ok.branchDeleted, false); assert.equal(ok.keptBranch, rec.branch); assert.equal(GX(w.repo, 'rev-parse', rec.branch), tip, 'o commit não integrado continua na branch');
+  assert.equal(rec.history.some((h) => h.event === 'cleanup_started' && h.confirmed === true && h.keptCommits === 1), true, 'a remoção confirmada fica na auditoria');
+  // 4) etapa de missão nunca sai por aqui, nem com o digest certo
+  const f = (await w.mgr.create({ mission: w.m, workspace: w.ws })).record; wr(f.path, 'x.txt', 'x\n'); f.flow = { runId: 'run1', stepIds: ['s1'] };
+  r = await w.mgr.cleanup(f.id); assert.equal(r.code, 'worktree_flow'); assert.equal(fs.existsSync(f.path), true);
 });
 
 test('RECUPERAÇÃO após interrupção: cada operação inacabada é conciliada com o Git real, nada é relançado nem removido, e repetir não muda nada', async () => {

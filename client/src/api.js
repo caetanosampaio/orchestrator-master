@@ -6,7 +6,7 @@ async function req(method, url, body) {
   });
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || `Erro ${res.status}`), { status: res.status, ...(data.code ? { code: data.code } : {}) });
+  if (!res.ok) throw Object.assign(new Error(data.error || `Erro ${res.status}`), { status: res.status, ...(data.code ? { code: data.code } : {}), ...(data.pending ? { pending: data.pending } : {}) }); // pending: o que o aviso de confirmação mostra (ex.: limpar worktree)
   return data;
 }
 export const api = {
