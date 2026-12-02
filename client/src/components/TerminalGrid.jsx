@@ -31,7 +31,7 @@ import { createLiveStore, parseLive } from '../chat-live.js';
 import ChatStart from './chat/ChatStart.jsx';
 import ViewChoice from './chat/ViewChoice.jsx';
 import { applyWorkspaceView } from './WorkspaceActions.jsx';
-import { defaultAi, modeOf, needsMode, permById, permChip, permsOf } from '../workspace-menu.js';
+import { defaultAi, freeRole, modeOf, needsMode, permById, permChip, permsOf } from '../workspace-menu.js';
 
 // Presets de equipe (team-view.js): o mesmo fluxo abre 2, 4 ou 6 terminais do Claude Code em paralelo, cada um com o seu papel. Os ids gravados continuam duo/squad/full; só o rótulo do squad de quatro virou "Squad".
 export const SQUADS = PRESETS.filter((p) => p.id !== 'builder');
@@ -391,7 +391,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
   /** Começo do chat: cria a sessão pelo mesmo caminho dos terminais e manda a mensagem, que espera na fila do servidor. Devolve false se nada abriu (o texto fica no campo). */
   const startChat = async (text, ai = chatAi?.id ?? provider, { model = '', effort = '', permission = null } = {}) => { // permission: só desta conversa (o acesso total já foi confirmado no menu; o servidor confere de novo) // modelo e esforço: da lista fechada do servidor, que confere de novo; '' = padrão da CLI
     let opened = null;
-    const can = providers.find((p) => p.id === ai)?.capabilities; await open([can?.mcp === false ? 'builder' : 'assistant'], { provider: ai, ...(model ? { models: [model] } : {}), ...(effort ? { efforts: [effort] } : {}), title: chatTitle(text), view: 'chat', ...(permission ? { permission } : {}), onSession: (s) => { opened = s; } });
+    await open([freeRole(providers, ai)], { provider: ai, ...(model ? { models: [model] } : {}), ...(effort ? { efforts: [effort] } : {}), title: chatTitle(text), view: 'chat', ...(permission ? { permission } : {}), onSession: (s) => { opened = s; } });
     if (!opened) return false;
     if (opened.chat === 'none') return false; // abriu no terminal (já avisado): o texto continua no campo do começo
     spotlight(opened);
@@ -446,9 +446,10 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
     if (!request || request.workspaceId !== ws?.id || !terminals || ran.current === request.at) return;
     ran.current = request.at; onRequestHandled?.();
     if (request.kind === 'team') openSquad(request.squad);
-    else open(Array(request.count ?? 1).fill(request.role ?? 'builder'), { provider: request.provider ?? provider, models: request.model ? Array(request.count ?? 1).fill(request.model) : null, efforts: request.effort ? Array(request.count ?? 1).fill(request.effort) : null, permission: request.permission ?? null, view: request.view ?? null });
+    else open(Array(request.count ?? 1).fill(request.role ?? freeRole(providers, request.provider ?? provider)), { provider: request.provider ?? provider, models: request.model ? Array(request.count ?? 1).fill(request.model) : null, efforts: request.effort ? Array(request.count ?? 1).fill(request.effort) : null, permission: request.permission ?? null, view: request.view ?? null });
   }, [request, ws?.id, !!terminals]); // eslint-disable-line react-hooks/exhaustive-deps
-  const solo = (id = provider) => open(['builder'], { squad: false, provider: id, view: 'terminal' });
+  // terminal livre: sem função fixa (faz o que o usuário pedir e abre outros terminais)
+  const solo = (id = provider) => open([freeRole(providers, id)], { squad: false, provider: id, view: 'terminal' });
   const talk = () => { const p = chatAi?.capabilities?.chat === true ? chatAi : chatAlt; if (p) open(['assistant'], { provider: p.id, title: 'Conversa', view: 'chat', onSession: wsView === 'chat' ? spotlight : null }); }; // no modo terminal a conversa entra na grade, sem esconder os outros
   // "+" com mais de uma IA instalada: menu para escolher qual abre (as sem Maestro abrem como terminal livre). Com uma só, abre direto.
   const installedAis = providers.filter((p) => p.available);

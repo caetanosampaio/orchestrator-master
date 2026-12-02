@@ -29,7 +29,7 @@ export default function AgentRequests({ sessionId }) {
         <section key={o.id} className="ch-req ch-agents" aria-label="Pedido para abrir terminais">
           <h4>{n === 1 ? 'Abrir um terminal com um agente?' : `Abrir ${n} terminais com agentes?`}</h4>
           <ul>{o.agents.map((a, i) => (
-            <li key={i}><AiIcon id={a.provider} size={16} /><div><b>{a.title || ROLE[a.role] || a.role}</b><small>{a.providerLabel}</small><p><Literal text={a.task} /></p></div></li>
+            <li key={i}><AiIcon id={a.provider} size={16} /><div><b>{a.title || ROLE[a.role] || a.role}</b><small>{[a.providerLabel, a.modelLabel, a.effortLabel && `esforço ${String(a.effortLabel).toLowerCase()}`].filter(Boolean).join(' · ')}</small><p><Literal text={a.task} /></p></div></li>
           ))}</ul>
           <p className="ch-note">{perm === 'bypass' || maestro?.autonomous ? 'Com acesso total: estes agentes não vão pedir permissão para nada.' : `Permissões: ${permById(perm).label}, as mesmas desta conversa. Eles podem alterar arquivos e rodar comandos dentro desse limite.`}</p>
           {(o.note || fail) && <p className="ch-fail" role="alert">{fail || o.note}</p>}

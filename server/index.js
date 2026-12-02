@@ -18,7 +18,7 @@ import { createLoadouts, setupLoadouts } from './loadouts.js';
 import { createAgentStatus, hooksJson } from './agent-status.js';
 import { createApprovals, setupAgentHook, writeHooksPlugin, HOOK_ENV } from './chat-approvals.js';
 import { createChat, setupChat } from './chat.js';
-import { coordinates, getProvider, isProvider } from './providers/index.js';
+import { coordinates, getProvider, isProvider, providerOptions } from './providers/index.js';
 import { modesOf } from './permissions.js';
 import { applyInstallPrefs } from './install-prefs.js';
 import { setupLayouts } from './layouts.js';
@@ -271,12 +271,13 @@ maestro.setOpener({ // open_agents: a IA pede, o usuário aprova e o servidor ab
   providers: () => terminals.providers().map((p) => ({ id: p.id, label: p.label, available: p.available === true, coordinates: coordinates(p.id) })),
   defaultProvider: (wsId) => terminals.defaultProvider(wsId),
   room: () => MAX_SESSIONS - terminals.count(),
+  options: (id) => providerOptions()[id] ?? null, // as listas fechadas de modelo e esforço (o pedido só escolhe delas; terminals.create confere de novo)
   async open({ workspaceId, agents, acknowledgeProjectConfig, by, from }) {
     // Teto = as permissões da conversa que pediu: um agente aberto por ela nunca tem mais do que ela (acesso total só quando a própria conversa já o tem, e aí vale o padrão do workspace).
     const cap = terminals.get(from)?.permission ?? 'default';
     const permOf = (provider) => (cap === 'bypass' ? null : modesOf(getProvider(provider)).includes(cap) ? cap : 'default');
     const editors = agents.filter((a) => ROLES[a.role]?.edits === true).length;
-    const rs = await Promise.all(agents.map((a) => terminals.create({ workspaceId, role: a.role, provider: a.provider, permission: permOf(a.provider), ...(a.title ? { title: a.title } : {}), isolate: 'auto', ...(editors > 1 ? { expectEditors: editors } : {}), view: 'terminal', acknowledgeProjectConfig })));
+    const rs = await Promise.all(agents.map((a) => terminals.create({ workspaceId, role: a.role, provider: a.provider, ...(a.model ? { model: a.model } : {}), ...(a.effort ? { effort: a.effort } : {}), permission: permOf(a.provider), ...(a.title ? { title: a.title } : {}), isolate: 'auto', ...(editors > 1 ? { expectEditors: editors } : {}), view: 'terminal', acknowledgeProjectConfig })));
     const n = rs.filter((r) => r.ok).length; if (n) store.log('terminal', `Terminais abertos a pedido da conversa: ${n} (${by === 'auto' ? 'Maestro autônomo ligado' : 'aprovado pelo usuário'})`, { workspaceId });
     return rs;
   },

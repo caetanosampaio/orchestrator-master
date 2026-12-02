@@ -35,7 +35,10 @@ export function agentChoices(providers) {
   return [...main, ...all.filter((p) => p.available && !main.includes(p))];
 }
 /** Funções que a janela de novo terminal oferece: as de time e a conversa (o planejador só abre pela tela de Missões). */
-export const dialogRoles = (roles) => list(roles).filter((r) => r.id !== 'planner');
+/** Funções do Novo terminal: Livre (sem função fixa) primeiro, e só para a IA que fala com o Maestro (o servidor recusa o papel sem coordenação); o planejador nunca. */
+export const dialogRoles = (roles, provider = null) => { const all = list(roles).filter((r) => r.id !== 'planner' && (r.id !== 'assistant' || provider?.capabilities?.mcp !== false)); return [...all.filter((r) => r.id === 'assistant'), ...all.filter((r) => r.id !== 'assistant')]; };
+/** Papel de um terminal avulso (o +, o Adicionar terminal, a conversa): Livre, que faz o que o usuário pedir e abre outros terminais; a IA sem o Maestro (o papel nem chega a ela) fica no Construtor, como antes. */
+export const freeRole = (providers, id) => (list(providers).find((p) => p.id === id)?.capabilities?.mcp === false ? 'builder' : 'assistant');
 /** Pedidos e tarefas desta conversa esperando o usuário. */
 export const waitingFor = (maestro, id) => ({ openings: list(maestro?.openings).filter((o) => o.from === id && (o.status === 'pending' || o.status === 'opening')), tasks: list(maestro?.tasks).filter((t) => t.from === id && t.status === 'pending' && !t.authorized) });
 /** IA em que os terminais novos abrem: a do workspace, a de sempre, ou a primeira instalada. */

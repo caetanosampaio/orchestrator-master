@@ -10,7 +10,8 @@ import { maestroSummary, timelineRows, collapsedLine, TASK_LABEL } from '../maes
  * fica sempre sinalizado no próprio botão. As configurações (ligar/desligar o autônomo) ficam em Configurações > Orquestração.
  */
 export default function MaestroPopover({ onOpenSettings }) {
-  const { maestro, setMaestro, notify } = useStore();
+  const { maestro, setMaestro, notify, terminals } = useStore();
+  const nameOf = (id) => (terminals?.sessions ?? []).find((s) => s.id === id)?.title ?? 'um terminal'; // de qual terminal veio o pedido (vários terminais livres podem pedir)
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [tl, setTl] = useState(false);
   const box = useRef(null), seen = useRef(null);
   const tasks = maestro?.tasks ?? [];
@@ -18,11 +19,12 @@ export default function MaestroPopover({ onOpenSettings }) {
 
   // abre sozinho quando surge uma tarefa pendente que ainda não foi mostrada (a 1ª leitura só registra as já existentes)
   useEffect(() => {
-    const ids = new Set(pending.map((t) => t.id)); // pedidos de terminais já aparecem como cartão na conversa: só contam no botão
+    // pedido de terminais vindo de um terminal em visão terminal também abre o painel (na visão chat ele já aparece como cartão na conversa)
+    const ids = new Set([...pending.map((t) => t.id), ...asks.filter((o) => (terminals?.sessions ?? []).find((s) => s.id === o.from)?.view !== 'chat').map((o) => o.id)]);
     if (seen.current === null) { seen.current = ids; return; }
     if ([...ids].some((id) => !seen.current.has(id))) setOpen(true);
     seen.current = new Set([...seen.current, ...ids]);
-  }, [pending.map((t) => t.id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pending.map((t) => t.id).join(','), asks.map((o) => o.id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return undefined;
     const away = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
@@ -50,7 +52,7 @@ export default function MaestroPopover({ onOpenSettings }) {
           <p className={`small mpo-mode${maestro.autonomous ? ' on' : ' dim'}`} role="status">{maestro.autonomous ? 'Modo autônomo ligado: as tarefas são entregues sem aprovação.' : 'Modo autônomo desligado: cada tarefa espera a sua aprovação.'}</p>
           {asks.length > 0 && <ul className="mp-list" aria-label="Pedidos para abrir terminais">{asks.map((o) => (
             <li key={o.id} className="mp-item">
-              <div className="mp-txt"><b>Abrir {o.agents.length} {o.agents.length === 1 ? 'terminal' : 'terminais'}</b>{o.note && <span className="dim small"> · {o.note}</span>}{o.agents.map((a, i) => <div key={i} className="mp-task">{a.providerLabel} ({a.role}): {a.task}</div>)}</div>
+              <div className="mp-txt"><b>Abrir {o.agents.length} {o.agents.length === 1 ? 'terminal' : 'terminais'}</b><span className="dim small"> · pedido por {nameOf(o.from)}</span>{o.note && <span className="dim small"> · {o.note}</span>}{o.agents.map((a, i) => <div key={i} className="mp-task">{[a.providerLabel, a.modelLabel, a.effortLabel && `esforço ${String(a.effortLabel).toLowerCase()}`].filter(Boolean).join(' · ')} ({a.role}): {a.task}</div>)}</div>
               <div className="mp-act"><Btn kind="primary" disabled={busy} onClick={() => run(async () => { try { return await api.post(`/api/maestro/openings/${o.id}/approve`); } catch (e) { if (e.code === 'project_config_unreviewed' && window.confirm(`${e.message}\n\nAbrir mesmo assim?`)) return api.post(`/api/maestro/openings/${o.id}/approve`, { acknowledgeProjectConfig: true }); throw e; } })}>Aprovar e abrir</Btn><Btn disabled={busy} onClick={() => run(() => api.post(`/api/maestro/openings/${o.id}/reject`))}>Recusar</Btn></div>
             </li>))}</ul>}
           {pending.length > 0 && <ul className="mp-list" aria-label="Tarefas aguardando aprovação">{pending.map((t) => (

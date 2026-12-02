@@ -5,7 +5,7 @@ import { usePrefs } from '../hooks.js';
 import { useSquads } from '../use-squads.js';
 import { slotOptions } from '../squads.js';
 import { aiShortName } from '../provider-catalog.js';
-import { defaultAi, dialogRoles, modeOf, permById, permsOf, permsOfWorkspace, withoutPerm } from '../workspace-menu.js';
+import { defaultAi, dialogRoles, freeRole, modeOf, permById, permsOf, permsOfWorkspace, withoutPerm } from '../workspace-menu.js';
 import Dialog from './Dialog.jsx';
 import { AiIcon } from './ProviderLogo.jsx';
 import { Btn, Icon } from './ui.jsx';
@@ -41,25 +41,25 @@ export function NewTerminalDialog({ ws, onClose, onRun }) {
   const providers = terminals?.providers ?? [], ais = providers.filter((p) => p.available);
   const [ai, setAi] = useState(() => defaultAi(ws, providers, prefs.provider));
   const prov = providers.find((p) => p.id === ai), perms = permsOf(prov);
-  const [view, setView] = useState('terminal'), [role, setRole] = useState('builder'), [model, setModel] = useState(''), [effort, setEffort] = useState(''), [perm, setPerm] = useState(''), [n, setN] = useState(1), [ack, setAck] = useState(false);
+  const [view, setView] = useState('terminal'), [role, setRole] = useState(() => freeRole(providers, defaultAi(ws, providers, prefs.provider))), [model, setModel] = useState(''), [effort, setEffort] = useState(''), [perm, setPerm] = useState(''), [n, setN] = useState(1), [ack, setAck] = useState(false);
   const inherited = permById(perms.some((p) => p.id === ws.permission) ? ws.permission : 'default');
   const cur = perm && perms.some((p) => p.id === perm) ? perm : inherited.id; // a IA escolhida pode não ter o modo que estava marcado
   const opts = slotOptions(sq.options, ai), readOnly = role === 'planner';
   const room = Math.max(0, (terminals?.maxSessions ?? 8) - (terminals?.sessions ?? []).filter((s) => s.status === 'running').length);
-  const needsAck = !readOnly && cur === 'bypass', pick = (id) => { setAi(id); setModel(''); setEffort(''); setAck(false); };
+  const needsAck = !readOnly && cur === 'bypass', pick = (id) => { setAi(id); setModel(''); setEffort(''); setAck(false); setRole((r) => (r === 'assistant' && freeRole(providers, id) !== 'assistant' ? 'builder' : r)); }; // a IA sem o Maestro não tem o papel Livre
   const asChat = view === 'chat' && prov?.capabilities?.chat === true && !readOnly;
   const submit = (e) => {
     e.preventDefault(); if (room <= 0 || (needsAck && !ack)) return;
-    onClose(); onRun(ws, { kind: 'terminal', provider: ai, role, model: model || null, effort: effort || null, permission: readOnly ? null : cur, view: asChat ? 'chat' : 'terminal', count: Math.min(n, room) });
+    onClose(); onRun(ws, { kind: 'terminal', provider: ai, role: role === 'assistant' ? freeRole(providers, ai) : role, model: model || null, effort: effort || null, permission: readOnly ? null : cur, view: asChat ? 'chat' : 'terminal', count: Math.min(n, room) });
   };
   return (
     <Dialog title="Novo terminal" onClose={onClose} id="wd-new">
       <form className="wd" onSubmit={submit}>
         <p className="wd-lead">Em <b>{ws.displayName || ws.name}</b></p>
         <Pick legend="IA" cols={2} value={ai} onChange={pick} options={ais.map((p) => ({ id: p.id, label: aiShortName(p.id, p.label), icon: <AiIcon id={p.id} size={16} />, text: p.capabilities?.mcp === false ? 'Terminal livre' : undefined }))} />
-        {prov?.capabilities?.chat === true && !readOnly && <Pick legend="Abrir como" cols={2} value={view} onChange={(v) => { setView(v); setRole((r) => (v === 'chat' && r === 'builder' ? 'assistant' : v === 'terminal' && r === 'assistant' ? 'builder' : r)); }} options={[{ id: 'terminal', label: 'Terminal', icon: <Icon name="terminal" size={16} /> }, { id: 'chat', label: 'Chat', icon: <Icon name="chat" size={16} /> }]} />}
+        {prov?.capabilities?.chat === true && !readOnly && <Pick legend="Abrir como" cols={2} value={view} onChange={(v) => { setView(v); setRole((r) => (v === 'chat' && r === 'builder' ? 'assistant' : r)); }} options={[{ id: 'terminal', label: 'Terminal', icon: <Icon name="terminal" size={16} /> }, { id: 'chat', label: 'Chat', icon: <Icon name="chat" size={16} /> }]} />}
         <div className="wd-row">
-          <label>Função<select value={role} onChange={(e) => setRole(e.target.value)}>{dialogRoles(terminals?.roles).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
+          <label>Função<select value={role} onChange={(e) => setRole(e.target.value)}>{dialogRoles(terminals?.roles, prov).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
           {opts?.models?.length > 0 && <label>Modelo<select value={model} onChange={(e) => setModel(e.target.value)}><option value="">Padrão</option>{opts.models.map((m) => <option key={m.id} value={m.id}>{m.label ?? m.id}</option>)}</select></label>}
           {opts?.efforts?.length > 0 && <label>Esforço<select value={effort} onChange={(e) => setEffort(e.target.value)}><option value="">Padrão</option>{opts.efforts.map((m) => <option key={m.id} value={m.id}>{m.label ?? m.id}</option>)}</select></label>}
           <label>Quantidade<input type="number" min={1} max={Math.max(1, room)} value={n} onChange={(e) => setN(Math.max(1, Math.min(Math.max(1, room), Math.trunc(Number(e.target.value)) || 1)))} /></label>

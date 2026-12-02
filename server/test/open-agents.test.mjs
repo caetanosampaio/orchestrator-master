@@ -13,22 +13,22 @@ const O = await import('../open-agents.js');
 const T = await import('../terminals.js');
 const U = await import('../ui-settings.js');
 const I = await import('../install-prefs.js');
-const { getProvider, providerIds } = await import('../providers/index.js');
+const { getProvider, providerIds, providerOptions } = await import('../providers/index.js');
 test.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
 let n = 0;
 const ID = (c) => `term_${c.repeat(8)}`;
 
-function world({ autonomous = false, room = 10, openFail = null } = {}) {
-  const panes = new Map(), writes = [], timers = [], calls = [];
+function world({ autonomous = false, room = 10, openFail = null, watch = false, now = null, options = (id) => providerOptions()[id] ?? null } = {}) {
+  const panes = new Map(), writes = [], timers = [], calls = [], screens = new Map();
   const pane = (id, o = {}) => { const p = { id, role: 'builder', provider: 'claude', status: 'running', title: id, workspaceId: 'ws_1', agent: { state: 'idle', at: '2020-01-01T00:00:00.000Z' }, lastOutputAt: '2020-01-01T00:00:00.000Z', startedAt: '2020-01-01T00:00:00.000Z', ...o }; panes.set(id, p); return p; };
   pane(ID('a'), { role: 'assistant', title: 'Conversa' });
-  const terminals = { get: (id) => panes.get(id) ?? null, /* o peek real não traz workspaceId: o maestro o lê pelo get */ list: () => [...panes.values()], write: (id, d) => { writes.push([id, d]); return { ok: true }; }, readOutput: () => 'saída', peek: (id) => { const p = panes.get(id); if (!p) return null; const { workspaceId, ...rest } = p; return rest; } };
-  const m = M.createMaestro({ getTerminals: () => terminals, url: 'http://127.0.0.1:1/mcp', autonomous, setTimer: (fn) => { timers.push(fn); return { unref() {} }; }, watchTimer: () => ({ unref() {} }) });
-  const provs = [{ id: 'claude', label: 'Claude Code', available: true, coordinates: true }, { id: 'codex', label: 'Codex CLI', available: true, coordinates: true }, { id: 'opencode', label: 'OpenCode', available: true, coordinates: false }, { id: 'gemini', label: 'Gemini', available: false, coordinates: true }];
-  m.setOpener({ providers: () => provs, defaultProvider: () => 'codex', room: () => room, async open(o) { calls.push(structuredClone(o)); return o.agents.map((a, i) => (openFail?.(i, o) ? openFail(i, o) : { ok: true, session: pane(`term_${String(++n).padStart(8, '0')}`, { role: a.role, provider: a.provider, title: a.title || 'T' }) })); } });
+  const terminals = { get: (id) => panes.get(id) ?? null, /* o peek real não traz workspaceId: o maestro o lê pelo get */ list: () => [...panes.values()], write: (id, d) => { writes.push([id, d]); return { ok: true }; }, readOutput: (id) => screens.get(id) ?? 'saída', peek: (id) => { const p = panes.get(id); if (!p) return null; const { workspaceId, ...rest } = p; return rest; } };
+  const m = M.createMaestro({ getTerminals: () => terminals, url: 'http://127.0.0.1:1/mcp', autonomous, ...(now ? { now } : {}), setTimer: (fn) => { timers.push(fn); return { unref() {} }; }, watchTimer: (fn) => { if (watch) timers.push(fn); return { unref() {} }; } });
+  const provs = [{ id: 'claude', label: 'Claude Code', available: true, coordinates: true }, { id: 'codex', label: 'Codex CLI', available: true, coordinates: true }, { id: 'opencode', label: 'OpenCode', available: true, coordinates: false }, { id: 'gemini', label: 'Gemini', available: false, coordinates: true }, { id: 'copilot', label: 'Copilot CLI', available: true, coordinates: true }];
+  m.setOpener({ providers: () => provs, defaultProvider: () => 'codex', room: () => room, ...(options ? { options } : {}), async open(o) { calls.push(structuredClone(o)); return o.agents.map((a, i) => (openFail?.(i, o) ? openFail(i, o) : { ok: true, session: pane(`term_${String(++n).padStart(8, '0')}`, { role: a.role, provider: a.provider, title: a.title || 'T' }) })); } });
   const call = (name, args, c = { terminalId: ID('a'), role: 'assistant' }) => { const r = m.rpc(c, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }).result; return { err: r.isError === true, text: r.content[0].text }; };
   const tick = () => { for (const f of timers.splice(0)) f(); };
-  return { m, panes, pane, writes, calls, call, tick, ask: (agents, c) => call('open_agents', { agents }, c), open: () => m.snapshot().openings };
+  return { m, panes, pane, writes, screens, calls, call, tick, ask: (agents, c) => call('open_agents', { agents }, c), open: () => m.snapshot().openings };
 }
 const A = (o = {}) => ({ task: 'Crie a página de contato', ...o });
 
@@ -52,7 +52,7 @@ test('desistência: depois das tentativas a tarefa volta a precisar do usuário;
 });
 
 test('a IA não escolhe workspace, conta, permissão nem acesso total; entrada inválida recusa o pedido inteiro', () => {
-  const w = world(); for (const k of ['workspaceId', 'cwd', 'permission', 'acknowledgeBypass', 'fullAccess', 'accountId', 'model', 'view', 'isolate', 'acknowledgeProjectConfig', 'command', '__proto__x']) { const r = w.ask([A(), A({ [k]: 'x' })]); assert.equal(r.err, true, k); assert.match(r.text, /não permitidas/); }
+  const w = world(); for (const k of ['workspaceId', 'cwd', 'permission', 'acknowledgeBypass', 'fullAccess', 'accountId', 'view', 'isolate', 'acknowledgeProjectConfig', 'command', '__proto__x']) { const r = w.ask([A(), A({ [k]: 'x' })]); assert.equal(r.err, true, k); assert.match(r.text, /não permitidas/); }
   for (const bad of [undefined, null, [], 'x', {}, Array(7).fill(A()), [null], ['x'], [A({ task: '' })], [A({ task: '   ' })], [A({ task: 7 })].map((x) => ({ ...x, task: '' })), [A({ task: 'x'.repeat(2001) })], [A({ role: 'maestro' })], [A({ role: 'assistant' })], [A({ role: 'planner' })], [A({ provider: 'inexistente' })], [A({ provider: 'gemini' })], [A({ provider: 'opencode' })], [A({ provider: 7 })]]) assert.equal(w.ask(bad).err, true, JSON.stringify(bad)?.slice(0, 80));
   assert.equal(w.open().length, 0); assert.equal(w.calls.length, 0); w.ask([A({ task: 'linha 1\n\u001b[31mlinha 2\u0007', title: 'A\u0000B'.repeat(30) })]); const a = w.open()[0].agents[0]; assert.ok(!/[\u0000-\u001f\u007f]/.test(a.task + a.title)); assert.ok(a.title.length <= O.MAX_TITLE);
 });
@@ -144,3 +144,34 @@ test('escolha do instalador: lida uma vez, conferida e apagada; arquivo estranho
   db = { settings: {}, workspaces: [] }; put('{"provider":"gemini"}'); assert.equal(run(db, () => { throw new Error('disco'); }), null); assert.deepEqual(db.settings, {}); assert.equal(fs.existsSync(file), true); assert.equal(run(db), 'gemini'); fs.mkdirSync(file); assert.equal(run({ settings: {}, workspaces: [] }), null); assert.equal(fs.existsSync(file), true, 'pasta com esse nome não é tocada'); fs.rmdirSync(file);
   const nsh = fs.readFileSync(new URL('../../desktop/build/installer.nsh', import.meta.url), 'utf8'); for (const id of ['claude', 'codex', 'gemini']) { assert.ok(nsh.includes(`StrCpy $ForgeAgent "${id}"`)); assert.ok(getProvider(id)); } assert.ok(nsh.includes(I.INSTALL_FILE)); assert.match(nsh, /\$\{If\} \$\{Silent\}\s+Abort/, 'instalação silenciosa não pergunta nem grava');
 });
+
+test('modelo e esforço (2026-12-02): opcionais, só das listas fechadas da IA, pelo id ou pelo nome; fora da lista recusa o pedido inteiro com os válidos; o cartão e o servidor recebem o id', async () => {
+  const w = world();
+  let r = w.ask([A({ provider: 'claude', model: 'Opus', effort: 'muito alto' }), A({ provider: 'codex', model: 'gpt-5-mini' }), A({ provider: 'claude' })]); assert.equal(r.err, false, r.text);
+  const [o] = w.open(); assert.deepEqual(o.agents.map((a) => [a.model, a.effort, a.modelLabel, a.effortLabel]), [['opus', 'xhigh', 'Opus', 'Muito alto'], ['gpt-5-mini', undefined, 'GPT-5 mini', undefined], [undefined, undefined, undefined, undefined]]);
+  assert.equal((await w.m.decideOpening(o.id, true)).ok, true); assert.deepEqual(w.calls[0].agents.map((a) => [a.model, a.effort]), [['opus', 'xhigh'], ['gpt-5-mini', undefined], [undefined, undefined]]);
+  // fora da lista (ou de outra IA): nada é pedido, e a resposta diz o que vale
+  for (const bad of [{ provider: 'claude', model: 'gpt-5' }, { provider: 'claude', effort: 'turbo' }, { provider: 'codex', effort: 'max' }, { provider: 'claude', model: 7 }, { provider: 'claude', model: { id: 'opus' } }, { provider: 'claude', model: 'opus'.repeat(20) }, { provider: 'claude', model: '   ' }]) {
+    const w2 = world(); r = w2.ask([A(bad)]); assert.equal(r.err, true, JSON.stringify(bad)); assert.match(r.text, /inválido para .*Use um destes: /); assert.equal(w2.open().length, 0);
+  }
+  // IA sem escolha de esforço no FORGE, e porta sem as listas: recusa com a orientação de omitir
+  const w3 = world({ options: null }); r = w3.ask([A({ provider: 'claude', model: 'opus' })]); assert.equal(r.err, true); assert.match(r.text, /omita model/); assert.equal(w3.ask([A({ provider: 'claude', model: '' })]).err, false, 'vazio = padrão');
+  assert.match(O.OPEN_AGENTS_TOOL.description, /model e effort/); assert.deepEqual(Object.keys(O.OPEN_AGENTS_TOOL.inputSchema.properties.agents.items.properties).sort(), ['effort', 'model', 'provider', 'role', 'task', 'title']);
+});
+
+test('terminal livre (2026-12-02): o papel Livre coordena e abre agentes; as funções de time aceitam que o usuário as mude conversando', () => {
+  assert.equal(T.ROLES.assistant.label, 'Livre'); assert.match(T.ROLES.assistant.prompt, /sem funcao fixa/); assert.match(T.ROLES.assistant.prompt, /open_agents/); assert.match(T.ROLES.assistant.prompt, /outro modelo ou outro esforco/);
+  for (const r of ['maestro', 'builder', 'reviewer', 'scout']) { assert.match(T.ROLES[r].prompt, /ponto de partida/, r); assert.match(T.ROLES[r].prompt, /Tarefa task_ ou como Relatorio de nao e o usuario escrevendo/, r); }
+  for (const r of Object.values(T.ROLES)) assert.doesNotMatch(r.prompt, /[&|<>^%"]/, 'sem caracteres especiais de shell');
+  const w = world(); w.pane(ID('f'), { role: 'assistant', title: 'Livre 3' }); const r = w.ask([A({ provider: 'claude' })], { terminalId: ID('f'), role: 'assistant' }); assert.equal(r.err, false, r.text);
+  w.pane(ID('b'), { role: 'builder' }); const b = w.ask([A()], { terminalId: ID('b'), role: 'builder' }); assert.equal(b.err, true, b.text); assert.match(b.text, /Só um terminal livre, a conversa do chat ou o Maestro/); assert.equal(b.err, true, 'função de time continua sem abrir terminais (pede ao Maestro ou ao terminal livre)');
+});
+
+test('cartão do Maestro mostra de qual terminal veio o pedido, com modelo e esforço; recusa de tarefa ao terminal livre explica o que fazer', () => {
+  const pop = fs.readFileSync(new URL('../../client/src/components/MaestroPopover.jsx', import.meta.url), 'utf8');
+  assert.match(pop, /pedido por \{nameOf\(o\.from\)\}/); assert.match(pop, /a\.modelLabel, a\.effortLabel/); assert.ok(pop.includes('...asks.filter('), 'pedido vindo da visão terminal abre o painel');
+  assert.ok(fs.readFileSync(new URL('../../client/src/components/WorkspaceDialogs.jsx', import.meta.url), 'utf8').includes("role: role === 'assistant' ? freeRole(providers, ai) : role"), 'o diálogo confere o papel Livre ao abrir');
+  const card = fs.readFileSync(new URL('../../client/src/components/chat/AgentRequests.jsx', import.meta.url), 'utf8'); assert.match(card, /a\.modelLabel, a\.effortLabel/);
+  const w = world(); const r = w.call('send_task', { pane_id: ID('a'), task: 'x' }, { terminalId: ID('m'), role: 'maestro' }); assert.match(r.text, /terminal livre/);
+});
+

@@ -35,7 +35,12 @@ test('modo padrão do usuário: vale onde o workspace não escolheu; a tela inic
   assert.equal(M.needsMode({}, 0, 'chat'), false); assert.equal(M.needsMode({}, 0, 'ask'), true); assert.equal(M.needsMode({}, 2, 'ask'), false);
   assert.equal(M.needsStart({ setupDone: true, view: null }), true); for (const p of [{ setupDone: false, view: null }, { setupDone: true, view: 'chat' }, { setupDone: true, view: 'ask' }, null]) assert.equal(M.needsStart(p), false);
   assert.deepEqual(M.agentChoices([prov('kimi'), prov('gemini', false), prov('claude'), prov('grok', false), prov('codex')]).map((p) => p.id), ['claude', 'codex', 'gemini', 'kimi']); assert.deepEqual(M.agentChoices(null), []);
-  assert.deepEqual(M.dialogRoles([{ id: 'builder' }, { id: 'planner' }, { id: 'assistant' }]).map((r) => r.id), ['builder', 'assistant']);
+  assert.deepEqual(M.dialogRoles([{ id: 'builder' }, { id: 'planner' }, { id: 'assistant' }]).map((r) => r.id), ['assistant', 'builder'], 'Livre primeiro');
+  assert.deepEqual(M.dialogRoles([{ id: 'builder' }, { id: 'assistant' }], { capabilities: { mcp: false } }).map((r) => r.id), ['builder'], 'IA sem o Maestro não tem o papel Livre');
+  // terminal avulso: Livre (sem função fixa); IA sem o Maestro continua no Construtor
+  const provs = [{ id: 'claude', capabilities: {} }, { id: 'opencode', capabilities: { mcp: false } }];
+  assert.equal(M.freeRole(provs, 'claude'), 'assistant'); assert.equal(M.freeRole(provs, 'opencode'), 'builder'); assert.equal(M.freeRole([], 'x'), 'assistant');
+  const grid = src('components/TerminalGrid.jsx'); assert.ok(grid.includes('const solo = (id = provider) => open([freeRole(providers, id)]')); assert.ok(grid.includes('request.role ?? freeRole(providers, request.provider ?? provider)'));
 });
 
 test('pedidos da conversa: só os dela e só os que esperam a pessoa (a tarefa já autorizada não pergunta de novo)', () => {
