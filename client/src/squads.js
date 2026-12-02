@@ -49,7 +49,8 @@ export function describeSquad(squad) {
   return { tagline: squad?.tagline ?? null, about: squad?.about ?? null };
 }
 /** Nome do modelo/esforço de uma vaga para exibir: o rótulo da lista do servidor (`options`), o próprio id quando não está na lista, ou "padrão" quando a vaga não define. */
-export function slotChoiceLabels(slot, options) {
+export function slotChoiceLabels(slot, options, byTable = false) {
+  if (byTable) return { model: 'Modelo pela tabela', effort: 'Esforço pela tabela', modelSet: false, effortSet: false };
   const o = slotOptions(options, slot?.provider);
   const find = (list, id) => (id ? (list ?? []).find((x) => x.id === id)?.label ?? id : null);
   return { model: find(o?.models, slot?.model) ?? 'Modelo padrão', effort: find(o?.efforts, slot?.effort) ?? 'Esforço padrão', modelSet: !!slot?.model, effortSet: !!slot?.effort };
@@ -108,6 +109,18 @@ export function launchPlan(squad) {
     ...(slots.some((s) => s.model) ? { models: slots.map((s) => s.model || null) } : {}),
     ...(slots.some((s) => s.effort) ? { efforts: slots.map((s) => s.effort || null) } : {}),
   };
+}
+
+/** O time tem Maestro? (índice da vaga, ou -1). Com ele, o time abre SÓ o Maestro, que monta o resto conforme as tarefas, pela tabela "Quem faz cada tarefa". Sem Maestro não há quem distribua: abre tudo. */
+export const leadSlot = (slots) => (Array.isArray(slots) ? slots.findIndex((s) => s?.role === 'maestro') : -1);
+/** Esta vaga recebe modelo e esforço da tabela? Os ajudantes de um time com Maestro, e o próprio Maestro nos times prontos (vale a linha "O Maestro" da tabela; no seu time, o que você escolheu na vaga). */
+export const slotByTable = (squad, slot) => leadSlot(squad?.slots) >= 0 && (slot?.role !== 'maestro' || String(squad?.id ?? '').startsWith('preset:'));
+/** O que o cockpit abre ao escolher um time: o plano inteiro, ou só a vaga do Maestro. */
+export function startPlan(squad) {
+  const plan = launchPlan(squad), i = leadSlot(squad?.slots);
+  if (i < 0) return plan;
+  const slot = squad.slots[i], own = !slotByTable(squad, slot);
+  return { roles: [slot.role], providers: [slot.provider], teamId: null, templateId: plan.templateId, slotIndexes: [i], ...(own && slot.model ? { models: [slot.model] } : {}), ...(own && slot.effort ? { efforts: [slot.effort] } : {}), lead: true };
 }
 
 /** Modelos e níveis de esforço oferecidos para um agente (`options` do GET /api/team-templates), ou null quando o servidor não informa (servidor antigo: sem os seletores). */

@@ -3,7 +3,7 @@ import { Btn, Icon } from './ui.jsx';
 import { ProviderMascot } from './ProviderLogo.jsx';
 import { PRESETS, availableMixes, defaultMix } from '../team-view.js';
 import { providerOptionLabel } from '../env-view.js';
-import { MAX_SLOTS, MAX_NAME, MAX_INSTRUCTION, MAX_SLOT_SKILLS, draftFromPreset, withSlot, withProvider, withSlotSkill, removeSlot, addSlot, applyMix, draftOpenProblem, draftSaveProblem, instructionProblem, squadSummary, slotOptions, takesSkills } from '../squads.js';
+import { MAX_SLOTS, MAX_NAME, MAX_INSTRUCTION, MAX_SLOT_SKILLS, draftFromPreset, withSlot, withProvider, withSlotSkill, removeSlot, addSlot, applyMix, draftOpenProblem, draftSaveProblem, instructionProblem, squadSummary, slotOptions, takesSkills, leadSlot } from '../squads.js';
 import { groupSkills } from '../skills-view.js';
 import { teamSlotRoles } from '../flow-terminals.js';
 import { EditPanel, EditRow, SelectBox, Pills, TextField, TextArea, CheckChips } from './settings/SettingsUi.jsx';
@@ -62,12 +62,12 @@ export default function TeamComposer({ draft, onChange, onOpen = null, onSave, o
           <button type="button" disabled={busy} onClick={() => onChange(base('empty'))}><span>Vazio</span></button>
         </div>
       </EditRow>
-      <EditRow label="Vagas" hint={`Até ${MAX_SLOTS}. Uma por linha.`}>
+      <EditRow label="Vagas" hint={`Até ${MAX_SLOTS}. Uma por linha.${leadSlot(draft.slots) >= 0 ? ' Com Maestro, o time abre só ele; o modelo e o esforço dos outros vêm da tabela Quem faz cada tarefa.' : ''}`}>
         <div className="ep-slots">
           <div className="ep-slot-head" aria-hidden="true"><span /><span>Papel</span><span>IA</span><span>{options ? 'Modelo' : ''}</span><span>{options ? 'Esforço' : ''}</span><span /></div>
           <ul>
             {draft.slots.map((s, i) => {
-              const opt = slotOptions(options, s.provider), k = key(s), can = takesSkills(s.provider, providers), picked = can && Array.isArray(s.skills) ? s.skills : [], isOpen = openSkills.has(k);
+              const byTable = leadSlot(draft.slots) >= 0 && s.role !== 'maestro', opt = byTable ? null : slotOptions(options, s.provider), k = key(s), can = takesSkills(s.provider, providers), picked = can && Array.isArray(s.skills) ? s.skills : [], isOpen = openSkills.has(k);
               return (
                 <li key={k} className="ep-slot" style={{ '--c': roleOf[s.role]?.color || 'var(--brand)' }}>
                   <i className="ep-slot-dot" aria-hidden="true" />
@@ -77,7 +77,7 @@ export default function TeamComposer({ draft, onChange, onOpen = null, onSave, o
                   {options && (opt?.models.length > 0
                     ? <SelectBox label={`Modelo da vaga ${i + 1}`} value={s.model ?? ''} disabled={busy} onChange={(v) => slotChange(i, withSlot(draft, i, { model: v || undefined }))}>
                       <option value="">Padrão</option>{opt.models.map((m) => <option key={m.id} value={m.id}>{m.label ?? m.id}</option>)}{s.model && !opt.models.some((m) => m.id === s.model) && <option value={s.model}>{s.model}</option>}</SelectBox>
-                    : <span />)}
+                    : <span className="dim small">{byTable ? 'pela tabela' : ''}</span>)}
                   {options && (opt?.efforts.length > 0
                     ? <SelectBox label={`Esforço da vaga ${i + 1}`} value={s.effort ?? ''} disabled={busy} onChange={(v) => slotChange(i, withSlot(draft, i, { effort: v || undefined }))}>
                       <option value="">Padrão</option>{opt.efforts.map((m) => <option key={m.id} value={m.id}>{m.label ?? m.id}</option>)}{s.effort && !opt.efforts.some((m) => m.id === s.effort) && <option value={s.effort}>{s.effort}</option>}</SelectBox>

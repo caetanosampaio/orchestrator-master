@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from './ui.jsx';
 import { ProviderMascot } from './ProviderLogo.jsx';
-import { squadSummary, squadMissing, describeSquad, slotChoiceLabels, slotSkills } from '../squads.js';
+import { squadSummary, squadMissing, describeSquad, slotChoiceLabels, slotSkills, slotByTable } from '../squads.js';
 import { aiName } from '../provider-catalog.js';
 
 /**
@@ -11,11 +11,11 @@ import { aiName } from '../provider-catalog.js';
 export const labelFor = (providers) => (id) => aiName(id, providers.find((p) => p.id === id)?.label);
 
 /** A fila de mascotes de um time: um por vaga, com a bolinha na cor do papel e o nome do papel embaixo, e quantas skills a vaga leva. O modelo, o esforço e as skills vão no `title` (e aparecem completos em "Ver por dentro"). */
-export function Strip({ slots, byRole, labelOf, options, size = 30, big = false }) {
+export function Strip({ slots, byRole, labelOf, options, size = 30, big = false, squadId = null }) {
   return (
     <ul className={`tc-strip${big ? ' big' : ''}`} aria-label="Quem faz parte do time">
       {slots.map((s, k) => {
-        const role = byRole[s.role], ch = slotChoiceLabels(s, options), sk = slotSkills(s);
+        const role = byRole[s.role], ch = slotChoiceLabels(s, options, slotByTable({ id: squadId, slots }, s)), sk = slotSkills(s);
         return (
           <li key={k} className="tc-m" style={{ '--role': role?.color || 'var(--brand)' }} title={`${role?.label ?? s.role} · ${labelOf(s.provider)} · ${ch.model} · ${ch.effort}${sk.length ? ` · skills: ${sk.join(', ')}` : ''}`}>
             <ProviderMascot id={s.provider} size={size} hat={s.role === 'maestro'} />
@@ -42,7 +42,7 @@ export function TeamRow({ squad, i = 0, byRole, labelOf, options, available, kno
         {featured && <p className="tc-sum">{squadSummary(squad.slots, labelOf)}</p>}
         {missing.length > 0 && <p className="tc-miss" role="status">Requer {missing.map(labelOf).join(' e ')} instalado.</p>}
       </div>
-      <Strip slots={squad.slots} byRole={byRole} labelOf={labelOf} options={options} size={featured ? 36 : 28} big={featured} />
+      <Strip squadId={squad.id} slots={squad.slots} byRole={byRole} labelOf={labelOf} options={options} size={featured ? 36 : 28} big={featured} />
       <div className="tc-act">{actions({ ask: () => setAsking(true) })}</div>
       {asking && (
         <div className="tc-ask" role="alertdialog" aria-label={`Excluir ${squad.name}?`}>

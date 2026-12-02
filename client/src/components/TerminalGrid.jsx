@@ -19,7 +19,7 @@ import { paneState, pendingByPane, paneName, shapeFor, focusPlacement, evenTrack
 import MaestroPopover from './MaestroPopover.jsx';
 import SquadGallery from './SquadGallery.jsx';
 import { useSquads } from '../use-squads.js';
-import { launchPlan, readyTeams, slotOptions } from '../squads.js';
+import { startPlan, readyTeams, slotOptions } from '../squads.js';
 import { PRESETS } from '../team-view.js';
 import { withoutFlowTerminals } from '../flow-terminals.js';
 import { getPrefs } from '../prefs.js';
@@ -338,7 +338,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
   const opening = useRef(false); // trava síncrona: dois cliques seguidos nunca abrem duas vezes (o estado `busy` só vale depois da renderização)
   const nextSquad = () => 1 + Math.max(0, ...sessions.filter((x) => x.view !== 'chat').map((x) => Number(/ S(\d+)\.\d+$/.exec(x.title)?.[1] ?? 0))); // a conversa leva o assunto no título: não conta
   /** Abre os terminais. `join` = chave de squad (session.squadId) de um squad ATIVO deste workspace: o terminal entra no worktree dele. Devolve false se não abriu nada por decisão/trava. */
-  const open = async (list, { squad = false, join = null, confirmMore = true, provider: useProvider = provider, providers: perSlot = null, models: perModel = null, efforts: perEffort = null, templateId = null, slotIndexes = null, view = null, permission = null, title = null, onSession = null } = {}) => {
+  const open = async (list, { squad = false, join = null, confirmMore = true, provider: useProvider = provider, providers: perSlot = null, models: perModel = null, efforts: perEffort = null, templateId = null, slotIndexes = null, view = null, permission = null, title = null, onSession = null, okNote = null } = {}) => {
     if (opening.current) return false;
     if (!ws) { onOpenWorkspaces?.(); return false; }
     if (squad && confirmMore && liveMine > 0 && !window.confirm(`Já há ${liveMine} ${liveMine === 1 ? 'terminal ativo' : 'terminais ativos'} em ${where}. Abrir MAIS ${list.length} terminais de uma nova equipe?`)) return false;
@@ -368,15 +368,17 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
         held.forEach((i, k) => { rs[i] = again[k]; });
       }
       for (const x of rs) if (x.status === 'fulfilled' && x.value?.warning) notify(x.value.warning, 'error'); // ex.: sem Git, o isolamento automático não pôde criar o worktree
+      let said = rs.some((x) => x.status === 'fulfilled' && x.value?.warning);
       for (const x of rs) {
         const ses = x.status === 'fulfilled' ? x.value?.session : null; if (!ses) continue;
         const key = `${ws.id}|${ses.provider ?? ''}`;
-        if (openedWithoutChat(view ?? wsView, ses) && !warned.current.has(key)) { warned.current.add(key); notify(NO_CHAT_NOTE); }
+        if (openedWithoutChat(view ?? wsView, ses) && !warned.current.has(key)) { warned.current.add(key); notify(NO_CHAT_NOTE); said = true; }
         onSession?.(ses);
       }
       const bad = rs.filter((r) => r.status === 'rejected');
       const needAccount = bad.some((x) => x.reason?.code === 'account_required') ? ' Escolha a conta no seletor da barra do workspace.' : bad.some((x) => ['no_account', 'account_disconnected'].includes(x.reason?.code)) ? ' Veja Configurações > Contas.' : '';
       if (bad.length) notify(`${bad.length} de ${list.length} terminais não abriram: ${bad[0].reason?.message ?? 'erro'}${needAccount}`, 'error');
+      else if (okNote && !said && rs.some((x) => x.status === 'fulfilled' && x.value?.session)) notify(okNote);
     } finally { opening.current = false; setBusy(false); loadTerminals(); loadAccounts?.(); } // o servidor lembra a última conta usada: relê para o seletor
     return true;
   };
@@ -400,8 +402,8 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
   };
   // ---- equipes ----
   /** Abre um plano { roles, providers, models?, efforts?, teamId, templateId, slotIndexes }: todos os terminais de uma vez, cada um com o agente, o modelo, o esforço e (pelo time) as skills da sua vaga; o preset só é gravado como equipe do workspace quando bate exatamente. */
-  const openPlan = async (plan) => { const ran = await open(plan.roles, { squad: plan.roles.length > 1, providers: plan.providers, models: plan.models, efforts: plan.efforts, templateId: plan.templateId, slotIndexes: plan.slotIndexes }); if (ran !== false && ws && plan.teamId) layoutActions.setTeam(ws.id, plan.teamId); return ran; };
-  const openSquad = async (s) => { setLaunchingId(s.id); try { await openPlan(launchPlan(s)); } finally { setLaunchingId(null); } };
+  const openPlan = async (plan, okNote = null) => { const ran = await open(plan.roles, { okNote, squad: plan.roles.length > 1, providers: plan.providers, models: plan.models, efforts: plan.efforts, templateId: plan.templateId, slotIndexes: plan.slotIndexes }); if (ran !== false && ws && plan.teamId) layoutActions.setTeam(ws.id, plan.teamId); return ran; };
+  const openSquad = async (s) => { setLaunchingId(s.id); try { const plan = startPlan(s); await openPlan(plan, plan.lead ? 'Maestro aberto. Diga a ele o que fazer: ele monta o resto do time conforme as tarefas, pela tabela Quem faz cada tarefa.' : null); } finally { setLaunchingId(null); } };
   const closeAll = async () => {
     if (!mine.length || !window.confirm(`Encerrar os ${mine.length} terminais de ${where}? Os agentes em andamento serão interrompidos (worktrees são mantidos).`)) return;
     setBusy(true);

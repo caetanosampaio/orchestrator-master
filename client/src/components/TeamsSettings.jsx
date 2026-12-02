@@ -4,7 +4,7 @@ import { useStore } from '../store.jsx';
 import { useSquads } from '../use-squads.js';
 import { useSkillCatalog } from '../use-skills.js';
 import { availableMixes } from '../team-view.js';
-import { readyTeams, draftFromPreset, draftFromSquad, draftFromCopy, draftForInstall, isInstalled, templateBody, describeSquad, slotChoiceLabels, slotSkills, takesSkills, squadMissing } from '../squads.js';
+import { readyTeams, draftFromPreset, draftFromSquad, draftFromCopy, draftForInstall, isInstalled, templateBody, describeSquad, slotChoiceLabels, slotSkills, takesSkills, squadMissing, slotByTable, leadSlot } from '../squads.js';
 import TeamComposer from './TeamComposer.jsx';
 import { TeamRow, TeamSection, TcBtn, labelFor } from './TeamCards.jsx';
 import { ProviderMascot } from './ProviderLogo.jsx';
@@ -24,10 +24,10 @@ function Detail({ squad, kind, byRole, labelOf, options, available, known, catal
       {about && <p className="tc-about">{about}</p>}
       {missing.length > 0 && <p className="oc-note err" role="status">Este time usa {missing.map(labelOf).join(' e ')}, que não está instalado. Ao instalar você pode trocar o agente de cada vaga.</p>}
       {squad.instruction && <Block title="Instrução do time" hint="Vai para todos os terminais do time." id="td-instr"><p className="tc-instr">{squad.instruction}</p></Block>}
-      <Block title="Quem faz cada coisa" hint={`${squad.slots.length} ${squad.slots.length === 1 ? 'vaga' : 'vagas'}`} id="td">
+      <Block title="Quem faz cada coisa" hint={`${squad.slots.length} ${squad.slots.length === 1 ? 'vaga' : 'vagas'}${leadSlot(squad.slots) >= 0 ? '. O Maestro abre primeiro e monta o resto conforme as tarefas; a IA é a da vaga, o modelo e o esforço vêm da tabela Quem faz cada tarefa.' : ''}`} id="td">
         <ul className="td-grid">
           {squad.slots.map((s, k) => {
-            const role = byRole[s.role], ch = slotChoiceLabels(s, options), sk = slotSkills(s);
+            const role = byRole[s.role], ch = slotChoiceLabels(s, options, slotByTable(squad, s)), sk = slotSkills(s);
             return (
               <li key={k} className="td-card" style={{ '--role': role?.color || 'var(--brand)' }}>
                 <ProviderMascot id={s.provider} size={46} hat={s.role === 'maestro'} />

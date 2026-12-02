@@ -17,7 +17,7 @@ const MAX_SKILLS = 6;
 const fromRoute = (t) => { const [ai, m] = t.to.split(':'); return { ai, model: ai === 'codex' ? 'Padrão da CLI' : m[0].toUpperCase() + m.slice(1), effort: t.effort, agent: AGENTS[0], skills: t.skills }; };
 const BASE = Object.fromEntries(GROUPS.flatMap((g) => g.tasks.map((t) => [t.id, fromRoute(t)])));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const PILOT = { ai: 'claude', model: 'Opus', effort: 'high', reserve: 'Sonnet' };
+const PILOT = { ai: 'claude', model: 'Opus', effort: 'high' };
 
 /** "Quem faz cada tarefa" (o harness): a tabela de fábrica inteira, editável aqui como no app, e o piloto do Maestro. */
 export default function Harness() {
@@ -38,13 +38,12 @@ export default function Harness() {
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px]">
                 <span className="flex items-center gap-2 font-pixel text-[25px] text-fg"><PixelIcon name="star" size={26} />O Maestro</span>
                 <span className="flex items-center gap-2 text-fg"><AiLogo id={pilot.ai} className="size-4" />{pilot.ai === 'claude' ? 'Claude Code' : 'Codex CLI'}</span><span className="text-fg">{pilot.model}</span>
-                <span className="flex items-center gap-2 text-fg-2"><Bars effort={pilot.effort} />{EFFORT[pilot.effort][0]}</span><span className="text-fg-3">Reserva: {pilot.reserve}</span>
+                <span className="flex items-center gap-2 text-fg-2"><Bars effort={pilot.effort} />{EFFORT[pilot.effort][0]}</span>
                 <Button size="xs" variant="ghost" className="ml-auto" aria-expanded={pilotOpen} onClick={() => setPilotOpen((o) => !o)}>{pilotOpen ? 'Fechar' : 'Mudar'}</Button>
               </div>
-              {pilotOpen && <div className="mt-3 grid gap-3 border-t-2 border-[#2c2258] pt-3 md:grid-cols-3">
+              {pilotOpen && <div className="mt-3 grid gap-3 border-t-2 border-[#2c2258] pt-3 md:grid-cols-2">
                 <div><p className="mb-1.5 text-[13px] text-fg-3">Modelo</p><Pills label="Modelo do Maestro" value={pilot.model} options={MODELS[pilot.ai].map((m) => ({ id: m, label: m }))} onChange={(model) => setPilot((p) => ({ ...p, model }))} /></div>
                 <div><p className="mb-1.5 text-[13px] text-fg-3">Quanto pensa</p><Pills label="Esforço do Maestro" value={pilot.effort} options={EFF[pilot.ai].map((e) => ({ id: e, label: EFFORT[e][0] }))} onChange={(effort) => setPilot((p) => ({ ...p, effort }))} /></div>
-                <div><p className="mb-1.5 text-[13px] text-fg-3">Reserva (quando o limite do principal acaba)</p><Pills label="Reserva do Maestro" value={pilot.reserve} options={MODELS[pilot.ai].map((m) => ({ id: m, label: m }))} onChange={(reserve) => setPilot((p) => ({ ...p, reserve }))} /></div>
               </div>}
             </div>
             <div className="flex flex-wrap items-center gap-3 border-b-2 border-black/40 bg-ink-900 px-4 py-2.5"><span className="text-[13px] text-fg-3">Filtrar por IA</span><Pills label="Filtrar por IA" value={filter} options={[{ id: null, label: 'Todas' }, ...AIS]} onChange={setFilter} /></div>

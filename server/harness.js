@@ -216,9 +216,19 @@ export function terminalDefaults(db, role, providerId) {
 export function routesForMaestro(db) {
   const v = harnessView(db), ag = new Map(v.agents.map((a) => [a.id, a]));
   return {
-    pilot: { provider: v.pilot.effective.provider, model: v.pilot.effective.model, effort: v.pilot.effective.effort, reserve_model: v.pilot.effective.reserveModel },
+    pilot: { provider: v.pilot.effective.provider, model: v.pilot.effective.model, effort: v.pilot.effective.effort },
     task_types: v.rows.map((r) => { const agent = ag.get(r.effective.agentId)?.name; return { task_type: r.id, label: r.label, role: r.role, provider: r.effective.provider, model: r.effective.model, effort: r.effective.effort, ...(agent ? { agent } : {}) }; }),
   };
+}
+/**
+ * Modelo e esforço que a linha manda usar NUMA IA (open_agents). Na própria IA da linha, os da linha. Em outra (a da linha não está instalada, ou o usuário pediu outra): os ids de modelo são
+ * de cada IA, então vale a opção média dela (FALLBACK; sem ela, o padrão da CLI) e o esforço da linha quando ela o tem (máximo vira muito alto onde não há máximo).
+ */
+export function choiceFor(route, providerId) {
+  if (providerId === route.provider) return { model: route.model ?? null, effort: route.effort ?? null };
+  const efforts = optionIds(providerId, 'efforts');
+  const effort = efforts.includes(route.effort) ? route.effort : (route.effort === 'max' && efforts.includes('xhigh') ? 'xhigh' : null);
+  return { model: FALLBACK[providerId]?.model ?? null, effort };
 }
 /** Uma linha da tabela para o send_task (ou null se o tipo não existe). */
 export function routeFor(db, taskType) {

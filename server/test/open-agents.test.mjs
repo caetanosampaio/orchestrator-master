@@ -156,7 +156,7 @@ test('modelo e esforço (2026-12-02): opcionais, só das listas fechadas da IA, 
   }
   // IA sem escolha de esforço no FORGE, e porta sem as listas: recusa com a orientação de omitir
   const w3 = world({ options: null }); r = w3.ask([A({ provider: 'claude', model: 'opus' })]); assert.equal(r.err, true); assert.match(r.text, /omita model/); assert.equal(w3.ask([A({ provider: 'claude', model: '' })]).err, false, 'vazio = padrão');
-  assert.match(O.OPEN_AGENTS_TOOL.description, /model e effort/); assert.deepEqual(Object.keys(O.OPEN_AGENTS_TOOL.inputSchema.properties.agents.items.properties).sort(), ['effort', 'model', 'provider', 'role', 'task', 'title']);
+  assert.match(O.OPEN_AGENTS_TOOL.description, /model e effort/); assert.deepEqual(Object.keys(O.OPEN_AGENTS_TOOL.inputSchema.properties.agents.items.properties).sort(), ['effort', 'model', 'provider', 'role', 'task', 'task_type', 'team_slot', 'title']);
 });
 
 test('terminal livre (2026-12-02): o papel Livre coordena e abre agentes; as funções de time aceitam que o usuário as mude conversando', () => {
@@ -258,4 +258,104 @@ test('nota "parou esperando você" some quando o agente volta a imprimir', async
   const task = () => w.m.snapshot().tasks[0];
   w.screens.set(p.id, '! Create c.txt · awaiting approval'); p.lastOutputAt = at(clock + 2000); clock += 2000 + M.AUTO_REPORT_QUIET_MS + 1000; w.tick(); w.tick();
   assert.match(task().note, /esperando você/); p.lastOutputAt = at(clock); w.screens.set(p.id, 'trabalhando...'); w.tick(); w.tick(); assert.equal(task().note, null); assert.equal(task().status, 'delivered');
+});
+
+// harness ligado: a IA classifica a tarefa e o SERVIDOR escolhe o modelo e o esforço pela tabela "Quem faz cada tarefa" (2026-12-02)
+async function tableWorld({ db = {}, provs = null, allows = null, permissionNote = null, team = null } = {}) {
+  const H = await import('../harness.js');
+  const panes = new Map(), writes = [], timers = [], calls = [];
+  const pane = (id, o = {}) => { const p = { id, role: 'maestro', provider: 'claude', status: 'running', title: id, workspaceId: 'ws_1', agent: { state: 'idle', at: '2020-01-01T00:00:00.000Z' }, lastOutputAt: '2020-01-01T00:00:00.000Z', skills: [], ...o }; panes.set(id, p); return p; };
+  pane(ID('e'));
+  const terminals = { get: (id) => panes.get(id) ?? null, list: () => [...panes.values()], write: (id, d) => { writes.push([id, d]); return { ok: true }; }, readOutput: () => '', peek: (id) => panes.get(id) ?? null };
+  const m = M.createMaestro({ getTerminals: () => terminals, url: 'http://127.0.0.1:1/mcp', harness: { routes: () => H.routesForMaestro(db), route: (t) => H.routeFor(db, t), hint: H.taskHint, choice: H.choiceFor }, setTimer: (fn) => { timers.push(fn); return { unref() {} }; }, watchTimer: () => ({ unref() {} }) });
+  const list = provs ?? [{ id: 'claude', label: 'Claude Code', available: true, coordinates: true }, { id: 'codex', label: 'Codex CLI', available: true, coordinates: true }, { id: 'copilot', label: 'Copilot CLI', available: true, coordinates: true }];
+  m.setOpener({ ...(team ? { team } : {}), ...(allows ? { allows } : {}), ...(permissionNote ? { permissionNote } : {}), providers: () => list, defaultProvider: () => 'claude', room: () => 10, options: (id) => providerOptions()[id] ?? null, async open(o) { calls.push(structuredClone(o)); return o.agents.map((a, i) => ({ ok: true, session: pane('term_' + String(100 + i).padStart(8, '0'), { role: a.role, provider: a.provider, title: 'T', skills: ['revisar-alteracoes', 'relato-de-conclusao', 'implementar-em-passos-pequenos'] }) })); } });
+  const call = (name, args, c = { terminalId: ID('e'), role: 'maestro' }) => { const r = m.rpc(c, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }).result; return { err: r.isError === true, text: r.content[0].text }; };
+  return { m, call, calls, writes, panes, pane, ask: (agents) => call('open_agents', { agents }), tick: () => { for (const f of timers.splice(0)) f(); }, agents: () => m.snapshot().openings[0]?.agents };
+}
+const pick = (a) => [a.provider, a.model ?? null, a.effort ?? null, a.role, a.tableNote];
+
+test('harness: cada agente do time nasce com a IA, o modelo, o esforço e a função da linha do tipo da tarefa', async () => {
+  const w = await tableWorld(); const r = w.ask([A({ task_type: 'security' }), A({ task_type: 'map-code' }), A({ task_type: 'fix-bug' }), A({ task_type: 'write-tests' })]); assert.equal(r.err, false, r.text);
+  assert.deepEqual(w.agents().map(pick), [['claude', 'opus', 'max', 'reviewer', 'da sua tabela'], ['claude', 'haiku', 'medium', 'scout', 'da sua tabela'], ['claude', 'sonnet', 'medium', 'builder', 'da sua tabela'], ['codex', null, 'medium', 'builder', 'da sua tabela']]);
+  assert.equal(w.agents()[0].typeLabel, 'Revisar a segurança');
+  await w.m.decideOpening(w.m.snapshot().openings[0].id, true); assert.deepEqual(w.calls[0].agents.map((a) => [a.model ?? null, a.effort]), [['opus', 'max'], ['haiku', 'medium'], ['sonnet', 'medium'], [null, 'medium']]);
+  assert.deepEqual(w.m.snapshot().tasks.map((t) => t.taskType).sort(), ['fix-bug', 'map-code', 'security', 'write-tests']);
+  w.tick(); const typed = w.writes.map(([, d]) => d).join(' '); assert.match(typed, /tipo: Revisar a segurança/); assert.match(typed, /\/squad:revisar-alteracoes/, 'o tipo e as skills da linha vão junto da tarefa');
+});
+
+test('harness: a tabela do usuário vale; o que ele pediu vence e o cartão mostra o que a tabela indicava; IA da linha ausente usa a padrão', async () => {
+  const w = await tableWorld({ db: { harness: { rows: { 'fix-bug': { model: 'haiku', effort: 'low' } } } } });
+  w.ask([A({ task_type: 'fix-bug' }), A({ task_type: 'fix-bug', model: 'opus' }), A({ task_type: 'security', provider: 'copilot' })]);
+  const [mine, asked, other] = w.agents(); assert.deepEqual(pick(mine), ['claude', 'haiku', 'low', 'builder', 'da sua tabela']);
+  assert.deepEqual([asked.model, asked.effort], ['opus', 'low'], 'o modelo pedido vence; o esforço que não foi pedido continua o da tabela'); assert.match(asked.tableNote, /fora da tabela \(ela indica Claude Code · Haiku · Baixo\)/);
+  assert.deepEqual([other.provider, other.model ?? null, other.effort ?? null], ['copilot', null, null]); assert.match(other.tableNote, /fora da tabela/);
+  const w2 = await tableWorld({ provs: [{ id: 'claude', label: 'Claude Code', available: true, coordinates: true }, { id: 'codex', label: 'Codex CLI', available: false, coordinates: true }] });
+  w2.ask([A({ task_type: 'write-tests' })]); const [fb] = w2.agents(); assert.deepEqual([fb.provider, fb.model, fb.effort], ['claude', 'sonnet', 'medium']); assert.match(fb.tableNote, /não está disponível/);
+});
+
+test('harness: sem task_type (ou com um desconhecido) o pedido é recusado com a lista; a ferramenta e as instruções mandam não escolher modelo', async () => {
+  const w = await tableWorld();
+  for (const t of [undefined, 'qualquer', 7, '__proto__']) { const r = w.ask([A(t === undefined ? {} : { task_type: t })]); assert.equal(r.err, true, String(t)); assert.match(r.text, /informe task_type.*fix-bug/s); }
+  assert.equal(w.m.snapshot().openings.length, 0);
+  assert.deepEqual(O.OPEN_AGENTS_TOOL.inputSchema.properties.agents.items.required, ['task', 'task_type']); assert.match(O.OPEN_AGENTS_TOOL.description, /deixe VAZIOS/);
+  for (const r of ['maestro', 'assistant']) { assert.match(T.ROLES[r].prompt, /open_agents/, r); assert.match(T.ROLES[r].prompt, /task_type/, r); assert.match(T.ROLES[r].prompt, /tabela/, r); }
+  w.pane(ID('d'), { role: 'reviewer', model: 'sonnet', effort: 'high' });
+  const r = w.call('send_task', { pane_id: ID('d'), task: 'revise', task_type: 'security' }); assert.match(r.text, /a tabela recomenda claude \(opus, max\).*sonnet, high.*open_agents/s);
+  w.pane(ID('f'), { role: 'reviewer', model: 'opus', effort: 'max' }); assert.doesNotMatch(w.call('send_task', { pane_id: ID('f'), task: 'revise', task_type: 'security' }).text, /Aviso/);
+});
+
+test('harness (revisão): vazio é omitido; pedido numa linha sem modelo fica fora da tabela; modelo de outra IA escolhe a IA que o tem; aviso não manda repetir', async () => {
+  const w = await tableWorld(); let r = w.ask([A({ task_type: 'fix-bug', provider: '', model: null, effort: '' }), A({ task_type: 'write-tests', model: 'gpt-5' }), A({ task_type: 'write-tests', model: 'opus' })]); assert.equal(r.err, false, r.text);
+  const [blank, codex, claude] = w.agents(); assert.deepEqual(pick(blank), ['claude', 'sonnet', 'medium', 'builder', 'da sua tabela']);
+  assert.deepEqual([codex.provider, codex.model], ['codex', 'gpt-5']); assert.match(codex.tableNote, /fora da tabela/, 'a linha não fixa modelo: o pedido não é "da sua tabela"');
+  assert.deepEqual([claude.provider, claude.model], ['claude', 'opus']); assert.match(claude.tableNote, /fora da tabela/);
+  r = w.call('send_task', { pane_id: ID('e'), task: 'x', task_type: 'security' }); // para si mesmo é recusado; o texto do aviso é conferido abaixo
+  w.pane(ID('d'), { role: 'reviewer', model: 'sonnet' }); assert.match(w.call('send_task', { pane_id: ID('d'), task: 'revise', task_type: 'security' }).text, /NÃO reenvie esta tarefa/);
+  assert.ok(!/<small>\{a\.typeLabel\}/.test(fs.readFileSync(new URL('../../client/src/components/chat/AgentRequests.jsx', import.meta.url), 'utf8')), 'a linha da tabela aparece uma vez só no cartão');
+});
+
+test('harness (revisão): a tabela não leva a conversa para uma IA sem o modo de permissão dela', async () => {
+  const w = await tableWorld({ allows: (id) => id !== 'codex' });
+  w.ask([A({ task_type: 'write-tests' })]); const [a] = w.agents(); assert.deepEqual([a.provider, a.model, a.effort], ['claude', 'sonnet', 'medium']); assert.match(a.tableNote, /não tem o modo de permissão/);
+  const idx = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8'); assert.match(idx, /allows: \(id, from\) =>/);
+});
+
+test('harness (segurança): o cartão marca agente de outra IA, a função fora da linha e o agente do usuário que vai junto', async () => {
+  const db = { harness: { rows: { 'fix-bug': { agentId: 'agt_11111111' } }, agents: [{ id: 'agt_11111111', name: 'Mestre', instruction: 'Mude pouco.' }] } };
+  const w = await tableWorld({ db, permissionNote: (id) => (id === 'codex' ? 'abre com as permissões padrão dela' : null) });
+  w.ask([A({ task_type: 'write-tests' }), A({ task_type: 'fix-bug' }), A({ task_type: 'security', role: 'builder' })]);
+  const [other, withAgent, role] = w.agents(); assert.equal(other.permNote, 'Codex CLI abre com as permissões padrão dela'); assert.equal(withAgent.permNote, undefined); assert.equal(withAgent.agentName, 'Mestre'); assert.match(role.tableNote, /fora da tabela/);
+  const read = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+  assert.match(read('../index.js'), /permissionNote: \(id, from\) =>/); assert.match(read('../../client/src/components/chat/AgentRequests.jsx'), /a\.permNote/);
+});
+
+const TEAM = () => ({ id: 'preset:code-build', name: 'Construção de código', slots: [{ slot: 1, role: 'builder', provider: 'codex', skills: [], taken: false }, { slot: 2, role: 'builder', provider: 'codex', skills: [], taken: false }, { slot: 3, role: 'reviewer', provider: 'claude', skills: ['seguranca-pratica'], taken: false }] });
+
+test('time: o Maestro vê as vagas em list_routes; a IA é a da vaga, o modelo e o esforço vêm da tabela e a vaga vai junto para o terminal', async () => {
+  const w = await tableWorld({ team: TEAM });
+  const routes = JSON.parse(w.call('list_routes', {}).text); assert.equal(routes.team.name, 'Construção de código'); assert.deepEqual(routes.team.slots.map((s) => s.slot), [1, 2, 3]); assert.match(routes.team.how, /open_agents.*team_slot/);
+  const r = w.ask([A({ task_type: 'fix-bug' }), A({ task_type: 'new-feature' }), A({ task_type: 'security' }), A({ task_type: 'map-code' })]); assert.equal(r.err, false, r.text);
+  const [a, b, c, d] = w.agents();
+  assert.deepEqual([a.provider, a.teamSlot, b.provider, b.teamSlot], ['codex', 1, 'codex', 2], 'duas vagas de construtor, uma para cada'); assert.match(a.tableNote, /^IA do time; a tabela indica Claude Code/);
+  assert.deepEqual([c.provider, c.model, c.effort, c.role, c.teamSlot, c.tableNote], ['claude', 'opus', 'max', 'reviewer', 3, 'da sua tabela']); assert.equal(c.templateId, 'preset:code-build');
+  assert.deepEqual([d.role, d.teamSlot, d.templateId], ['scout', undefined, undefined], 'papel que o time não tem: abre sem vaga'); assert.match(a.teamNote, /leva as skills/);
+  await w.m.decideOpening(w.m.snapshot().openings[0].id, true); assert.deepEqual(w.calls[0].agents.map((x) => x.teamSlot ?? null), [1, 2, 3, null]);
+});
+
+test('time: team_slot escolhe a vaga; inválido, de outro papel ou fora de um time é recusado; vaga ocupada fica por último; sem time nada muda', async () => {
+  const w = await tableWorld({ team: () => { const t = TEAM(); t.slots[0].taken = true; return t; } });
+  w.ask([A({ task_type: 'fix-bug' })]); assert.equal(w.agents()[0].teamSlot, 2);
+  const w2 = await tableWorld({ team: TEAM }); w2.ask([A({ task_type: 'fix-bug', team_slot: 3 })]); assert.deepEqual([w2.agents()[0].role, w2.agents()[0].provider], ['reviewer', 'claude']);
+  for (const [args, re] of [[{ team_slot: 0 }, /team_slot inválido.*1 \(builder\)/], [{ team_slot: 'x' }, /team_slot inválido/], [{ team_slot: 3, role: 'builder' }, /a vaga 3 é de reviewer/]]) assert.match(w2.call('open_agents', { agents: [A({ task_type: 'fix-bug', ...args })] }).text, re);
+  const solo = await tableWorld(); assert.match(solo.ask([A({ task_type: 'fix-bug', team_slot: 1 })]).text, /omita team_slot/); assert.equal(JSON.parse(solo.call('list_routes', {}).text).team, undefined);
+  const idx = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8'); assert.match(idx, /team: \(from\) => \{/); assert.match(idx, /templateId: a\.templateId, slotIndex: a\.teamSlot/);
+});
+
+test('time (revisão): a IA pedida escolhe a vaga dela; IA fora da vaga é avisada; vaga repetida é recusada', async () => {
+  const mixed = () => ({ id: 'preset:audit', name: 'Revisão e segurança', slots: [{ slot: 2, role: 'reviewer', provider: 'claude', skills: [], taken: false }, { slot: 3, role: 'reviewer', provider: 'codex', skills: [], taken: false }] });
+  const w = await tableWorld({ team: mixed }); w.ask([A({ task_type: 'security', provider: 'codex' })]); assert.equal(w.agents()[0].teamSlot, 3);
+  const w2 = await tableWorld({ team: mixed }); w2.ask([A({ task_type: 'security', provider: 'copilot' })]); const [c] = w2.agents(); assert.equal(c.teamSlot, undefined); assert.match(c.teamNote, /sem as skills e a instrução do time/);
+  const w3 = await tableWorld({ team: mixed }); assert.match(w3.ask([A({ task_type: 'security', team_slot: 2 }), A({ task_type: 'security', team_slot: 2 })]).text, /já foi usada/);
+  const idx = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8'); assert.match(idx, /squadId: teamKey/);
 });

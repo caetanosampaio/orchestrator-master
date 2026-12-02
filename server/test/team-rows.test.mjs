@@ -135,3 +135,15 @@ test('AiIcon: ícone oficial das IAs integradas; as demais levam um selo provis�
   for (const id of ['claude', 'codex', 'gemini', 'cursor', 'opencode', 'copilot', 'kimi', 'grok', 'kiro', 'antigravity']) assert.match(logo.slice(logo.indexOf('const OFFICIAL')), new RegExp(`'${id}'`), `${id} com o ícone oficial`);
   assert.match(ai, /className=\{`ai-mono/); assert.match(ai, /'--ai': c\?\.color/); assert.ok(!/dangerouslySetInnerHTML/.test(ai));
 });
+
+test('time com Maestro abre só o Maestro (o resto ele monta pela tabela); sem Maestro abre tudo; no time pronto o modelo do Maestro é o da tabela', async () => {
+  const { startPlan, slotByTable } = await import('../../client/src/squads.js');
+  const preset = (await ready()).find((t) => t.name === 'Construção de código');
+  assert.deepEqual(startPlan(preset), { roles: ['maestro'], providers: ['claude'], teamId: null, templateId: 'preset:code-build', slotIndexes: [0], lead: true });
+  const mine = { id: 'tpl_aaaaaaaa', slots: [{ role: 'builder', provider: 'codex' }, { role: 'maestro', provider: 'claude', model: 'sonnet', effort: 'low' }] };
+  assert.deepEqual(startPlan(mine), { roles: ['maestro'], providers: ['claude'], teamId: null, templateId: 'tpl_aaaaaaaa', slotIndexes: [1], models: ['sonnet'], efforts: ['low'], lead: true });
+  assert.equal(slotByTable(mine, mine.slots[0]), true); assert.equal(slotByTable(mine, mine.slots[1]), false); assert.equal(slotByTable(preset, preset.slots[0]), true);
+  const duo = { id: 'tpl_bbbbbbbb', slots: [{ role: 'builder', provider: 'claude', model: 'opus' }, { role: 'reviewer', provider: 'claude' }] };
+  assert.deepEqual(startPlan(duo), launchPlan(duo)); assert.equal(slotByTable(duo, duo.slots[0]), false);
+  assert.equal(slotChoiceLabels(preset.slots[1], null, true).model, 'Modelo pela tabela');
+});

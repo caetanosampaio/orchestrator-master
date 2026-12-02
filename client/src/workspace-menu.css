@@ -131,5 +131,6 @@ html[data-motion="reduced"] :is(.wm, .vc *) { animation: none !important; transi
 .ch-agents ul { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .ch-agents li { display: flex; align-items: flex-start; gap: 10px; min-width: 0; } .ch-agents li > div { flex: 1; min-width: 0; } .ch-agents li > svg { margin-top: 2px; }
 .ch-agents b { color: var(--strong); font-weight: 600; } .ch-agents small { margin-left: 8px; color: var(--dim); font-size: 12px; }
+.ch-agents small.ch-type { display: block; margin-left: 0; }
 .ch-agents p { margin: 2px 0 0; color: var(--text); overflow-wrap: anywhere; } .ch-agents .ch-note { color: var(--dim); font-size: 12.5px; }
 .ch-nochat { margin: 0; color: var(--dim); font-size: 13px; }

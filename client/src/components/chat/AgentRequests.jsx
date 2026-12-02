@@ -29,9 +29,9 @@ export default function AgentRequests({ sessionId }) {
         <section key={o.id} className="ch-req ch-agents" aria-label="Pedido para abrir terminais">
           <h4>{n === 1 ? 'Abrir um terminal com um agente?' : `Abrir ${n} terminais com agentes?`}</h4>
           <ul>{o.agents.map((a, i) => (
-            <li key={i}><AiIcon id={a.provider} size={16} /><div><b>{a.title || ROLE[a.role] || a.role}</b><small>{[a.providerLabel, a.modelLabel, a.effortLabel && `esforço ${String(a.effortLabel).toLowerCase()}`].filter(Boolean).join(' · ')}</small><p><Literal text={a.task} /></p></div></li>
+            <li key={i}><AiIcon id={a.provider} size={16} /><div><b>{a.title || ROLE[a.role] || a.role}</b><small>{[a.title && ROLE[a.role], a.providerLabel, a.modelLabel, a.effortLabel && `esforço ${String(a.effortLabel).toLowerCase()}`].filter(Boolean).join(' · ')}</small>{a.typeLabel && <small className="ch-type">{a.typeLabel}: {a.tableNote}{a.agentName ? ` · com o agente ${a.agentName}` : ''}</small>}{a.teamNote && <small className="ch-type">{a.teamNote}</small>}{a.permNote && <small className="ch-type">{a.permNote}</small>}<p><Literal text={a.task} /></p></div></li>
           ))}</ul>
-          <p className="ch-note">{perm === 'bypass' || maestro?.autonomous ? 'Com acesso total: estes agentes não vão pedir permissão para nada.' : `Permissões: ${permById(perm).label}, as mesmas desta conversa. Eles podem alterar arquivos e rodar comandos dentro desse limite.`}</p>
+          <p className="ch-note">{perm === 'bypass' || maestro?.autonomous ? 'Com acesso total: estes agentes não vão pedir permissão para nada.' : o.agents.some((a) => a.permNote) ? `Permissões desta conversa: ${permById(perm).label}. Atenção: há agente de outra IA, com as permissões dela (veja acima).` : `Permissões: ${permById(perm).label}, as mesmas desta conversa. Eles podem alterar arquivos e rodar comandos dentro desse limite.`}</p>
           {(o.note || fail) && <p className="ch-fail" role="alert">{fail || o.note}</p>}
           <div className="ch-acts">
             <button type="button" className="btn primary" disabled={wait} onClick={() => run(o.id, `/api/maestro/openings/${o.id}/approve`)}>{wait ? 'Abrindo…' : n === 1 ? 'Abrir terminal' : `Abrir os ${n}`}</button>

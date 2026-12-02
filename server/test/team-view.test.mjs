@@ -122,7 +122,7 @@ test('tela sem terminais: galeria de equipes ligada ao cockpit (gestão em Confi
   assert.match(g, /<SquadGallery /); assert.doesNotMatch(g, /<TeamComposer /, 'o editor mora em Configurações > Equipes'); assert.match(g, /useSquads\(\)/);
   assert.match(g, /providers: perSlot = null/); assert.match(g, /\(perSlot && perSlot\[i\]\) \|\| useProvider/, 'o agente de cada vaga vai no POST');
   assert.match(g, /perModel\?\.\[i\] \? \{ model: perModel\[i\] \}/); assert.match(g, /perEffort\?\.\[i\] \? \{ effort: perEffort\[i\] \}/, 'modelo e esforço por vaga vão no POST só quando escolhidos');
-  assert.match(g, /openPlan\(launchPlan\(/, 'abrir uma equipe usa o plano (papéis, agentes, modelos e esforços por vaga)');
+  assert.match(g, /startPlan\(s\); await openPlan\(plan,/, 'abrir uma equipe usa o plano dela (startPlan: com Maestro, só ele; sem Maestro, todas as vagas com agente, modelo e esforço)');
   assert.doesNotMatch(g, /Equipe mista…/, 'o botão antigo foi substituído pela galeria de equipes');
   const gal = src('components/SquadGallery.jsx');
   for (const t of ['Equipes do FORGE', 'Minhas equipes', 'Nova equipe', 'Gerenciar times', 'role="alertdialog"']) assert.match(gal, new RegExp(t), t);

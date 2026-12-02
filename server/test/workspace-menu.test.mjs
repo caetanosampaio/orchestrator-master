@@ -122,3 +122,8 @@ test('encerrar UM terminal: botão direito no terminal (barra lateral, aba, cabe
   // a confirmação encerra SÓ aquele (aberto ou parado); os outros do workspace ficam
   assert.match(dlg, /const live = one \? \[one\] :/); assert.match(acts, /sessionId=\{dialog\.sessionId \?\? null\}/);
 });
+
+test('menu: time com Maestro precisa de 1 vaga livre e diz que abre só ele', () => {
+  const team = { id: 'tpl_dddddddd', name: 'T', slots: [{ role: 'maestro', provider: 'claude' }, { role: 'builder', provider: 'claude' }, { role: 'reviewer', provider: 'claude' }] };
+  const row = M.menuTeams({ squads: [team], providers: [prov('claude')], room: 1 }).mine[0]; assert.equal(row.problem, ''); assert.match(row.summary, /^Abre o Maestro · 3 terminais/);
+});

@@ -23,7 +23,7 @@ import { modesOf } from './permissions.js';
 import { applyInstallPrefs } from './install-prefs.js';
 import { setupLayouts } from './layouts.js';
 import { setupTeamTemplates, findTeam } from './team-templates.js';
-import { setupHarness, terminalDefaults, routesForMaestro, routeFor, taskHint } from './harness.js';
+import { setupHarness, terminalDefaults, routesForMaestro, routeFor, taskHint, choiceFor } from './harness.js';
 import { createConversationStore, setupConversations, startConversationCapture } from './conversations.js';
 import { createWorktreeManager, setupWorktrees } from './worktrees.js';
 import { createTerminalManager, setupTerminals, MAX_SESSIONS, ROLES, VIEWS } from './terminals.js';
@@ -83,7 +83,7 @@ const mcpDir = customData ? path.join(store.dataDir, 'mcp') : path.join(devHome,
 // Maestro autônomo (também liga o acesso total dos terminais novos): instalação NOVA começa DESLIGADO; instalação já usada continua ligada, gravado de forma explícita (maestro-default.js).
 const autonomyBoot = resolveAutonomous(db);
 if (autonomyBoot.changed) { try { store.saveOrThrow(); } catch { /* sem gravar, o próximo boot repete a mesma decisão */ } }
-const maestro = createMaestro({ autonomous: autonomyBoot.autonomous, getTerminals: () => terminals, harness: { routes: () => routesForMaestro(db), route: (type) => routeFor(db, type), hint: taskHint }, mcpDir, url: `http://127.0.0.1:${PORT}/mcp`, serverName: stableServerName(db, { save: store.saveOrThrow }) }); // nome com sufixo aleatório POR INSTALAÇÃO (estável entre boots, ver maestro.js): um .mcp.json homônimo não herda a pré-autorização // coordenação entre panes por MCP local (aprovação do usuário por padrão)
+const maestro = createMaestro({ autonomous: autonomyBoot.autonomous, getTerminals: () => terminals, harness: { routes: () => routesForMaestro(db), route: (type) => routeFor(db, type), hint: taskHint, choice: choiceFor }, mcpDir, url: `http://127.0.0.1:${PORT}/mcp`, serverName: stableServerName(db, { save: store.saveOrThrow }) }); // nome com sufixo aleatório POR INSTALAÇÃO (estável entre boots, ver maestro.js): um .mcp.json homônimo não herda a pré-autorização // coordenação entre panes por MCP local (aprovação do usuário por padrão)
 // Conversas copiadas: com ORCH_DATA_DIR (testes, app desktop) na pasta de dados; no modo dev, FORA do repositório (mesmo motivo do mcpDir).
 const historyDir = customData ? path.join(store.dataDir, 'history') : path.join(devHome, 'history');
 if (!customData) for (const name of ['history', 'loadouts']) { const r = migrateLegacyDir(path.join(legacyDevHome, name), path.join(devHome, name)); if (r.status === 'migrated') console.log(`[forge] ${name} copiado de ${legacyDevHome} (a pasta original foi mantida)`); else if (r.status === 'error') console.error(`[forge] não foi possível copiar ${name} da pasta anterior: ${r.error}`); }
@@ -271,13 +271,25 @@ maestro.setOpener({ // open_agents: a IA pede, o usuário aprova e o servidor ab
   providers: () => terminals.providers().map((p) => ({ id: p.id, label: p.label, available: p.available === true, coordinates: coordinates(p.id) })),
   defaultProvider: (wsId) => terminals.defaultProvider(wsId),
   room: () => MAX_SESSIONS - terminals.count(),
+  // a tabela não leva a conversa em plan/ask/edits para uma IA sem esse modo (ela abriria no padrão dela, mais solto)
+  allows: (id, from) => { const cap = terminals.get(from)?.permission ?? 'default'; return cap === 'default' || cap === 'bypass' || modesOf(getProvider(id)).includes(cap); },
+  // o cartão não pode prometer "as mesmas permissões" para outra IA que não tem o modo desta conversa (ou que, no padrão dela, age diferente)
+  permissionNote: (id, from) => { const me = terminals.get(from), cap = me?.permission ?? 'default'; if (cap === 'bypass' || id === (me?.provider ?? 'claude') || (cap !== 'default' && modesOf(getProvider(id)).includes(cap))) return null; return 'abre com as permissões padrão dela, que podem ser mais soltas que as desta conversa'; },
+  // Maestro de um time: as vagas que ele pode ocupar ("taken" = já há um agente rodando nela)
+  team: (from) => {
+    const me = terminals.get(from); if (me?.role !== 'maestro' || !me.templateId) return null;
+    const t = findTeam(db, me.templateId); if (!t) return null;
+    const taken = new Set(terminals.list().filter((s) => s.status === 'running' && s.id !== from && s.templateId === me.templateId && s.workspaceId === me.workspaceId).map((s) => s.slotIndex));
+    return { id: me.templateId, name: t.name, slots: t.slots.map((s, i) => ({ slot: i, role: s.role, provider: s.provider, skills: [...(s.skills ?? [])], taken: taken.has(i) })).filter((s) => s.role !== 'maestro') };
+  },
   options: (id) => providerOptions()[id] ?? null, // as listas fechadas de modelo e esforço (o pedido só escolhe delas; terminals.create confere de novo)
   async open({ workspaceId, agents, acknowledgeProjectConfig, by, from }) {
     // Teto = as permissões da conversa que pediu: um agente aberto por ela nunca tem mais do que ela (acesso total só quando a própria conversa já o tem, e aí vale o padrão do workspace).
     const cap = terminals.get(from)?.permission ?? 'default';
     const permOf = (provider) => (cap === 'bypass' ? null : modesOf(getProvider(provider)).includes(cap) ? cap : 'default');
+    const lead = terminals.get(from), teamKey = lead?.role === 'maestro' && lead.templateId && lead.squadId && lead.workspaceId === workspaceId ? lead.squadId : null; // o time com a chave Worktree ligada divide um só
     const editors = agents.filter((a) => ROLES[a.role]?.edits === true).length;
-    const rs = await Promise.all(agents.map((a) => terminals.create({ workspaceId, role: a.role, provider: a.provider, ...(a.model ? { model: a.model } : {}), ...(a.effort ? { effort: a.effort } : {}), permission: permOf(a.provider), ...(a.title ? { title: a.title } : {}), isolate: 'auto', ...(editors > 1 ? { expectEditors: editors } : {}), view: 'terminal', acknowledgeProjectConfig })));
+    const rs = await Promise.all(agents.map((a) => terminals.create({ workspaceId, role: a.role, provider: a.provider, ...(a.model ? { model: a.model } : {}), ...(a.effort ? { effort: a.effort } : {}), permission: permOf(a.provider), ...(teamKey ? { squadId: teamKey } : {}), ...(a.templateId ? { templateId: a.templateId, slotIndex: a.teamSlot } : {}), ...(a.title ? { title: a.title } : {}), isolate: 'auto', ...(editors > 1 ? { expectEditors: editors } : {}), view: 'terminal', acknowledgeProjectConfig })));
     const n = rs.filter((r) => r.ok).length; if (n) store.log('terminal', `Terminais abertos a pedido da conversa: ${n} (${by === 'auto' ? 'Maestro autônomo ligado' : 'aprovado pelo usuário'})`, { workspaceId });
     return rs;
   },

@@ -65,7 +65,7 @@ test('painel de edição ÚNICO: o mesmo desenho no Maestro, nas linhas da tabel
   for (const c of ['EditPanel', 'EditRow', 'Pills', 'Steps', 'SelectBox', 'CheckChips', 'TextField', 'TextArea']) assert.match(ui, new RegExp(`export (?:function|const) ${c}\\b`), `falta ${c}`);
   for (const k of ['ep-head', 'ep-row', 'ep-label', 'ep-foot', 'ep-pills', 'ep-steps', 'ep-select', 'ep-chips', 'ep-input', 'ep-slot']) assert.match(css, new RegExp(`\\.${k}\\b`), `falta a regra .${k}`);
   assert.match(parts, /<EditPanel title=\{`Ajustar: \$\{row\.label\}`\}/); for (const l of ['label="IA"', 'label="Modelo"', 'label="Quanto pensa"', 'label="Agente"', 'label="Skills"']) assert.ok(parts.includes(l), `a linha da tabela não tem ${l}`);
-  assert.match(sec, /<EditPanel title="Ajustar o Maestro"/); for (const l of ['label="Reserva"', 'label="Quanto pensa"']) assert.ok(sec.includes(l));
+  assert.match(sec, /<EditPanel title="Ajustar o Maestro"/); assert.ok(sec.includes('label="Quanto pensa"')); assert.ok(!/Reserva/.test(sec), 'a tela não promete troca automática de modelo');
   assert.match(parts, /<EditPanel title=\{form\.id \? 'Editar agente' : 'Novo agente'\}/); assert.match(parts, /<EditPanel title="Compartilhar"/); assert.match(cmp, /<EditPanel title=\{heading \?\? 'Montar o time'\}/);
   for (const t of ['Adicionar vaga', 'Salvar squad', 'Abrir equipe', 'Começar de', 'Modelo da vaga', 'Esforço da vaga']) assert.ok(cmp.includes(t), `o editor de times perdeu "${t}"`);
   for (const f of ['components/harness/HarnessParts.jsx', 'components/harness/HarnessSection.jsx', 'components/TeamComposer.jsx']) assert.ok(!/<select|hz-edit-grid|oc-compose/.test(src(f)), `${f} ainda tem controle fora do painel único`);

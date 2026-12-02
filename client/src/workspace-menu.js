@@ -1,5 +1,5 @@
 // Menu do workspace (botão direito), modo Chat/Terminal e permissões da IA: tudo o que a tela decide sem React nem DOM. PURO, testado em server/test/workspace-menu.test.mjs.
-import { readyTeams, squadMissing, squadSummary } from './squads.js';
+import { readyTeams, squadMissing, squadSummary, leadSlot } from './squads.js';
 
 const list = (v) => (Array.isArray(v) ? v : []);
 
@@ -54,8 +54,8 @@ export const toSwitch = (sessions, wsId, view) => list(sessions).filter((s) => s
 export function menuTeams({ squads, presets, providers, room = Infinity } = {}) {
   const on = list(providers).filter((p) => p.available).map((p) => p.id), labelOf = (id) => list(providers).find((p) => p.id === id)?.label ?? id;
   const row = (squad) => {
-    const missing = squadMissing(squad, on), n = list(squad.slots).length;
-    return { squad, summary: squadSummary(squad.slots, labelOf), problem: missing.length ? `Falta instalar: ${missing.map(labelOf).join(', ')}` : n > room ? (room <= 0 ? 'Sem vagas para terminais' : `Precisa de ${n} vagas; há ${room}`) : '' };
+    const missing = squadMissing(squad, on), lead = leadSlot(squad.slots) >= 0, n = lead ? 1 : list(squad.slots).length;
+    return { squad, summary: `${lead ? 'Abre o Maestro · ' : ''}${squadSummary(squad.slots, labelOf)}`, problem: missing.length ? `Falta instalar: ${missing.map(labelOf).join(', ')}` : n > room ? (room <= 0 ? 'Sem vagas para terminais' : `Precisa de ${n} vagas; há ${room}`) : '' };
   };
   return { mine: list(squads).map(row), ready: readyTeams(presets).map(row) };
 }

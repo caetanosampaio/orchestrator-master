@@ -162,7 +162,7 @@ test('Maestro: list_routes devolve a tabela (só para o maestro) e aparece só n
   assert.ok(names(w.maestro).includes('list_routes')); assert.ok(!names(w.builder).includes('list_routes'));
   const r = w.call(w.maestro, 'list_routes'); assert.ok(!r.isError); const j = JSON.parse(r.content[0].text.slice(r.content[0].text.indexOf('\n') + 1));
   assert.equal(j.task_types.length, H.TASK_TYPES.length); assert.deepEqual(j.task_types[0], { task_type: 'fix-bug', label: 'Consertar um defeito', role: 'builder', provider: 'claude', model: 'sonnet', effort: 'medium' });
-  assert.deepEqual(j.pilot, { provider: 'claude', model: 'opus', effort: 'high', reserve_model: 'sonnet' });
+  assert.deepEqual(j.pilot, { provider: 'claude', model: 'opus', effort: 'high' }); // sem reserva: não há troca automática
   assert.equal(w.call(w.builder, 'list_routes').isError, true);
   const panes = JSON.parse(w.call(w.maestro, 'list_panes').content[0].text); assert.ok(panes.every((p) => 'model' in p && 'effort' in p));
 });

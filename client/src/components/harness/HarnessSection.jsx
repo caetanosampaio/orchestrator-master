@@ -12,7 +12,7 @@ const withCliDefault = (list, show) => (show ? [{ id: null, label: 'Padrão da C
 const MAESTRO_TEXT = 'O papel do Maestro: não edita arquivos, divide o pedido em tarefas pequenas, escolhe o agente de cada uma e cobra os resultados. É a instrução com que ele nasce; um agente seu entra junto dela.';
 
 /**
- * Configurações > Quem faz cada tarefa (formato da tela de referência, em preto): introdução, o Maestro (IA, modelo, esforço, reserva e agente), e a tabela dos ajudantes por tipo de tarefa (IA, modelo, quanto pensa,
+ * Configurações > Quem faz cada tarefa (formato da tela de referência, em preto): introdução, o Maestro (IA, modelo, esforço e agente), e a tabela dos ajudantes por tipo de tarefa (IA, modelo, quanto pensa,
  * skills e agente de cada linha, com filtro por IA), os seus agentes e o compartilhar por código. Tudo vem de e vai para /api/harness (use-harness.js): o que você muda vale para os Maestros e as tarefas novas.
  */
 export default function HarnessSection() {
@@ -43,17 +43,14 @@ export default function HarnessSection() {
             <AiCell provider={pilot.provider} label={labelOf(pilot.provider)} />
             <span className="hz-model">{modelLabel(d.options, pilot.provider, pilot.model)}</span>
             <span className="hz-eff"><EffortBars effort={pilot.effort} /><span>{effortLabel(d.options, pilot.provider, pilot.effort)}</span></span>
-            <span className="dim">Reserva: {modelLabel(d.options, pilot.provider, pilot.reserveModel)}</span>
             <span className="dim hz-pilot-skills">Skills da base do Maestro: {d.pilot.skills.map((s) => <code key={s}>{s}</code>)}</span>
             <TcBtn kind="quiet" onClick={() => setEditPilot((v) => !v)} aria-expanded={editPilot}>{editPilot ? 'Fechar' : 'Mudar'}</TcBtn>
           </div>
           {editPilot && (
-            <EditPanel title="Ajustar o Maestro" hint="Vale para os Maestros que você abrir a partir de agora." onReset={() => act(() => h.resetPilot(), 'Maestro no padrão.')} resetDisabled={h.busy || !d.pilot.customized}
-              footer={<span>A reserva é o modelo que o Maestro usa quando o limite do principal acaba.</span>}>
+            <EditPanel title="Ajustar o Maestro" hint="Vale para os Maestros que você abrir a partir de agora." onReset={() => act(() => h.resetPilot(), 'Maestro no padrão.')} resetDisabled={h.busy || !d.pilot.customized}>
               <EditRow label="IA" hint="Quem coordena o trabalho."><Pills label="IA do Maestro" value={pilot.provider} options={aiOptions(d, labelOf)} disabled={h.busy} onChange={(v) => act(() => h.setPilot({ provider: v }))} /></EditRow>
               <EditRow label="Modelo" hint="O modelo principal."><Pills label="Modelo do Maestro" value={pilot.model} options={withCliDefault(ids(opt, 'models'), pilot.model === null)} disabled={h.busy} onChange={(v) => act(() => h.setPilot({ model: v }))} /></EditRow>
               <EditRow label="Quanto pensa" hint="Quanto ele raciocina antes de decidir."><Steps label="Esforço do Maestro" value={pilot.effort} options={ids(opt, 'efforts')} disabled={h.busy} onChange={(v) => act(() => h.setPilot({ effort: v }))} /></EditRow>
-              <EditRow label="Reserva" hint="Entra quando o limite do principal acaba."><Pills label="Modelo de reserva do Maestro" value={pilot.reserveModel} options={ids(opt, 'models')} disabled={h.busy} onChange={(v) => act(() => h.setPilot({ reserveModel: v }))} /></EditRow>
             </EditPanel>
           )}
           <div className="hz-pilot-agent">

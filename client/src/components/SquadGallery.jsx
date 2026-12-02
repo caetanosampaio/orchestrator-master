@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from './ui.jsx';
 import ProviderLogo from './ProviderLogo.jsx';
-import { squadSummary } from '../squads.js';
+import { squadSummary, leadSlot } from '../squads.js';
 
 /**
  * Galeria de equipes (tela sem terminais): cartões com as vagas da equipe (um ícone por vaga: o logo do agente, sem cor por papel), abrem tudo com um clique.
@@ -33,6 +33,7 @@ function Card({ squad, i, byRole, labelOf, busy, launching, fresh, tooBig, openL
         <Pips slots={squad.slots} byRole={byRole} labelOf={labelOf} />
         <span className="sq-sum">{launching ? 'Abrindo a equipe…' : (squad.tagline ?? sum)}</span>
         {squad.tagline && !launching && <span className="sq-sub dim">{sum}</span>}
+        {!launching && leadSlot(squad.slots) >= 0 && <span className="sq-sub dim">Abre o Maestro; ele monta o resto.</span>}
       </button>
       {!launching && (onEdit || onDuplicate || (onDelete && !squad.builtin)) && (
         <div className="sq-actions">
@@ -54,10 +55,10 @@ function Card({ squad, i, byRole, labelOf, busy, launching, fresh, tooBig, openL
 export default function SquadGallery({ builtins = [], mine = [], byRole = {}, providers = [], busy = false, launchingId = null, freshId = null, room = Infinity, openLabel = 'Abrir a equipe', mineTitle = 'Minhas equipes', mineHint = null, empty = null, onOpen, onEdit, onDuplicate, onDelete, onNew, onManage }) {
   const labelOf = (id) => providers.find((p) => p.id === id)?.label ?? id;
   let n = 0;
-  const card = (s) => <Card key={s.id} squad={s} i={n++} byRole={byRole} labelOf={labelOf} busy={busy || (launchingId !== null && launchingId !== s.id)} launching={launchingId === s.id} fresh={freshId === s.id} tooBig={s.slots.length > room} openLabel={openLabel} onOpen={onOpen} onEdit={onEdit} onDuplicate={onDuplicate} onDelete={onDelete} />;
+  const card = (s) => <Card key={s.id} squad={s} i={n++} byRole={byRole} labelOf={labelOf} busy={busy || (launchingId !== null && launchingId !== s.id)} launching={launchingId === s.id} fresh={freshId === s.id} tooBig={(leadSlot(s.slots) >= 0 ? 1 : s.slots.length) > room} openLabel={openLabel} onOpen={onOpen} onEdit={onEdit} onDuplicate={onDuplicate} onDelete={onDelete} />;
   return (
     <section className="sq-gallery" aria-label="Equipes">
-      {builtins.length > 0 && <><h4 className="sq-h">Equipes do FORGE <span className="dim">abrem todos os terminais de uma vez</span></h4><div className="sq-grid">{builtins.map(card)}</div></>}
+      {builtins.length > 0 && <><h4 className="sq-h">Equipes do FORGE <span className="dim">com Maestro, ele abre primeiro e monta o resto</span></h4><div className="sq-grid">{builtins.map(card)}</div></>}
       {(mine.length > 0 || onNew) && <h4 className="sq-h">{mineTitle} {mineHint ? <span className="dim">{mineHint}</span> : mine.length === 0 && <span className="dim">monte a sua e abra a equipe toda com um clique</span>}</h4>}
       {(mine.length > 0 || onNew) && <div className="sq-grid">
         {mine.map(card)}
