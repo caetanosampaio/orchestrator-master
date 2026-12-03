@@ -1,26 +1,62 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
-import Dialog from './Dialog.jsx';
+import { Icon } from './ui.jsx';
 import { Btn } from './ui.jsx';
 
 const MARK = 'M8 0a8 8 0 0 0-2.5 15.6c.4.07.55-.17.55-.38v-1.5c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.23 1.87.87 2.33.67.07-.52.28-.88.5-1.08-1.77-.2-3.64-.89-3.64-3.96 0-.87.31-1.59.83-2.15-.09-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.52.56.82 1.28.82 2.15 0 3.08-1.87 3.76-3.65 3.96.29.25.54.74.54 1.5v2.22c0 .21.15.46.55.38A8 8 0 0 0 8 0Z';
 const Mark = ({ size = 15 }) => <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d={MARK} /></svg>;
 
-/** Botão do GitHub no rodapé da barra lateral: mostra a conta conectada e abre o painel para conectar ou desconectar. */
+const when = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+
+/** O projeto do workspace aberto: repositório, branch, o que está pendente e os últimos commits. */
+function Project({ name, repo, project }) {
+  if (!project) return <p className="small dim">A pasta de <b>{name}</b> ainda não tem histórico do Git. Peça a um agente: “inicie o Git neste projeto”.</p>;
+  const stats = [[project.changed, 'modificados'], [project.added, 'novos'], [project.ahead ?? '–', 'a enviar']];
+  return (
+    <section className="gh-proj" aria-label={`Projeto ${name}`}>
+      <header>
+        {repo ? <a href={`https://github.com/${repo}`} target="_blank" rel="noreferrer">{repo}</a> : <b>{name}</b>}
+        {project.branch && <span className="gh-branch">{project.branch}</span>}
+      </header>
+      {!repo && <p className="small dim">Ainda não está ligado a um repositório do GitHub. Peça a um agente: “crie um repositório privado no GitHub para este projeto”.</p>}
+      <ul className="gh-stats">{stats.map(([n, label]) => <li key={label}><b>{n}</b><span>{label}</span></li>)}</ul>
+      <h3>Últimos commits</h3>
+      {project.commits.length ? (
+        <ol className="gh-commits">{project.commits.map((c) => (
+          <li key={c.hash}><span className="gh-msg" title={c.subject}>{c.subject}</span><span className="gh-meta"><code>{c.hash}</code> · {when(c.at)}</span></li>
+        ))}</ol>
+      ) : <p className="small dim">Nenhum commit ainda.</p>}
+    </section>
+  );
+}
+
+/** Botão do GitHub no rodapé da barra lateral: o painel sobe logo acima do ícone (conta, projeto do workspace, conectar ou desconectar). */
 export default function GitHubButton({ onOpenSettings }) {
-  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState(null); // posição do painel; null = fechado
+  const button = useRef(null);
+  const close = useCallback(() => { setAt(null); button.current?.focus(); }, []);
+  // mesmo tamanho e lugar do painel do ferreiro: a largura da barra lateral, com 8 px de cada lado
+  const place = () => { const r = button.current.getBoundingClientRect(), side = button.current.closest('.fx-side')?.getBoundingClientRect(); return { left: (side?.left ?? r.left - 8) + 8, width: Math.max(240, (side?.width ?? 272) - 16), bottom: window.innerHeight - r.top + 8 }; };
   return (
     <>
-      <button type="button" className="fx-ibtn" onClick={() => setOpen(true)} aria-label="GitHub: conectar a sua conta" title="GitHub"><Mark /></button>
-      {/* no body: a barra lateral é animada com transform, que prenderia a janela dentro dela */}
-      {open && createPortal(<GitHubDialog onClose={() => setOpen(false)} onOpenSettings={onOpenSettings} />, document.body)}
+      <button ref={button} type="button" className={`fx-ibtn${at ? ' on' : ''}`} onClick={() => setAt(at ? null : place())} aria-haspopup="dialog" aria-expanded={!!at} aria-label="GitHub: conta e projeto" title="GitHub"><Mark /></button>
+      {/* no body: a barra lateral é animada com transform, que prenderia o painel dentro dela */}
+      {at && createPortal(<GitHubPanel at={at} button={button} onClose={close} onDismiss={() => setAt(null)} onOpenSettings={onOpenSettings} />, document.body)}
     </>
   );
 }
 
-function GitHubDialog({ onClose, onOpenSettings }) {
+function GitHubPanel({ at, button, onClose, onDismiss, onOpenSettings }) {
+  const box = useRef(null);
+  useEffect(() => {
+    box.current?.focus();
+    const away = (e) => { if (!box.current?.contains(e.target) && !button.current?.contains(e.target)) onDismiss(); };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    document.addEventListener('mousedown', away); document.addEventListener('keydown', key, true); window.addEventListener('resize', onDismiss);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', key, true); window.removeEventListener('resize', onDismiss); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const activeWorkspace = useStore().state?.activeWorkspace ?? null;
   const [st, setSt] = useState(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [leaving, setLeaving] = useState(false);
   const wsId = activeWorkspace?.id;
@@ -31,7 +67,8 @@ function GitHubDialog({ onClose, onOpenSettings }) {
   const act = async (url) => { setBusy(true); setErr(''); try { await api.post(url); } catch (e) { setErr(e.message); } finally { setBusy(false); setLeaving(false); load(); } };
 
   return (
-    <Dialog title="GitHub" onClose={onClose} id="gh-dialog">
+    <section ref={box} className="gh-pop" role="dialog" aria-label="GitHub" tabIndex={-1} style={{ left: at.left, width: at.width, bottom: at.bottom, maxHeight: `calc(100vh - ${at.bottom + 12}px)` }}>
+      <header className="gh-pop-h"><b>GitHub</b><button type="button" className="fx-ibtn sm" onClick={onClose} aria-label="Fechar"><Icon name="close" size={13} /></button></header>
       <div className="gh">
         {!st && !err && <p className="dim" role="status">Verificando…</p>}
         {st && !st.git.installed && <><p>Primeiro falta o <b>Git</b> neste computador.</p><Btn kind="primary" type="button" onClick={() => { onClose(); onOpenSettings?.('git'); }}>Ver como instalar</Btn></>}
@@ -40,10 +77,10 @@ function GitHubDialog({ onClose, onOpenSettings }) {
           <>
             <p className="gh-ok"><Mark size={18} /> <span>Conectado como <b>{st.account.login}</b></span></p>
             <p className="dim small">Os agentes dos terminais usam esta conta para enviar código ao GitHub.</p>
-            {activeWorkspace && <p className="small">{st.repo ? <>Neste workspace, o envio vai para <b>{st.repo}</b>.</> : 'Este workspace ainda não está ligado a um repositório do GitHub. Peça a um agente: “crie um repositório privado no GitHub para este projeto”.'}</p>}
+            {activeWorkspace ? <Project name={activeWorkspace.name} repo={st.repo} project={st.project} /> : <p className="small dim">Abra um workspace para ver os commits e os arquivos dele.</p>}
             {leaving
               ? <><p className="small">Desconectar vale para o computador todo, não só para o FORGE.</p><Btn type="button" disabled={busy} onClick={() => act('/api/github/disconnect')}>Desconectar mesmo</Btn><Btn kind="quiet" type="button" onClick={() => setLeaving(false)}>Cancelar</Btn></>
-              : <Btn kind="quiet" type="button" onClick={() => setLeaving(true)}>Desconectar</Btn>}
+              : <div className="gh-acts"><Btn type="button" onClick={load}>Atualizar dados</Btn><Btn kind="quiet" type="button" onClick={() => setLeaving(true)}>Desconectar</Btn></div>}
           </>
         )}
         {st?.git.installed && st.cli.installed && !st.account && (waiting ? (
@@ -64,6 +101,6 @@ function GitHubDialog({ onClose, onOpenSettings }) {
         ))}
         {(err || st?.login?.state === 'error') && <p className="oc-note err" role="alert">{err || st.login.error}</p>}
       </div>
-    </Dialog>
+    </section>
   );
 }

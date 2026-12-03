@@ -158,8 +158,25 @@
 .upd-job.run > .oc-note { color: var(--text); }
 .upd-log { margin: 0; padding: 10px 12px; max-height: 180px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface); color: var(--dim); font: 400 11.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }
 
-/* painel do GitHub (barra lateral) */
-.gh { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: min(360px, 80vw); }
-.gh p { margin: 0; }
+/* painel do GitHub: sobe acima do ícone, do mesmo tamanho e com o mesmo desenho do painel do ferreiro (smith.css) */
+.gh-pop { position: fixed; z-index: 60; box-sizing: border-box; display: flex; flex-direction: column; overflow: auto; padding: 14px 16px 12px; border-radius: 12px; background: var(--raise, #2a2a2a); color: inherit; box-shadow: var(--shadow-pop, 0 18px 48px -12px rgba(0, 0, 0, .6)); font-size: 12.5px; outline: none; }
+.gh-pop-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.gh { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.gh p, .gh .small { margin: 0; font-size: 12px; line-height: 1.45; }
 .gh-ok { display: flex; align-items: center; gap: 8px; }
-.gh-code { font-family: var(--mono, monospace); font-size: 26px; letter-spacing: .12em; user-select: all; }
+.gh-code { font-family: var(--mono, monospace); font-size: 22px !important; letter-spacing: .1em; user-select: all; }
+.gh-proj { align-self: stretch; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line, rgb(255 255 255 / .1)); padding-top: 10px; min-width: 0; }
+.gh-proj header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.gh-proj header > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-proj h3 { margin: 2px 0 0; font-size: 11px; font-weight: 600; opacity: .65; }
+.gh-branch { flex: none; font-family: var(--mono, monospace); font-size: 11px; padding: 1px 6px; border: 1px solid var(--line, rgb(255 255 255 / .15)); border-radius: 6px; }
+.gh-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.gh-stats li { display: flex; flex-direction: column; padding: 6px 8px; border: 1px solid var(--line, rgb(255 255 255 / .12)); border-radius: 8px; }
+.gh-stats b { font-size: 16px; } .gh-stats span { font-size: 10.5px; line-height: 1.25; opacity: .65; }
+.gh-commits { margin: 0; padding: 0; list-style: none; }
+.gh-commits li { display: flex; flex-direction: column; gap: 1px; padding: 5px 0; border-bottom: 1px solid var(--line, rgb(255 255 255 / .08)); min-width: 0; }
+.gh-commits li:last-child { border-bottom: 0; }
+.gh-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.gh-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; opacity: .6; }
+.gh-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.gh-acts .btn { padding: 5px 9px; font-size: 11px; }

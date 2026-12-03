@@ -2,6 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { createGithub, findGh, repoSlug, setupGithub } from '../github.js';
 import { createTokenGuard } from '../session-token.js';
@@ -76,4 +79,19 @@ test('rotas: mudar exige a permissão do app, e a leitura exige o token de sess�
   assert.equal(code, 403);
   code = 200; createTokenGuard('a'.repeat(32))({ method: 'GET', path: '/github', get: () => undefined }, res, () => assert.fail('leitura sem token'));
   assert.equal(code, 403);
+});
+
+test('projeto: branch, modificados x novos, commits a enviar e os últimos 5 commits de um repositório temporário', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-gh-'));
+  const git = (...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=T', '-c', 'user.email=t@t', ...a], { stdio: 'pipe' });
+  try {
+    const gh = createGithub({ find: () => null });
+    assert.equal((await gh.status({ cwd: dir })).project, null);
+    git('init', '-q', '-b', 'main');
+    for (let i = 1; i <= 6; i++) { fs.writeFileSync(path.join(dir, 'a.txt'), String(i)); git('add', '.'); git('commit', '-qm', `passo ${i}`); }
+    fs.writeFileSync(path.join(dir, 'a.txt'), 'mudou'); fs.writeFileSync(path.join(dir, 'novo.txt'), 'x');
+    const p = (await gh.status({ cwd: dir })).project;
+    assert.equal(p.branch, 'main'); assert.equal(p.changed, 1); assert.equal(p.added, 1); assert.equal(p.ahead, null);
+    assert.deepEqual(p.commits.map((c) => c.subject), ['passo 6', 'passo 5', 'passo 4', 'passo 3', 'passo 2']);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
