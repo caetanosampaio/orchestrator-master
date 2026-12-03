@@ -13,13 +13,13 @@ function ago(iso) {
   const t = new Date(iso).getTime(); if (Number.isNaN(t)) return '';
   const min = Math.max(0, Math.round((Date.now() - t) / 60000));
   if (min < 2) return 'agora';
-  if (min < 60) return `há ${min} min`;
-  if (min < 1440) return `há ${Math.round(min / 60)} h`;
+  if (min < 60) return `${min} min`;
+  if (min < 1440) return `${Math.round(min / 60)} h`;
   const days = Math.round(min / 1440);
-  return days === 1 ? 'ontem' : days < 30 ? `há ${days} dias` : new Date(t).toLocaleDateString('pt-BR');
+  return days === 1 ? 'ontem' : days < 30 ? `${days} dias` : new Date(t).toLocaleDateString('pt-BR');
 }
-/** "feat(site): texto" vira a etiqueta "feat" e o texto. */
-const split = (subject) => { const m = /^(feat|fix|chore|docs|ci|test|refactor|style|perf|build)(?:\([^)]*\))?!?:\s*(.+)$/i.exec(subject); return m ? { tag: m[1].toLowerCase(), text: m[2] } : { tag: null, text: subject }; };
+/** Só o texto do commit, sem o prefixo "feat(site):" (o assunto inteiro fica na dica do mouse). */
+const plain = (subject) => subject.replace(/^(feat|fix|chore|docs|ci|test|refactor|style|perf|build)(\([^)]*\))?!?:\s*/i, '');
 
 /** O projeto do workspace aberto: repositório, branch, o que está pendente e os últimos commits. */
 function Project({ name, repo, project }) {
@@ -42,12 +42,10 @@ function Project({ name, repo, project }) {
       <ul className="gh-stats">{stats.map(([n, label]) => <li key={label} className={n > 0 ? 'pend' : ''}><b>{n}</b><span>{label}</span></li>)}</ul>
       <h3 className="gh-h">Últimos commits</h3>
       {project.commits.length ? (
-        <ol className="gh-commits">{project.commits.map((c) => { const { tag, text } = split(c.subject); return (
-          <li key={c.hash} title={`${c.subject}\n${c.author}`}>
-            <span className="gh-msg">{text}</span>
-            <span className="gh-meta">{tag && <em className={`gh-tag ${tag}`}>{tag}</em>}<span>{ago(c.at)}</span><code>{c.hash}</code></span>
-          </li>
-        ); })}</ol>
+        <ol className="gh-commits">{project.commits.map((c) => (
+          <li key={c.hash} title={`${c.subject}
+${c.author} · ${c.hash}`}><span>{plain(c.subject)}</span><time dateTime={c.at}>{ago(c.at)}</time></li>
+        ))}</ol>
       ) : <p className="gh-note">Nenhum commit ainda.</p>}
     </>
   );
