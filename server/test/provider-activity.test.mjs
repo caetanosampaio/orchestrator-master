@@ -380,3 +380,43 @@ test('servidor real: rota lê a pasta padrão + a pasta de cada conta + o Codex;
     for (const bad of [data, cfg, codexHome, ACC]) assert.ok(!r.body.includes(bad.replaceAll('\\', '\\\\')) && !r.body.includes(bad), 'nenhum caminho/id de conta na resposta');
   } finally { await s.stop(); }
 });
+
+test('historyFile: aparece já na 1ª resposta, sobrevive a transcripts apagados e a arquivo estragado, sem somar em dobro', async () => {
+  const cfg = mk('cfg'), home = mk('nocodex'), historyFile = path.join(mk('hist'), 'provider-activity.json');
+  const old = claudeFile(cfg, 'p', `${U(1)}.jsonl`, [asst('m1', at(40), { i: 10, o: 10 })]);
+  claudeFile(cfg, 'p', `${U(2)}.jsonl`, [asst('m2', at(0), { i: 5, o: 5 })]);
+  const run = () => mkAct([cfg], home, { historyFile });
+  const first = await settle(run(), { days: 0 });
+  assert.ok(!fs.readFileSync(historyFile, 'utf8').includes('SEGREDO-NAO-VAZAR'));
+  const again = run(), early = again.view({ days: 0 });
+  assert.equal(early.scanning, true);
+  assert.deepEqual(early.providers, first.providers);
+  await again.idle();
+  assert.deepEqual(again.view({ days: 0 }).providers, first.providers, 'sem somar em dobro');
+  fs.rmSync(old);
+  assert.deepEqual(again.view({ days: 0 }).providers, first.providers, 'apagado com o app aberto');
+  assert.deepEqual((await settle(run(), { days: 0 })).providers, first.providers, 'apagado antes de abrir');
+  claudeFile(cfg, 'p', `${U(3)}.jsonl`, [asst('m3', at(0), { i: 100, o: 0 })]);
+  const grown = await settle(run(), { days: 0 });
+  assert.equal(prov(grown, 'claude').days[dayAgo(0)].io, 110);
+  await settle(run(), { days: 0 });
+  fs.writeFileSync(historyFile, 'lixo {');
+  assert.deepEqual((await settle(run(), { days: 0 })).providers, grown.providers, 'usa a cópia .bak');
+  fs.writeFileSync(historyFile, 'lixo'); fs.writeFileSync(`${historyFile}.bak`, 'lixo');
+  await settle(run(), { days: 0 });
+  assert.equal(fs.readFileSync(`${historyFile}.corrupt`, 'utf8'), 'lixo');
+});
+
+test('historyFile: fonte estimada não soma em dobro quando reparte os dias de novo, e não some se falhar', async () => {
+  const historyFile = path.join(mk('hist'), 'provider-activity.json');
+  let days = new Map([[dayAgo(2), [100, 0]]]);
+  const src = { id: 'opencode', label: 'OpenCode', estimated: true, read: () => (days ? { days, accounts: 1 } : null) };
+  const run = () => mkAct([mk('cfg')], mk('nocodex'), { historyFile, extraSources: [src] });
+  await settle(run(), { days: 0 });
+  days = new Map([[dayAgo(2), [60, 0]], [dayAgo(1), [60, 0]]]);
+  assert.deepEqual(prov(await settle(run(), { days: 0 }), 'opencode').days, { [dayAgo(2)]: { io: 60, cache: 0 }, [dayAgo(1)]: { io: 60, cache: 0 } });
+  days = new Map([[dayAgo(1), [10, 0]], [dayAgo(0), [30, 0]]]); // sessões apagadas e consumo novo
+  assert.deepEqual(prov(await settle(run(), { days: 0 }), 'opencode').days, { [dayAgo(2)]: { io: 60, cache: 0 }, [dayAgo(1)]: { io: 60, cache: 0 }, [dayAgo(0)]: { io: 30, cache: 0 } });
+  days = null;
+  assert.equal(Object.values(prov(await settle(run(), { days: 0 }), 'opencode').days).reduce((s, v) => s + v.io, 0), 150);
+});

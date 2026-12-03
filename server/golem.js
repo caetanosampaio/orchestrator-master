@@ -47,7 +47,9 @@ export function setupGolem(app, { db, save = store.saveOrThrow } = {}) {
     const v = validateGolemPatch(req.body);
     if (v.error) return res.status(400).json({ error: v.error });
     const had = Object.hasOwn(db, 'golem'), prev = db.golem;
-    db.golem = { ...readGolem(db), ...v.patch };
+    const cur = readGolem(db);
+    db.golem = { ...cur, ...v.patch };
+    if (v.patch.seenStage !== undefined) db.golem.seenStage = Math.max(v.patch.seenStage, cur.seenStage ?? 0); // o ferreiro nunca regride
     try { save(); } catch {
       if (had) db.golem = prev; else delete db.golem;
       return res.status(500).json({ error: 'Não foi possível gravar o ferreiro: o banco não pôde ser gravado; nada foi alterado.' });

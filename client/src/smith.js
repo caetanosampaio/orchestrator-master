@@ -25,6 +25,9 @@ export function stageFor(tokens) {
   return { index: i, stage, next, progress: Math.min(1, Math.max(0, progress)), toNext: next ? next.min - t : 0 };
 }
 
+/** Tokens que valem para o nível: o ferreiro nunca regride, então não fica abaixo do nível já visto (`seen`). */
+export const levelTokens = (total, seen) => Math.max(nn(total), STAGES[seen]?.min ?? 0);
+
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /**
  * Recordes do trabalho: total, maior dia, dias seguidos com consumo (terminando hoje ou ontem) e o primeiro dia. Tudo dos dados reais; sem dado = 0/null.

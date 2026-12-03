@@ -116,7 +116,6 @@ function TokenActivity() {
       </div>
 
       {status === 'error' && <p className="hm-note err" role="alert">{error}{data ? ' Mostrando a última leitura.' : ''}</p>}
-      {scanning && status !== 'error' && <p className="hm-note" role="status">lendo o histórico das contas... os números sobem conforme a leitura avança.</p>}
       {data && view && estimatedLabels(data, win).length > 0 && <p className="hm-note" role="note">{estimatedLabels(data, win).join(' e ')}: o consumo por dia é estimado (a CLI só guarda o total de cada sessão, repartido pelos dias em que ela respondeu). O total geral é exato.</p>}
 
       {!data && status === 'loading' && <p className="hm-empty" role="status" aria-busy="true">Lendo o consumo das contas conectadas...</p>}

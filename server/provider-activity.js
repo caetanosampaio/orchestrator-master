@@ -95,12 +95,49 @@ function makeLister(maxDirs) {
   };
 }
 
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ID_RE = /^[\w-]{1,32}$/;
+const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
+
+/** Um arquivo de histórico -> Map(id -> { accounts, days: Map(dia -> [io, cache]) }); null = conteúdo inválido. */
+function parseHistory(text) {
+  let d; try { d = JSON.parse(text); } catch { return null; }
+  if (!isObj(d?.providers)) return null;
+  const out = new Map();
+  for (const [id, r] of Object.entries(d.providers)) {
+    if (!ID_RE.test(id) || !isObj(r?.days)) continue;
+    const days = new Map();
+    for (const [day, v] of Object.entries(r.days)) if (DAY_RE.test(day) && day >= MIN_DAY && Array.isArray(v)) days.set(day, [count(v[0]), count(v[1])]);
+    out.set(id, { accounts: count(r.accounts), days });
+  }
+  return out;
+}
 /**
+ * Lê o histórico gravado (o principal; se não der, a cópia `.bak`). `writable` = false quando um arquivo existe mas não pôde ser LIDO agora (erro passageiro): gravar por cima
+ * apagaria o histórico. Conteúdo inválido nos dois é guardado em `.corrupt` antes de recomeçar.
+ */
+function readHistory(file) {
+  const empty = { history: new Map(), writable: true, good: false };
+  if (!file) return empty;
+  let broken = false;
+  for (const f of [file, `${file}.bak`]) {
+    let text; try { text = fs.readFileSync(f, 'utf8'); } catch (e) { if (GONE_CODES.has(e?.code)) continue; return { ...empty, writable: false }; }
+    const history = parseHistory(text);
+    if (history) return { history, writable: true, good: f === file };
+    broken = true;
+  }
+  if (broken) { try { fs.copyFileSync(file, `${file}.corrupt`); } catch { /* nada a guardar */ } }
+  return empty;
+}
+
+/**
+ * `historyFile` (opcional): o histórico de tokens por dia (só números). As CLIs apagam transcripts antigos, então cada dia guarda o MAIOR valor já visto: o total nunca
+ * diminui, e já aparece ao abrir, antes de a 1ª varredura terminar.
  * `claudeDirs()` -> pastas de configuração das contas do Claude Code (a padrão + as do FORGE); `codexHome` -> pasta do Codex (string ou função).
  * `now()` injetável para teste. `listTtlMs: 0` desliga o TTL (teste). `stats` (opcional, teste): contadores { drops, keyVisits }. API: `view({ days })` (days: 0 = tudo),
  * `idle()` (promessa: varredura em segundo plano terminou), `scanning()`.
  */
-export function createProviderActivity({ claudeDirs = () => [claudeConfigDir()], codexHome = () => codexHomeDir(), extraSources = [], now = Date.now, listTtlMs = LIST_TTL_MS, chunkBytes = CHUNK_BYTES, tickMs = TICK_MS, syncBudgetBytes = SYNC_BUDGET_BYTES, maxDirs = MAX_DIRS, maxKeys = MAX_KEYS, stats = null } = {}) {
+export function createProviderActivity({ claudeDirs = () => [claudeConfigDir()], codexHome = () => codexHomeDir(), extraSources = [], now = Date.now, listTtlMs = LIST_TTL_MS, chunkBytes = CHUNK_BYTES, tickMs = TICK_MS, syncBudgetBytes = SYNC_BUDGET_BYTES, maxDirs = MAX_DIRS, maxKeys = MAX_KEYS, stats = null, historyFile = null } = {}) {
   /** @type {Map<string, {file:string, kind:'claude'|'codex', owner:string, size:number, mtimeMs:number, offset:number, pending:Buffer, days:Map<string,[number, number]>, prevTotal:number|null, keys:Set<string>, dupes:boolean}>} */
   const files = new Map();
   const queue = new Set(); // arquivos com bytes ainda não lidos
@@ -109,6 +146,36 @@ export function createProviderActivity({ claudeDirs = () => [claudeConfigDir()],
   const seenCodex = new Map(); // Codex: `dia|timestamp|total|io|cache` -> arquivo que contou
   let lastList = -Infinity, listTtl = listTtlMs, initialDone = false, pumping = false, partial = false;
   let waiters = [];
+  const saved = readHistory(historyFile), history = saved.history;
+  let savedJson = '', mainIsGood = saved.good;
+
+  const accountsOf = (id) => { const owners = new Set(); for (const s of files.values()) if (s.kind === id && s.days.size) owners.add(s.owner); return owners.size; }; // contas lidas = pastas que realmente tinham consumo
+  /** Junta o lido agora ao histórico (nunca diminui) e devolve o registro do provider. */
+  function remember(id, days, accounts, estimated = false) {
+    if (!historyFile) return days.size ? { accounts, days: new Map(days) } : null; // sem histórico: só o que está no disco agora
+    let r = history.get(id); if (!r) { if (!days.size) return null; r = { accounts: 0, days: new Map() }; history.set(id, r); }
+    r.accounts = Math.max(r.accounts, accounts);
+    // consumo por dia estimado (repartido de novo a cada leitura): o máximo por dia somaria em dobro, então vale a leitura inteira de maior total
+    if (estimated) { const sum = (m) => { let t = 0; for (const v of m.values()) t += v[0] + v[1]; return t; }; if (sum(days) >= sum(r.days)) { r.days = new Map(days); return r; }
+      // total menor (sessões apagadas): o passado fica como está, e o consumo do último dia salvo em diante continua entrando
+      let last = ''; for (const d of r.days.keys()) if (d > last) last = d;
+      for (const [d, v] of days) if (d >= last) { const c = r.days.get(d); r.days.set(d, c ? [Math.max(c[0], v[0]), Math.max(c[1], v[1])] : [v[0], v[1]]); }
+      return r; }
+    for (const [day, v] of days) { const c = r.days.get(day); r.days.set(day, c ? [Math.max(c[0], v[0]), Math.max(c[1], v[1])] : [v[0], v[1]]); }
+    return r;
+  }
+  /** Grava o histórico quando mudou: temporário + renomear, com a versão anterior em `.bak`. Falhou: tenta na próxima. */
+  function persist() {
+    if (!historyFile || !saved.writable || !initialDone) return;
+    const json = JSON.stringify({ providers: Object.fromEntries([...history].map(([id, r]) => [id, { accounts: r.accounts, days: Object.fromEntries(r.days) }])) });
+    if (json === savedJson) return;
+    const tmp = `${historyFile}.tmp`;
+    try {
+      fs.writeFileSync(tmp, json);
+      if (mainIsGood) { try { fs.copyFileSync(historyFile, `${historyFile}.bak`); } catch (e) { if (e?.code !== 'ENOENT') throw e; } } // só copia um principal válido: um estragado não substitui a cópia boa
+      fs.renameSync(tmp, historyFile); savedJson = json; mainIsGood = true;
+    } catch { /* disco indisponível */ }
+  }
 
   /** Dia local do timestamp, ou null se não for uma data ISO plausível (2023-01-01 .. amanhã). */
   function dayOf(ts, maxDay) {
@@ -266,6 +333,8 @@ export function createProviderActivity({ claudeDirs = () => [claudeConfigDir()],
   function finishIfIdle() {
     if (queue.size) return false;
     initialDone = true; pumping = false;
+    for (const p of PROVIDERS) remember(p.id, totals[p.id], accountsOf(p.id));
+    persist();
     const w = waiters; waiters = []; for (const r of w) r();
     return true;
   }
@@ -302,31 +371,34 @@ export function createProviderActivity({ claudeDirs = () => [claudeConfigDir()],
     const providers = []; let first = null;
     for (const p of PROVIDERS) {
       const out = {}; let any = false;
-      for (const [day, v] of [...totals[p.id].entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1))) {
+      const rec = remember(p.id, totals[p.id], accountsOf(p.id));
+      for (const [day, v] of [...(rec?.days ?? []).entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1))) {
         if (cutoff && day < cutoff) continue;
         if (v[0] + v[1] <= 0) continue;
         out[day] = { io: v[0], cache: v[1] }; any = true;
         if (first === null || day < first) first = day;
       }
       if (!any) continue;
-      const owners = new Set(); for (const s of files.values()) if (s.kind === p.id && s.days.size) owners.add(s.owner); // contas lidas = pastas que realmente tinham consumo
-      providers.push({ id: p.id, label: p.label, accounts: owners.size, days: out });
+      providers.push({ id: p.id, label: p.label, accounts: rec.accounts, days: out });
     }
     // Fontes extras (ex.: OpenCode, que grava num banco SQLite em vez de JSONL): { id, label, read() -> { days: Map(dia -> [io, cache]), accounts } | null }. Mesmo formato e mesmos cortes de
     // janela; uma fonte que falha ou não tem dados simplesmente não aparece. Nunca substituem Claude nem Codex.
     for (const src of extraSources) {
       if (!src || typeof src.id !== 'string' || !src.id || totals[src.id] || providers.some((p) => p.id === src.id)) continue;
       let r = null; try { r = src.read(); } catch { r = null; }
-      if (!(r?.days instanceof Map) || !r.days.size) continue;
+      const read = new Map();
+      if (r?.days instanceof Map) for (const [day, v] of r.days) if (DAY_RE.test(day) && Array.isArray(v) && v[0] + v[1] > 0) read.set(day, [clamp(v[0]), clamp(v[1])]);
+      const rec = remember(src.id, read, read.size ? (Number.isInteger(r.accounts) && r.accounts > 0 ? r.accounts : 1) : 0, src.estimated === true);
+      if (!rec?.days.size) continue;
       const out = {}; let any = false;
-      for (const [day, v] of [...r.days.entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1))) {
+      for (const [day, v] of [...rec.days.entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1))) {
         if (cutoff && day < cutoff) continue;
-        if (!Array.isArray(v) || !(v[0] + v[1] > 0)) continue;
-        out[day] = { io: clamp(v[0]), cache: clamp(v[1]) }; any = true;
+        out[day] = { io: v[0], cache: v[1] }; any = true;
         if (first === null || day < first) first = day;
       }
-      if (any) providers.push({ id: src.id, label: typeof src.label === 'string' && src.label ? src.label : src.id, accounts: Number.isInteger(r.accounts) && r.accounts > 0 ? r.accounts : 1, ...(src.estimated === true ? { estimated: true } : {}), days: out }); // estimated: o consumo POR DIA é estimativa (a tela avisa)
+      if (any) providers.push({ id: src.id, label: typeof src.label === 'string' && src.label ? src.label : src.id, accounts: rec.accounts || 1, ...(src.estimated === true ? { estimated: true } : {}), days: out }); // estimated: o consumo POR DIA é estimativa (a tela avisa)
     }
+    persist();
     return { generatedAt: new Date(t).toISOString(), sinceDay: first, scanning: !initialDone, ...(partial ? { partial: true } : {}), providers };
   }
 

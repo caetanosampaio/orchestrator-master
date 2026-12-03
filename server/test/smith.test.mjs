@@ -308,3 +308,10 @@ test('visual do ferreiro: barra lisa e sem laranja, degradê ou brilho; a luz e 
   const side = src('components/Sidebar.jsx'); assert.match(side, /<SmithPanel g=\{g\}/); assert.match(side, /className="fx-smith-lv"[^\n]*\{level\}/, 'o nível aparece ao lado dele'); assert.match(side, /lu\.up && !lu\.hit \? lu\.up\.from : g\.index\) \+ 1/, 'o número muda quando a luz toca nele'); assert.match(side, /lu\.start\(g\.seenStage, g\.index\)/); assert.match(side, /document\.hidden/, 'a luz espera a janela voltar');
   assert.match(src('components/SmithLevelUp.jsx'), /textOnly: still/); assert.match(src('use-smith.js'), /scanning !== true/, 'o total subindo na 1ª leitura dos históricos não é subir de nível');
 });
+
+test('o ferreiro nunca regride: o nível já visto vale mesmo com o total menor', async () => {
+  const { levelTokens, stageFor } = await import('../../client/src/smith.js');
+  assert.equal(stageFor(levelTokens(1_200_000, 4)).index, 4);
+  assert.equal(stageFor(levelTokens(30_000_000, 4)).index, 5);
+  assert.equal(levelTokens(10, null), 10);
+});

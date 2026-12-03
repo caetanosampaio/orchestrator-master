@@ -3,20 +3,26 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { api } from './api.js';
 import { normalizeActivity } from './home-view.js';
-import { stageFor, records, liveState, liveCounts, trackPulses, trackSpend, spendByWorkspace, aliveWork, cleanName, shownIndex, STAGES } from './smith.js';
+import { stageFor, levelTokens, records, liveState, liveCounts, trackPulses, trackSpend, spendByWorkspace, aliveWork, cleanName, shownIndex, STAGES } from './smith.js';
 
-const POLL_MS = 30_000;
+const POLL_MS = 30_000, SCAN_POLL_MS = 2000;
+let scanTimer = null;
 let snap = { activity: null, scanning: false, name: '', seenStage: null, shownStage: null, loaded: false, error: null, ids: [], pulses: new Map(), spend: new Map(), waiting: 0, tokensAt: null, lastActive: null, lastEnd: null, tick: 0 };
 const subs = new Set();
 const set = (patch) => { snap = { ...snap, ...patch }; for (const f of subs) f(); };
 let started = false;
 
 async function loadActivity() {
+  clearTimeout(scanTimer);
+  let ok = false;
   try {
     const raw = await api.get('/api/provider-activity?days=0'), a = normalizeActivity(raw);
+    ok = !!a;
     if (a) set({ activity: a, scanning: raw?.scanning === true, error: null }); // só a 1ª leitura (`partial`, listagem grande demais, pode ser permanente e não impede subir de nível)
     else if (!snap.activity) set({ error: 'O servidor respondeu em um formato inesperado.' });
   } catch (e) { if (!snap.activity) set({ error: e?.status === 404 ? 'Este servidor ainda não conta os tokens. Atualize o FORGE.' : 'Sem conexão com o servidor do FORGE.' }); }
+  // enquanto o servidor ainda lê os históricos, consulta de perto: o total certo aparece assim que a leitura termina
+  if (ok && snap.scanning && !document.hidden) { clearTimeout(scanTimer); scanTimer = setTimeout(loadActivity, SCAN_POLL_MS); }
 }
 async function loadSmith() {
   try { const g = await api.get('/api/golem'); set({ name: typeof g?.name === 'string' ? g.name : '', seenStage: Number.isInteger(g?.seenStage) ? g.seenStage : null, shownStage: Number.isInteger(g?.shownStage) ? g.shownStage : null }); } catch { /* sem a rota: nome vazio, sem animação gravada */ }
@@ -43,7 +49,7 @@ export const smithActions = {
 
 /** Visão calculada: nível, recordes, consumo por workspace e humor ao vivo (`mood`, `burst` = tokens acabaram de subir, `waiting` = agentes esperando você). */
 export function smithView(s = snap, now = Date.now()) {
-  const rec = records(s.activity, new Date(now)), st = stageFor(rec.total);
+  const rec = records(s.activity, new Date(now)), st = stageFor(levelTokens(rec.total, s.seenStage));
   const alive = aliveWork(s.ids, s.pulses, now), lastActive = alive.stoppedAt === null ? s.lastActive : Math.max(s.lastActive ?? 0, alive.stoppedAt);
   const live = liveState({ working: alive.working, tokensAt: s.tokensAt, lastActive, lastEnd: s.lastEnd, now });
   return {
@@ -78,7 +84,7 @@ export function useSmithLive({ sessions, workingIds, workEnds, notify }) {
     ends.current = cur;
   }, [workEnds]);
   const s = useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => snap, () => snap);
-  const idx = s.activity && s.scanning !== true ? stageFor(records(s.activity).total).index : null; // durante a 1ª leitura dos históricos o total ainda sobe sozinho: não é subir de nível
+  const idx = s.activity && s.scanning !== true ? stageFor(levelTokens(records(s.activity).total, s.seenStage)).index : null; // durante a 1ª leitura dos históricos o total ainda sobe sozinho: não é subir de nível
   useEffect(() => {
     if (idx === null) return;
     if (stage.current !== null && idx > stage.current && snap.seenStage === null) set({ seenStage: stage.current }); // nunca abriu a seção: a luz toca a partir do nível de antes

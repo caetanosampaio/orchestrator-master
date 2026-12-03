@@ -161,7 +161,7 @@ test('integração: Início é a página de abertura, o Cockpit segue sempre mon
   assert.ok(!/view === 'cockpit' \? 'cockpit' : view/.test(app));
   assert.match(sb, /label="Início"/); assert.match(sb, /onView\('home'\)/); assert.ok(sb.indexOf("onView('home')") < sb.indexOf('name="briefcase"'), 'Início vem antes de Missões');
   assert.match(src('main.jsx'), /import '\.\/home\.css'/); assert.match(hook, /\/api\/provider-activity\?days=\$\{days\}/); assert.match(hook, /document\.hidden/, 'só consulta com a aba visível'); assert.match(hook, /intervalMs = 5000/);
-  assert.match(home, /Nenhum consumo encontrado nas contas conectadas/); assert.match(home, /lendo o histórico das contas/); assert.match(home, /somar o cache/); assert.match(home, /role="switch"/); assert.match(home, /aria-pressed=\{value === it\.id\}/);
+  assert.match(home, /Nenhum consumo encontrado nas contas conectadas/); assert.match(home, /Ainda sem consumo lido/); assert.match(home, /somar o cache/); assert.match(home, /role="switch"/); assert.match(home, /aria-pressed=\{value === it\.id\}/);
   assert.ok(!/Math\.random|SSH/.test(home + src('home-view.js')), 'nada simulado e sem Servidores SSH (não existe no FORGE)');
 });
 
