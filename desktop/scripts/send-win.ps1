@@ -16,6 +16,7 @@ param(
   [string]$NormalDir = (Join-Path $env:LOCALAPPDATA 'Programs\FORGE'),
   [string]$DevDir = (Join-Path $env:LOCALAPPDATA 'Programs\FORGE DEV'),
   [string]$AppData = $env:APPDATA,
+  [string]$Envio = '', # interno: o que mandar ao GitHub depois de instalar
   [switch]$Destacado, [string]$Log = ''   # internos: a etapa 3 a 5 roda destacada
 )
 $ErrorActionPreference = 'Stop'
@@ -76,6 +77,59 @@ function Install-Pasta([string]$from, [string]$to, [string]$exeFinal) {
   catch { if ($tinha) { Rename-Item -LiteralPath $prev -NewName (Split-Path $to -Leaf) }; throw }
 }
 
+# Processo criado pelo WMI (fora da árvore do FORGE) e sem janela: o terminal da atualização não pode aparecer, senão a pessoa o fecha.
+function Start-Oculto([string]$cmd, [string]$cwd) {
+  $si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }
+  Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $cwd; ProcessStartupInformation = $si }
+}
+# Abre o app como um duplo clique (pelo Explorer): sem ligação com o console deste script, então fechar um terminal não fecha o FORGE.
+# Sem argumentos: o nome "FORGE DEV.exe" já o torna o DEV.
+function Open-App([string]$exe) { Start-Process -FilePath (Join-Path $env:WINDIR 'explorer.exe') -ArgumentList "`"$exe`"" }
+# git sem perguntar nada (a etapa roda escondida: um pedido de senha ficaria esperando para sempre). Devolve { ok, linhas }.
+function Invoke-Git([string[]]$a) {
+  $antes = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  $env:GIT_TERMINAL_PROMPT = '0'; $env:GCM_INTERACTIVE = 'never'
+  try { $o = @(& git -C $Repo @a 2>&1 | ForEach-Object { [string]$_ }); return @{ ok = ($LASTEXITCODE -eq 0); linhas = $o } }
+  catch { return @{ ok = $false; linhas = @($_.Exception.Message) } }
+  finally { $ErrorActionPreference = $antes }
+}
+# O botão Atualizar sobe o número da versão: registra num commit SÓ esses arquivos, e só se a única mudança neles for a linha "version".
+function Save-Versao {
+  $arqs = 'package.json', 'desktop/package.json', 'package-lock.json', 'desktop/package-lock.json'
+  $d = Invoke-Git (@('-c', 'core.safecrlf=false', 'diff', '--no-color', '--no-ext-diff', '-U0', 'HEAD', '--') + $arqs)
+  if (-not $d.ok) { return }
+  $mud = @($d.linhas | Where-Object { $_ -match '^[+-]' -and $_ -notmatch '^(\+\+\+|---) ' })
+  if (-not $mud) { return }
+  if ($mud | Where-Object { $_ -notmatch '^[+-]\s*"version"\s*:\s*"\d+\.\d+\.\d+",?\s*$' }) { Write-Passo 'AVISO: os package.json têm outras mudanças além da versão; nada foi commitado.'; return }
+  $v = (Get-Content -LiteralPath (Join-Path $Repo 'package.json') -Raw | ConvertFrom-Json).version
+  $alterados = @((Invoke-Git (@('diff', '--name-only', 'HEAD', '--') + $arqs)).linhas | Where-Object { $arqs -contains $_ })
+  if (-not $alterados) { return } # sem caminhos, o commit levaria tudo o que está no stage
+  $r = Invoke-Git (@('commit', '-q', '-m', "chore: versão $v", '--') + $alterados)
+  if ($r.ok) { Write-Passo "Versão $v registrada no Git." } else { Write-Passo "AVISO: não foi possível registrar a versão no Git: $($r.linhas | Select-Object -Last 1)" }
+}
+# O que enviar ao GitHub, fixado ANTES de montar (commits feitos durante a montagem ficam de fora): há commit de versão ainda não
+# enviado? Devolve "<sha>|<remoto>|<branch>" ou ''.
+function Get-Envio {
+  $u = Invoke-Git @('rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}')
+  $h = Invoke-Git @('rev-parse', 'HEAD')
+  if (-not ($u.ok -and $h.ok)) { return '' }
+  $pend = Invoke-Git @('log', '--format=%s', '@{u}..HEAD')
+  if (-not ($pend.ok -and ($pend.linhas | Where-Object { $_ -match '^chore: vers\S+ \d+\.\d+\.\d+$' }))) { return '' }
+  $remoto, $branch = ([string]$u.linhas[0]) -split '/', 2
+  return "$($h.linhas[0])|$remoto|$branch"
+}
+# Depois de instalar: envia exatamente o commit que foi montado, sem forçar (leva junto os anteriores a ele).
+function Send-Versao([string]$envio) {
+  if ($envio -notmatch '^([0-9a-f]{40})\|([^|]+)\|([^|]+)$') { return }
+  $sha, $remoto, $branch = $Matches[1], $Matches[2], $Matches[3]
+  $r = Invoke-Git @('-c', 'http.lowSpeedLimit=1000', '-c', 'http.lowSpeedTime=30', 'push', '--quiet', $remoto, "${sha}:refs/heads/$branch")
+  if ($r.ok) { Write-Passo "Versão enviada ao GitHub ($remoto/$branch)." }
+  else {
+    $motivo = @($r.linhas | Where-Object { $_ -match 'rejected|error|fatal' })[0]
+    Write-Passo "AVISO: a atualização valeu, mas o envio ao GitHub não saiu: $motivo"
+  }
+}
+
 # ---------- 1) montar e verificar o pacote (nada instalado é tocado) ----------
 if (-not $Destacado) {
   if (-not $AppData) { throw 'APPDATA não definido.' }
@@ -86,6 +140,7 @@ if (-not $Destacado) {
   $dono = Get-DonoDaTrava (Join-Path $AppData 'FORGE DEV\data')
   if ($dono -and -not (Get-Dentro $DevDir | Where-Object { $_.Id -eq $dono })) { throw "A pasta de dados do FORGE DEV está em uso por outro processo (pid $dono, fora de $DevDir). Feche-o e rode de novo; nada foi alterado." }
   if ($Pull) { Push-Location $Repo; try { git pull --ff-only; if ($LASTEXITCODE -ne 0) { throw 'git pull falhou' } } finally { Pop-Location } }
+  if (-not $SoConstruir) { Save-Versao; $Envio = Get-Envio } # antes de montar: o pacote registra o commit já com a versão
   Write-Passo 'Montando o pacote com o código desta pasta (alguns minutos; o FORGE normal e o FORGE DEV seguem como estão)...'
   Push-Location $Desktop
   try { npm run dir; if ($LASTEXITCODE -ne 0) { throw 'npm run dir falhou' } } finally { Pop-Location }
@@ -123,6 +178,7 @@ if (-not $Destacado) {
     if ($devAberto) { $linhas += '• O FORGE DEV está aberto e será REINICIADO (terminais voltam pela restauração; missões esperam o Retomar).' }
     if ($CopiarMeusDados) { $linhas += "• Primeira vez: os dados do FORGE normal serão COPIADOS para o FORGE DEV. A pasta original é renomeada (vira o backup) e o normal recomeça limpo." }
     if ($SubstituirDadosDoDev) { $linhas += '• O que o FORGE DEV tem hoje será guardado de lado (renomeado, não apagado).' }
+    if ($Envio) { $linhas += '• O commit da versão (e os anteriores ainda não enviados) vai ao GitHub depois de instalar.' }
     $linhas += '• As versões anteriores ficam em "FORGE.prev" e "FORGE DEV.prev".'
     if ((Show-Aviso ($linhas -join "`n") 'YesNo').Trim() -ne 'Yes') { Write-Passo 'Cancelado. Nada foi alterado.'; exit 1 }
   }
@@ -130,10 +186,11 @@ if (-not $Destacado) {
   $logFile = Join-Path $AppData 'FORGE DEV\enviar.log'
   Add-Content -LiteralPath $logFile -Value "---- $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') ----" -Encoding UTF8
   $cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" -Destacado -Sim -Log `"$logFile`" -NormalDir `"$NormalDir`" -DevDir `"$DevDir`" -AppData `"$AppData`""
+  if ($Envio) { $cmd += " -Envio `"$Envio`"" }
   if ($CopiarMeusDados) { $cmd += ' -CopiarMeusDados' }
   if ($SubstituirDadosDoDev) { $cmd += ' -SubstituirDadosDoDev' }
   # Win32_Process.Create: o processo nasce FORA da árvore do FORGE DEV; o taskkill /T do desligamento dele não o alcança.
-  $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $Repo }
+  $r = Start-Oculto $cmd $Repo
   if ($r.ReturnValue -ne 0) { throw "Não foi possível iniciar a atualização em segundo plano (código $($r.ReturnValue))." }
   Write-Passo "Atualização em segundo plano (log: $logFile). Se esta janela fechar, ela continua."
   $fim = (Get-Date).AddMinutes(15); $lidas = 0
@@ -177,9 +234,9 @@ try {
   }
 
   Write-Passo 'Abrindo o FORGE DEV...'
-  $env:APPDATA = $AppData # o processo destacado não herda o ambiente de quem o criou: o app abre com a mesma pasta de dados que este script usou
-  [void](Start-Process -FilePath (Join-Path $DevDir $DevExe) -ArgumentList '--forge-dev')
+  Open-App (Join-Path $DevDir $DevExe)
   if (-not (Wait-Ate { [bool](Get-Dentro $DevDir | Where-Object { $_.MainWindowTitle -like 'FORGE DEV*' }) } 90)) { throw 'O FORGE DEV não abriu em 90 s. A versão anterior está em "FORGE DEV.prev".' }
+  Send-Versao $Envio
   Write-Passo 'FIM: FORGE normal e FORGE DEV atualizados.'
   $nota = ''
   if ($res -and $res.backup) { $nota = "`n`nBackup dos dados antigos do FORGE normal (guarda contas e credenciais; apague quando conferir que está tudo no DEV):`n$($res.backup)" }
@@ -187,9 +244,8 @@ try {
 } catch {
   Write-Passo "ERRO: $($_.Exception.Message)"
   # reabre o que estava aberto, na versão que existir (a troca de pastas nunca deixa a atual pela metade)
-  $env:APPDATA = $AppData
-  try { if ($abriuDev -and (Test-Path (Join-Path $DevDir $DevExe))) { Start-Process -FilePath (Join-Path $DevDir $DevExe) -ArgumentList '--forge-dev' } } catch { }
-  try { if ($abriuNormal -and (Test-Path (Join-Path $NormalDir 'FORGE.exe'))) { Start-Process -FilePath (Join-Path $NormalDir 'FORGE.exe') } } catch { }
+  try { if ($abriuDev -and (Test-Path (Join-Path $DevDir $DevExe))) { Open-App (Join-Path $DevDir $DevExe) } } catch { }
+  try { if ($abriuNormal -and (Test-Path (Join-Path $NormalDir 'FORGE.exe'))) { Open-App (Join-Path $NormalDir 'FORGE.exe') } } catch { }
   [void](Show-Aviso "A atualização não foi concluída:`n$($_.Exception.Message)`n`nLog: $Log")
   exit 1
 }

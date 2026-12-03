@@ -131,7 +131,8 @@ export function updateCommandLine({ script, log }) {
 /** Script que cria o processo pelo WMI (pai = WmiPrvSE, fora da árvore do FORGE) e devolve { code, pid }. */
 export function launcherScript({ commandLine, cwd }) {
   return [
-    `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ${psq(commandLine)}; CurrentDirectory = ${psq(cwd)} }`,
+    '$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }', // sem janela: um terminal visível é fechado pela pessoa no meio do envio
+    `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ${psq(commandLine)}; CurrentDirectory = ${psq(cwd)}; ProcessStartupInformation = $si }`,
     "[Console]::Out.Write((@{ code = [int]$r.ReturnValue; pid = [int]$r.ProcessId } | ConvertTo-Json -Compress))",
   ].join('\n');
 }

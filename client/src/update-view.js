@@ -43,6 +43,7 @@ export function confirmLines(status) {
   ];
   const d = status?.local?.dirty;
   if (Number.isInteger(d) && d > 0) lines.push(`${plural(d, 'arquivo não commitado vai', 'arquivos não commitados vão')} junto.`);
+  if (status?.next?.changed) lines.push('O número da versão é registrado no Git e enviado ao GitHub, junto com os commits ainda não enviados.');
   lines.push('A versão anterior fica guardada em "FORGE.prev" e "FORGE DEV.prev".');
   return lines;
 }
@@ -58,8 +59,8 @@ export function jobView(job) {
   }
 }
 
-/** Depois de subir o número: a sugestão de commit (o app nunca faz commit sozinho). */
+/** Depois de subir o número: o que acontece com ele no Git (send-win.ps1: commit só da versão e push). */
 export function commitHint(job) {
   if (!job?.to || !job.from || job.to === job.from || (job.state !== 'done' && job.state !== 'running')) return '';
-  return `A versão ${job.to} ficou nos package.json sem commit. Inclua no próximo commit: chore: versão ${job.to}`;
+  return `O envio registra "chore: versão ${job.to}" no Git e manda ao GitHub. Se não conseguir, o aviso aparece no andamento.`;
 }
