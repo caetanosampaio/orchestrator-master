@@ -43,9 +43,9 @@ export function cliProvider(spec) {
   const capabilities = Object.freeze({ resume: false, fork: false, hooks: false, plugins: false, accounts: false, transcript: false, mcp: false, readOnly: false, planner: false, ...(spec.capabilities ?? {}) });
   return Object.freeze({
     id: spec.id, label: spec.label, install: spec.install,
-    resolve: (opts = {}) => resolveOnPath(spec.names, opts),
+    resolve: spec.resolve ?? ((opts = {}) => resolveOnPath(spec.names, opts)),
     options: Object.freeze({ models: frozenList(spec.models ?? []), efforts: frozenList([]) }),
-    notFoundMessage: `O ${spec.label} não foi encontrado no PATH (instale com "${spec.install}" e entre na sua conta pela própria CLI).`,
+    notFoundMessage: spec.notFoundMessage ?? `O ${spec.label} não foi encontrado no PATH (instale com "${spec.install}" e entre na sua conta pela própria CLI).`,
     capabilities,
     submit: Object.freeze({ bracketed: true, delayMs: 300 }),
     projectConfig: Object.freeze({ files: Object.freeze([...(spec.projectFiles ?? [])]), dirs: Object.freeze([...(spec.projectDirs ?? [])]), ...(spec.projectFiles?.length ? { keys: '*' } : {}) }),

@@ -9,6 +9,7 @@ import os from 'node:os';
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'orch-moreprov-')));
 process.env.ORCH_DATA_DIR = path.join(tmp, 'data');
 const P = await import('../providers/index.js');
+const { antigravityInstallCommand } = await import('../providers/antigravity.js');
 const { copilotPaneFiles } = await import('../providers/copilot.js');
 const T = await import('../terminals.js');
 const TT = await import('../team-templates.js');
@@ -36,6 +37,18 @@ test('registro: as cinco depois das anteriores; executável, instalação e conf
   assert.deepEqual([...P.getProvider('antigravity').projectConfig.dirs], ['.agents']); assert.deepEqual([...P.getProvider('kimi').projectConfig.dirs], ['.kimi-code']);
   assert.deepEqual([...P.getProvider('kiro').projectConfig.dirs], ['.kiro']); assert.deepEqual([...P.getProvider('grok').projectConfig.files], ['.mcp.json']);
   assert.equal(P.getProvider('copilot').projectConfig.keys, '*'); assert.deepEqual([...P.getProvider('copilot').projectConfig.dirs], ['.github/hooks']);
+});
+
+test('Antigravity: comando de instalação por sistema e busca em %LOCALAPPDATA%\\agy\\bin no Windows', () => {
+  assert.equal(antigravityInstallCommand('win32'), 'irm https://antigravity.google/cli/install.ps1 | iex');
+  assert.equal(antigravityInstallCommand('darwin'), 'curl -fsSL https://antigravity.google/cli/install.sh | bash');
+  assert.equal(antigravityInstallCommand('linux'), 'curl -fsSL https://antigravity.google/cli/install.sh | bash');
+
+  const localAppData = path.join(tmp, 'localappdata'), bin = path.join(localAppData, 'agy', 'bin');
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'agy.exe'), '');
+  const resolved = P.getProvider('antigravity').resolve({ env: { PATH: path.join(tmp, 'missing'), LOCALAPPDATA: localAppData }, platform: 'win32' });
+  assert.deepEqual(resolved, { file: path.join(bin, 'agy.exe'), args: [], viaShell: false });
 });
 
 test('paneArgs: somente leitura e acesso total de cada CLI; quem não garante somente leitura recusa; o Copilot escolhe modelo da lista fechada', () => {
@@ -114,5 +127,6 @@ test('terminais: providers() traz as cinco com instalação e capacidades (o Cop
   const by = Object.fromEntries(w.mgr.providers().map((p) => [p.id, p]));
   for (const id of LEVEL1) assert.deepEqual(by[id].capabilities, { resume: false, plugins: false, mcp: false, readOnly: id === 'antigravity' || id === 'kimi', planner: false }, id);
   assert.deepEqual(by.copilot.capabilities, { resume: false, plugins: false, mcp: true, readOnly: false, mcpVerified: false, planner: false, state: false });
+  assert.equal(by.antigravity.install, antigravityInstallCommand());
   assert.equal(by.kiro.install, 'curl -fsSL https://cli.kiro.dev/install | bash'); assert.equal(by.copilot.install, 'npm install -g @github/copilot');
 });
