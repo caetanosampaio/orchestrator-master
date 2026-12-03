@@ -14,21 +14,25 @@ const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Garante a entrada em `<homeDir>/.cursor/mcp.json`. Devolve { ok: true, changed } ou { ok: false, why } (nunca lança). */
-export function ensureCursorMcpEntry({ homeDir }) {
+export const ensureCursorMcpEntry = ({ homeDir }) => ensureMcpEntry({ homeDir, folder: ['.cursor'], file: 'mcp.json', name: CURSOR_MCP_NAME, entry: CURSOR_MCP_ENTRY });
+
+/** Uma entrada do FORGE num arquivo `mcpServers` da pasta pessoal (`folder`/`file`), com os cuidados acima. */
+export function ensureMcpEntry({ homeDir, folder, file: fileName, name, entry }) {
+  const label = `~/${[...folder, fileName].join('/')}`;
   try {
     if (typeof homeDir !== 'string' || !homeDir) return { ok: false, why: 'pasta pessoal desconhecida' };
-    const dir = path.join(homeDir, '.cursor'), file = path.join(dir, 'mcp.json');
+    const dir = path.join(homeDir, ...folder), file = path.join(dir, fileName);
     let cfg = {}, mode = 0o600, exists = false;
     let st = null; try { st = fs.lstatSync(file); } catch { st = null; }
     if (st) {
-      if (st.isSymbolicLink() || !st.isFile()) return { ok: false, why: 'o ~/.cursor/mcp.json é um link ou não é um arquivo comum: o FORGE não mexe nele' };
-      if (st.size > MAX_BYTES) return { ok: false, why: 'o ~/.cursor/mcp.json é grande demais' };
-      let j; try { j = JSON.parse(fs.readFileSync(file, 'utf8') || '{}'); } catch { return { ok: false, why: 'o ~/.cursor/mcp.json não é um JSON válido: o FORGE não mexe nele' }; }
-      if (!isObj(j) || (j.mcpServers !== undefined && !isObj(j.mcpServers))) return { ok: false, why: 'o ~/.cursor/mcp.json tem um formato inesperado: o FORGE não mexe nele' };
+      if (st.isSymbolicLink() || !st.isFile()) return { ok: false, why: `o ${label} é um link ou não é um arquivo comum: o FORGE não mexe nele` };
+      if (st.size > MAX_BYTES) return { ok: false, why: `o ${label} é grande demais` };
+      let j; try { j = JSON.parse(fs.readFileSync(file, 'utf8') || '{}'); } catch { return { ok: false, why: `o ${label} não é um JSON válido: o FORGE não mexe nele` }; }
+      if (!isObj(j) || (j.mcpServers !== undefined && !isObj(j.mcpServers))) return { ok: false, why: `o ${label} tem um formato inesperado: o FORGE não mexe nele` };
       cfg = j; mode = st.mode & 0o777; exists = true;
     }
-    if (same(cfg.mcpServers?.[CURSOR_MCP_NAME], CURSOR_MCP_ENTRY)) return { ok: true, changed: false };
-    const next = { ...cfg, mcpServers: { ...(cfg.mcpServers ?? {}), [CURSOR_MCP_NAME]: CURSOR_MCP_ENTRY } };
+    if (same(cfg.mcpServers?.[name], entry)) return { ok: true, changed: false };
+    const next = { ...cfg, mcpServers: { ...(cfg.mcpServers ?? {}), [name]: entry } };
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     if (exists) { const bak = `${file}.forge-backup`; if (!fs.existsSync(bak)) fs.copyFileSync(file, bak, fs.constants.COPYFILE_EXCL); }
     // `wx`: o temporário nunca é um arquivo (ou link) que já existia; se a gravação ou o rename falhar (ex.: EPERM no Windows com o arquivo aberto), ele é apagado.
@@ -39,5 +43,5 @@ export function ensureCursorMcpEntry({ homeDir }) {
       fs.renameSync(tmpFile, file);
     } catch (e) { try { fs.rmSync(tmpFile, { force: true }); } catch { /* melhor esforço */ } throw e; }
     return { ok: true, changed: true };
-  } catch (e) { return { ok: false, why: `não foi possível gravar o ~/.cursor/mcp.json (${String(e?.code || e?.message || e).slice(0, 60)})` }; }
+  } catch (e) { return { ok: false, why: `não foi possível gravar o ${label} (${String(e?.code || e?.message || e).slice(0, 60)})` }; }
 }

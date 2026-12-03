@@ -11,7 +11,7 @@ Central local para coordenar agentes de IA no desenvolvimento de software. O FOR
 | **Uma assinatura de IA que o FORGE suporta**, com a CLI dela instalada e o login feito | O FORGE **não** inclui nem substitui a IA: cada agente é a CLI da sua própria assinatura. Basta **uma** das 10, e dá para ter várias. | Veja as linhas abaixo. |
 | **Claude Code** (se for usar) | Agente da assinatura Claude. Integração completa. | `claude --version`; o login deste computador já vale, ou use **Configurações > Contas > Entrar**. |
 | **Codex CLI** (se for usar) | Agente da assinatura ChatGPT/Codex. Integração completa, sem retomada. | `codex --version`. Instale com `npm i -g @openai/codex` e entre com `codex login` num terminal. |
-| **Outras IAs** (se for usar) | Gemini CLI, Cursor CLI e Copilot CLI (recebem tarefas do Maestro); OpenCode, Antigravity CLI, Kimi Code, Kiro CLI e Grok Build (terminal livre). | O comando de instalação de cada uma aparece em **Configurações > Suas IAs**; o login é feito na própria CLI. Detalhes em [docs/AGENTES.md](docs/AGENTES.md). |
+| **Outras IAs** (se for usar) | Gemini CLI, Cursor CLI, Copilot CLI e Antigravity CLI (recebem tarefas do Maestro); OpenCode, Kimi Code, Kiro CLI e Grok Build (terminal livre). | O comando de instalação de cada uma aparece em **Configurações > Suas IAs**; o login é feito na própria CLI. Detalhes em [docs/AGENTES.md](docs/AGENTES.md). |
 | **Git** | Worktrees, relatórios e histórico. | `git --version` (download: https://git-scm.com/downloads) |
 | Windows 10/11 (x64) ou macOS (pacote para Intel/x64; em Apple Silicon ainda não foi validado) | Sistemas dos instaladores. | |
 
@@ -40,7 +40,7 @@ Quando falta algo, o FORGE abre o popup **"Antes de começar"** (com o fundo esc
 - **Dez IAs**, escolhidas por terminal e misturáveis na mesma equipe, em três níveis de integração:
   - **completa:** Claude Code e Codex CLI;
   - **recebem tarefas do Maestro:** Gemini CLI, Cursor CLI e Copilot CLI. O Maestro só entrega a tarefa depois que o terminal prova que se conectou a ele;
-  - **terminal livre:** OpenCode, Antigravity CLI, Kimi Code, Kiro CLI e Grok Build. Abrem na pasta do projeto, mas não são Maestro, vaga de time nem etapa de missão, e o papel não chega a elas.
+  - **terminal livre:** OpenCode, Kimi Code, Kiro CLI e Grok Build. Abrem na pasta do projeto, mas não são Maestro, vaga de time nem etapa de missão, e o papel não chega a elas.
 
   Em **Configurações > Suas IAs**, o botão **Testar integração** abre um terminal de teste e mostra se a IA se conectou de fato ao Maestro nesta máquina. Veja [docs/AGENTES.md](docs/AGENTES.md).
 - **Papéis e equipes**: Maestro, Construtor, Revisor e Batedor, cada um com o seu prompt; equipes prontas (Dupla, Squad, Squad de 6 e Construtor).

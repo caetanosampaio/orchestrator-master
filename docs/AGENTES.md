@@ -14,7 +14,7 @@ Nenhuma IA é obrigatória: basta **uma** das 10 instalada (o popup "Antes de co
 | Cursor CLI | `cursor-agent` (ou `agent`, se estiver numa pasta do Cursor) | 2 parcial | entrada fixa `forge-maestro` no `~/.cursor/mcp.json`, sem porta nem token (vêm de `FORGE_MCP_URL`/`FORGE_MCP_TOKEN`); só vagas de time que recebem tarefas |
 | Copilot CLI | `copilot` | 2 parcial | `--additional-mcp-config=@<pasta do pane>/mcp.json` (o token fica nesse arquivo) e `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` para o papel; só vagas de time |
 | OpenCode | `opencode` | 1 (terminal livre) | nenhuma |
-| Antigravity CLI | `agy` | 1 | nenhuma |
+| Antigravity CLI | `agy` | 2 parcial | recebe tarefas: uma entrada `forge-maestro` em `~/.gemini/config/mcp_config.json` roda a ponte `server/mcp-bridge.mjs` (não verificado com a CLI logada) |
 | Kimi Code | `kimi` | 1 | nenhuma |
 | Kiro CLI | `kiro-cli chat` | 1 | nenhuma |
 | Grok Build | `grok` | 1 | nenhuma (atenção: CLIs da comunidade também se chamam `grok`) |

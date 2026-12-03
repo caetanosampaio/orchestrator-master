@@ -169,12 +169,12 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
    * como livre). Ambiente sem arquivos (ex.: o endereço do MCP do Cursor) não precisa da pasta do pane.
    */
   let paneDirLocked = false;
-  function writePaneFiles(prov, id, { prompt, mcp: mcpArg }) {
+  function writePaneFiles(prov, id, { prompt, mcp: mcpArg, cwd }) {
     if (typeof prov.paneFiles !== 'function') return {};
     const done = (out) => ({ env: envOf(out), args: Array.isArray(out?.args) ? out.args.filter((a) => typeof a === 'string' && a && !/[\u0000-\u001f]/.test(a)) : [] });
     const d = paneDirOf(id);
     try {
-      if (typeof prov.prepare === 'function' && prov.prepare({ mcp: mcpArg, homeDir })?.ok !== true) return {};
+      if (typeof prov.prepare === 'function' && prov.prepare({ mcp: mcpArg, homeDir, node: hookNode, cwd })?.ok !== true) return {};
       const out = prov.paneFiles({ dir: d, prompt, mcp: mcpArg, node: hookNode, platform: process.platform }) ?? {};
       const files = out.files && typeof out.files === 'object' ? out.files : {};
       if (!Object.keys(files).length) return done(out);
@@ -497,7 +497,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     if (typeof trustFolders === 'function') { try { trustFolders({ provider: prov.id, cwd, configDir: dirOf(accountId) ?? null }); } catch { /* melhor esforço: a pergunta aparece normalmente */ } }
     const rolePrompt = extraPrompt ? `${ROLES[role].prompt} Instrucao do agente escolhido pelo usuario para este papel: ${extraPrompt}` : ROLES[role].prompt;
     const prompt = team?.instruction ? `${rolePrompt} Instrucao do time escolhido pelo usuario: ${team.instruction}` : rolePrompt; // a do time vem por último: vale para todas as vagas dele
-    const pf = writePaneFiles(prov, id, { prompt, mcp: mcpArg && mcpCfg?.token ? { ...mcpArg, token: mcpCfg.token } : mcpArg }); // o token só vai para quem grava o próprio arquivo (Copilot)
+    const pf = writePaneFiles(prov, id, { cwd, prompt, mcp: mcpArg && mcpCfg?.token ? { ...mcpArg, token: mcpCfg.token } : mcpArg }); // o token só vai para quem grava o próprio arquivo (Copilot)
     Object.assign(env, pf.env ?? {});
     const extraArgs = (pf.args ?? []).filter((a) => !cmd.viaShell || !/[&|<>^%"!()]/.test(a)); // wrapper .cmd: argumento com metacaractere ficaria fora (o pane abre sem a coordenação)
     // A coordenação CHEGOU à CLI? Credencial emitida e, para quem a recebe por arquivo do pane (Gemini, Cursor, Copilot), o ambiente ou os argumentos que apontam para ela.
