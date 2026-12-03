@@ -158,25 +158,52 @@
 .upd-job.run > .oc-note { color: var(--text); }
 .upd-log { margin: 0; padding: 10px 12px; max-height: 180px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface); color: var(--dim); font: 400 11.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }
 
-/* painel do GitHub: sobe acima do ícone, do mesmo tamanho e com o mesmo desenho do painel do ferreiro (smith.css) */
-.gh-pop { position: fixed; z-index: 60; box-sizing: border-box; display: flex; flex-direction: column; overflow: auto; padding: 14px 16px 12px; border-radius: 12px; background: var(--raise, #2a2a2a); color: inherit; box-shadow: var(--shadow-pop, 0 18px 48px -12px rgba(0, 0, 0, .6)); font-size: 12.5px; outline: none; }
-.gh-pop-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.gh { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
-.gh p, .gh .small { margin: 0; font-size: 12px; line-height: 1.45; }
-.gh-ok { display: flex; align-items: center; gap: 8px; }
-.gh-code { font-family: var(--mono, monospace); font-size: 22px !important; letter-spacing: .1em; user-select: all; }
-.gh-proj { align-self: stretch; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line, rgb(255 255 255 / .1)); padding-top: 10px; min-width: 0; }
-.gh-proj header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.gh-proj header > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gh-proj h3 { margin: 2px 0 0; font-size: 11px; font-weight: 600; opacity: .65; }
-.gh-branch { flex: none; font-family: var(--mono, monospace); font-size: 11px; padding: 1px 6px; border: 1px solid var(--line, rgb(255 255 255 / .15)); border-radius: 6px; }
-.gh-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
-.gh-stats li { display: flex; flex-direction: column; padding: 6px 8px; border: 1px solid var(--line, rgb(255 255 255 / .12)); border-radius: 8px; }
-.gh-stats b { font-size: 16px; } .gh-stats span { font-size: 10.5px; line-height: 1.25; opacity: .65; }
+/* painel do GitHub: sobe acima do ícone, do mesmo tamanho e na mesma linguagem do painel do ferreiro (smith.css) */
+.gh-pop { position: fixed; z-index: 60; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden auto; padding: 14px 14px 10px; border-radius: 12px; background: var(--raise, #2a2a2a); color: var(--dim, #a1a1a1); box-shadow: var(--shadow-pop, 0 18px 48px -12px rgba(0, 0, 0, .6)); font: 450 12px/1.4 var(--sans, system-ui); outline: none; animation: gm-in .16s var(--ease, ease) both; }
+.gh-pop b { color: var(--strong, #fff); font-weight: 560; }
+.gh-pop-h { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
+.gh-avatar { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgb(var(--tint, 255 255 255) / .08); color: var(--strong, #fff); }
+.gh-who { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.gh-who b { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.gh-who em { color: var(--faint, #858585); font-style: normal; font-size: 11px; }
+.gh-who em.ok { color: var(--ok-text, #4ade80); }
+.gh { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.gh p { margin: 0; }
+.gh > .btn, .gh > a.btn { align-self: stretch; justify-content: center; text-align: center; }
+.gh-note { color: var(--faint, #858585); font-size: 11.5px; }
+.gh-code { color: var(--strong, #fff); font: 600 22px var(--mono, monospace); letter-spacing: .1em; text-align: center; padding: 8px; border-radius: 8px; background: rgb(var(--tint, 255 255 255) / .05); user-select: all; }
+.gh-repo { display: flex; flex-direction: column; padding: 10px 11px; border-radius: 10px; background: rgb(var(--tint, 255 255 255) / .045); min-width: 0; }
+.gh-owner { color: var(--faint, #858585); font-size: 11px; }
+.gh-repo > b { overflow: hidden; font-size: 14px; letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
+.gh-repo p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; font-size: 11px; }
+.gh-branch { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: rgb(var(--tint, 255 255 255) / .08); color: var(--strong, #fff); font-family: var(--mono, monospace); font-size: 10.5px; }
+.gh-sync { display: inline-flex; align-items: center; gap: 5px; }
+.gh-sync i { width: 6px; height: 6px; border-radius: 50%; background: var(--st-work, #e3b341); }
+.gh-sync.ok i { background: var(--run, #22c55e); }
+.gh-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.gh-stats li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 0; }
+.gh-stats li + li { border-left: 1px solid var(--line, rgb(255 255 255 / .08)); }
+.gh-stats b { font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.gh-stats li:not(.pend) b { color: var(--faint, #858585); }
+.gh-stats li.pend b { color: var(--st-work, #e3b341); }
+.gh-stats span { color: var(--faint, #858585); font-size: 10.5px; }
+.gh-h { margin: 2px 0 -2px; padding-top: 10px; border-top: 1px solid var(--line, rgb(255 255 255 / .08)); color: var(--dim, #a1a1a1); font: 450 12px var(--sans, system-ui); }
 .gh-commits { margin: 0; padding: 0; list-style: none; }
-.gh-commits li { display: flex; flex-direction: column; gap: 1px; padding: 5px 0; border-bottom: 1px solid var(--line, rgb(255 255 255 / .08)); min-width: 0; }
-.gh-commits li:last-child { border-bottom: 0; }
-.gh-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-.gh-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; opacity: .6; }
-.gh-acts { display: flex; flex-wrap: wrap; gap: 6px; }
-.gh-acts .btn { padding: 5px 9px; font-size: 11px; }
+.gh-commits li { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 0 0 11px 16px; min-width: 0; }
+.gh-commits li::before { content: ''; position: absolute; left: 1px; top: 5px; width: 5px; height: 5px; border: 1px solid var(--faint, #858585); border-radius: 50%; background: var(--raise, #2a2a2a); }
+.gh-commits li::after { content: ''; position: absolute; left: 4px; top: 14px; bottom: 0; width: 1px; background: var(--line, rgb(255 255 255 / .1)); }
+.gh-commits li:first-child::before { border-color: var(--run, #22c55e); background: var(--run, #22c55e); }
+.gh-commits li:last-child { padding-bottom: 0; }
+.gh-commits li:last-child::after { display: none; }
+.gh-msg { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--strong, #fff); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.gh-meta { display: flex; align-items: center; gap: 7px; color: var(--faint, #858585); font-size: 10.5px; }
+.gh-meta code { margin-left: auto; padding: 0; background: none; font: 400 10.5px var(--mono, monospace); color: var(--faint, #858585); }
+.gh-tag { padding: 0 5px; border-radius: 4px; background: rgb(var(--tint, 255 255 255) / .08); color: var(--dim, #a1a1a1); font-style: normal; font-size: 10px; }
+.gh-tag.feat { background: rgba(34, 197, 94, .14); color: var(--ok-text, #4ade80); }
+.gh-tag.fix { background: rgba(227, 179, 65, .15); color: var(--st-work, #e3b341); }
+.gh-foot { display: flex; align-items: center; gap: 12px; padding-top: 9px; border-top: 1px solid var(--line, rgb(255 255 255 / .08)); }
+.gh-link { padding: 2px 0; border: 0; background: none; color: var(--dim, #a1a1a1); font: 450 11.5px var(--sans, system-ui); text-decoration: none; cursor: pointer; }
+.gh-link:hover { color: var(--strong, #fff); }
+.gh-link.quiet { margin-left: auto; color: var(--faint, #858585); }
+.gh-link.danger { color: #f87171; margin-right: 14px; }
+.gh-leave { display: flex; flex-direction: column; gap: 6px; padding-top: 9px; border-top: 1px solid var(--line, rgb(255 255 255 / .08)); }

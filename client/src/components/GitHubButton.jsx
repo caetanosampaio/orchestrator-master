@@ -8,27 +8,48 @@ import { Btn } from './ui.jsx';
 const MARK = 'M8 0a8 8 0 0 0-2.5 15.6c.4.07.55-.17.55-.38v-1.5c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.23 1.87.87 2.33.67.07-.52.28-.88.5-1.08-1.77-.2-3.64-.89-3.64-3.96 0-.87.31-1.59.83-2.15-.09-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.52.56.82 1.28.82 2.15 0 3.08-1.87 3.76-3.65 3.96.29.25.54.74.54 1.5v2.22c0 .21.15.46.55.38A8 8 0 0 0 8 0Z';
 const Mark = ({ size = 15 }) => <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d={MARK} /></svg>;
 
-const when = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+/** "agora", "há 12 min", "há 3 h", "ontem", "há 5 dias" ou a data. */
+function ago(iso) {
+  const t = new Date(iso).getTime(); if (Number.isNaN(t)) return '';
+  const min = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (min < 2) return 'agora';
+  if (min < 60) return `há ${min} min`;
+  if (min < 1440) return `há ${Math.round(min / 60)} h`;
+  const days = Math.round(min / 1440);
+  return days === 1 ? 'ontem' : days < 30 ? `há ${days} dias` : new Date(t).toLocaleDateString('pt-BR');
+}
+/** "feat(site): texto" vira a etiqueta "feat" e o texto. */
+const split = (subject) => { const m = /^(feat|fix|chore|docs|ci|test|refactor|style|perf|build)(?:\([^)]*\))?!?:\s*(.+)$/i.exec(subject); return m ? { tag: m[1].toLowerCase(), text: m[2] } : { tag: null, text: subject }; };
 
 /** O projeto do workspace aberto: repositório, branch, o que está pendente e os últimos commits. */
 function Project({ name, repo, project }) {
-  if (!project) return <p className="small dim">A pasta de <b>{name}</b> ainda não tem histórico do Git. Peça a um agente: “inicie o Git neste projeto”.</p>;
+  if (!project) return <p className="gh-note">A pasta de <b>{name}</b> ainda não tem histórico do Git. Peça a um agente: “inicie o Git neste projeto”.</p>;
+  const [owner, short] = repo ? repo.split('/') : [null, name];
+  const dirty = project.changed + project.added;
+  const sync = project.ahead > 0 ? `${project.ahead} a enviar` : project.ahead === 0 ? (dirty ? 'há mudanças sem commit' : 'tudo enviado') : 'branch só neste computador';
   const stats = [[project.changed, 'modificados'], [project.added, 'novos'], [project.ahead ?? '–', 'a enviar']];
   return (
-    <section className="gh-proj" aria-label={`Projeto ${name}`}>
-      <header>
-        {repo ? <a href={`https://github.com/${repo}`} target="_blank" rel="noreferrer">{repo}</a> : <b>{name}</b>}
-        {project.branch && <span className="gh-branch">{project.branch}</span>}
-      </header>
-      {!repo && <p className="small dim">Ainda não está ligado a um repositório do GitHub. Peça a um agente: “crie um repositório privado no GitHub para este projeto”.</p>}
-      <ul className="gh-stats">{stats.map(([n, label]) => <li key={label}><b>{n}</b><span>{label}</span></li>)}</ul>
-      <h3>Últimos commits</h3>
+    <>
+      <section className="gh-repo" aria-label={`Projeto ${name}`}>
+        {owner && <span className="gh-owner">{owner} /</span>}
+        <b title={repo ?? name}>{short}</b>
+        <p>
+          {project.branch && <span className="gh-branch"><Icon name="branch" size={11} />{project.branch}</span>}
+          <span className={`gh-sync${project.ahead === 0 && !dirty ? ' ok' : ' pend'}`}><i />{sync}</span>
+        </p>
+      </section>
+      {!repo && <p className="gh-note">Ainda não está ligado a um repositório do GitHub. Peça a um agente: “crie um repositório privado no GitHub para este projeto”.</p>}
+      <ul className="gh-stats">{stats.map(([n, label]) => <li key={label} className={n > 0 ? 'pend' : ''}><b>{n}</b><span>{label}</span></li>)}</ul>
+      <h3 className="gh-h">Últimos commits</h3>
       {project.commits.length ? (
-        <ol className="gh-commits">{project.commits.map((c) => (
-          <li key={c.hash}><span className="gh-msg" title={c.subject}>{c.subject}</span><span className="gh-meta"><code>{c.hash}</code> · {when(c.at)}</span></li>
-        ))}</ol>
-      ) : <p className="small dim">Nenhum commit ainda.</p>}
-    </section>
+        <ol className="gh-commits">{project.commits.map((c) => { const { tag, text } = split(c.subject); return (
+          <li key={c.hash} title={`${c.subject}\n${c.author}`}>
+            <span className="gh-msg">{text}</span>
+            <span className="gh-meta">{tag && <em className={`gh-tag ${tag}`}>{tag}</em>}<span>{ago(c.at)}</span><code>{c.hash}</code></span>
+          </li>
+        ); })}</ol>
+      ) : <p className="gh-note">Nenhum commit ainda.</p>}
+    </>
   );
 }
 
@@ -68,19 +89,25 @@ function GitHubPanel({ at, button, onClose, onDismiss, onOpenSettings }) {
 
   return (
     <section ref={box} className="gh-pop" role="dialog" aria-label="GitHub" tabIndex={-1} style={{ left: at.left, width: at.width, bottom: at.bottom, maxHeight: `calc(100vh - ${at.bottom + 12}px)` }}>
-      <header className="gh-pop-h"><b>GitHub</b><button type="button" className="fx-ibtn sm" onClick={onClose} aria-label="Fechar"><Icon name="close" size={13} /></button></header>
+      <header className="gh-pop-h">
+        <span className="gh-avatar"><Mark size={16} /></span>
+        <span className="gh-who"><b>{st?.account?.login ?? 'GitHub'}</b><em className={st?.account ? 'ok' : ''}>{st?.account ? 'conectado' : st ? 'não conectado' : 'verificando…'}</em></span><button type="button" className="fx-ibtn sm" onClick={onClose} aria-label="Fechar"><Icon name="close" size={13} /></button></header>
       <div className="gh">
         {!st && !err && <p className="dim" role="status">Verificando…</p>}
         {st && !st.git.installed && <><p>Primeiro falta o <b>Git</b> neste computador.</p><Btn kind="primary" type="button" onClick={() => { onClose(); onOpenSettings?.('git'); }}>Ver como instalar</Btn></>}
         {st?.git.installed && !st.cli.installed && <><p>Para conectar, instale o <b>GitHub CLI</b>, o programa oficial do GitHub. Depois volte aqui.</p><a className="btn primary" href="https://cli.github.com" target="_blank" rel="noreferrer">Baixar o GitHub CLI</a><Btn kind="quiet" type="button" onClick={load}>Verificar de novo</Btn></>}
         {st?.git.installed && st.cli.installed && st.account && (
           <>
-            <p className="gh-ok"><Mark size={18} /> <span>Conectado como <b>{st.account.login}</b></span></p>
-            <p className="dim small">Os agentes dos terminais usam esta conta para enviar código ao GitHub.</p>
-            {activeWorkspace ? <Project name={activeWorkspace.name} repo={st.repo} project={st.project} /> : <p className="small dim">Abra um workspace para ver os commits e os arquivos dele.</p>}
+            {activeWorkspace ? <Project name={activeWorkspace.name} repo={st.repo} project={st.project} /> : <p className="gh-note">Abra um workspace para ver os commits e os arquivos dele.</p>}
             {leaving
-              ? <><p className="small">Desconectar vale para o computador todo, não só para o FORGE.</p><Btn type="button" disabled={busy} onClick={() => act('/api/github/disconnect')}>Desconectar mesmo</Btn><Btn kind="quiet" type="button" onClick={() => setLeaving(false)}>Cancelar</Btn></>
-              : <div className="gh-acts"><Btn type="button" onClick={load}>Atualizar dados</Btn><Btn kind="quiet" type="button" onClick={() => setLeaving(true)}>Desconectar</Btn></div>}
+              ? <div className="gh-leave"><p className="gh-note">Desconectar vale para o computador todo, não só para o FORGE.</p><div><button type="button" className="gh-link danger" disabled={busy} onClick={() => act('/api/github/disconnect')}>Desconectar mesmo</button><button type="button" className="gh-link" onClick={() => setLeaving(false)}>Cancelar</button></div></div>
+              : (
+                <footer className="gh-foot">
+                  {st.repo && <a className="gh-link" href={`https://github.com/${st.repo}`} target="_blank" rel="noreferrer">Abrir no GitHub</a>}
+                  <button type="button" className="gh-link" onClick={load}>Atualizar</button>
+                  <button type="button" className="gh-link quiet" onClick={() => setLeaving(true)}>Desconectar</button>
+                </footer>
+              )}
           </>
         )}
         {st?.git.installed && st.cli.installed && !st.account && (waiting ? (
