@@ -42,12 +42,12 @@ export default function AgentRequests({ sessionId }) {
     })}
     {tasks.map((t) => (
       <section key={t.id} className="ch-req ch-agents" aria-label="Pedido para enviar uma tarefa">
-        <h4>Enviar esta tarefa a {t.toTitle}?</h4>
+        <h4>{t.join ? `Colocar ${t.toTitle} no time como ${ROLE[t.join] || t.join} e enviar esta tarefa?` : `Enviar esta tarefa a ${t.toTitle}?`}</h4>
         <p className="ch-task"><Literal text={t.text} /></p>
         {t.note && <p className="ch-note">{t.note}</p>}
         <div className="ch-acts">
-          <button type="button" className="btn primary" disabled={busy === t.id} onClick={() => run(t.id, `/api/maestro/tasks/${t.id}/approve`)}>Enviar</button>
-          <button type="button" className="btn" disabled={busy === t.id} onClick={() => run(t.id, `/api/maestro/tasks/${t.id}/reject`)}>Não enviar</button>
+          <button type="button" className="btn primary" disabled={busy === t.id} onClick={() => run(t.id, `/api/maestro/tasks/${t.id}/approve`)}>{t.join ? 'Permitir' : 'Enviar'}</button>
+          <button type="button" className="btn" disabled={busy === t.id} onClick={() => run(t.id, `/api/maestro/tasks/${t.id}/reject`)}>{t.join ? 'Negar' : 'Não enviar'}</button>
         </div>
       </section>
     ))}

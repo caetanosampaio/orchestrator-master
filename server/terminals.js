@@ -56,6 +56,8 @@ export const ROLES = Object.freeze({
   planner: { label: 'Planejador', color: '#f59e0b', prompt: 'Voce e o PLANEJADOR de missoes do FORGE. Converse com o usuario para entender o objetivo, leia o projeto (sem editar arquivos nem rodar comandos que alterem algo), consulte mission_options e proponha a missao com propose_mission, ferramentas do servidor MCP do FORGE: etapas pequenas e verificaveis, papel certo para cada uma (Construtor edita; Revisor revisa; Batedor investiga), dependencias so quando uma etapa precisa do resultado de outra, paralelo quando forem independentes, modelo/esforco proporcional a dificuldade (leve para tarefas simples, forte so para as dificeis). Cada prompt de etapa diz o resultado esperado e como saber que terminou. Se a validacao recusar, corrija e envie de novo. Nao inicie a missao: o usuario revisa e cria.' },
 });
 export const roleIds = () => Object.keys(ROLES);
+/** Funções que um terminal livre pode assumir ao entrar num time (setTeamRole). */
+export const JOIN_ROLES = Object.freeze(['builder', 'reviewer', 'scout']);
 /** Papéis que entram em vagas de time (team-templates.js) e no seletor de papel do Cockpit (`team` em GET /api/terminals > roles). O planejador fica de fora: só abre por POST /api/flows/briefing. */
 export const TEAM_ROLES = Object.freeze(roleIds().filter((r) => r !== 'planner' && r !== 'assistant'));
 /** Papéis SOMENTE LEITURA de verdade (decidido aqui, nunca pelo cliente): o provedor recebe `readOnly` e bloqueia edição na própria CLI (Claude: --disallowedTools; Codex: sandbox read-only). */
@@ -88,7 +90,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
   // tarefas às IAs não verificadas); 'waiting' = recebeu a credencial e ainda não falou com o Maestro; null = sem coordenação (IA de terminal livre) ou o terminal já acabou.
   const maestroLink = (s) => { if (s.status !== 'running' || s.usesMcp !== true) return null; try { return mcp?.connected?.(s.id) === true ? 'connected' : 'waiting'; } catch { return 'waiting'; } };
   const describe = (s) => describeNamed(s, safeUsage(s));
-  const describeNamed = (s, use) => (transcriptNames(s), { id: s.id, role: s.role, provider: s.provider ?? provider.id, providerLabel: provOf(s.provider).label, roleLabel: ROLES[s.role]?.label ?? s.role, color: ROLES[s.role]?.color ?? null, title: s.title, workspaceId: s.workspaceId, topicId: s.topicId ?? null, cwd: s.cwd, worktreeId: s.worktreeId, branch: branchOf(s.worktreeId), recordId: s.recordId ?? null, accountId: s.accountId ?? null, model: s.model ?? null, effort: s.effort ?? null, fullAccess: s.fullAccess === true,
+  const describeNamed = (s, use) => (transcriptNames(s), { id: s.id, role: s.role, joined: s.joined === true, provider: s.provider ?? provider.id, providerLabel: provOf(s.provider).label, roleLabel: ROLES[s.role]?.label ?? s.role, color: ROLES[s.role]?.color ?? null, title: s.title, workspaceId: s.workspaceId, topicId: s.topicId ?? null, cwd: s.cwd, worktreeId: s.worktreeId, branch: branchOf(s.worktreeId), recordId: s.recordId ?? null, accountId: s.accountId ?? null, model: s.model ?? null, effort: s.effort ?? null, fullAccess: s.fullAccess === true,
     usage: use, status: s.status, pid: s.pid, cols: s.cols, rows: s.rows, startedAt: s.startedAt, endedAt: s.endedAt, exitCode: s.exitCode, lastOutputAt: s.lastOutputAt, bytes: s.bytes, agent: s.status === 'running' ? safeAgent(s) : null, squadId: s.squadKey ?? null,
     skills: [...(s.skills ?? [])], templateId: s.templateId ?? null, slotIndex: s.slotIndex ?? null, maestro: maestroLink(s), view: viewOf(s.view), chat: chatOf(s), permission: s.permission ?? 'default' }); // skills EFETIVAS do pane (o que o plugin dele recebeu; [] no Codex) e o time/vaga de onde ele veio
   /**
@@ -334,7 +336,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     return { wt: r };
   }
   /** Panes que editam (qualquer provedor) vivos no workspace + criações em curso. */
-  const editorsIn = (wsId) => live().filter((x) => x.workspaceId === wsId && ROLES[x.role]?.edits === true).length + (editorsHeld.get(wsId) ?? 0);
+  const editorsIn = (wsId) => live().filter((x) => x.workspaceId === wsId && (x.joined === true || ROLES[x.role]?.edits === true)).length + (editorsHeld.get(wsId) ?? 0);
   /** Tópico (db.topics, criado por topics.js): null/ausente = Geral. Só vale se existir, não estiver arquivado e pertencer ao MESMO espaço de trabalho da sessão. */
   function checkTopic(topicId, ws) {
     if (topicId === undefined || topicId === null) return { ok: true, topicId: null };
@@ -650,6 +652,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     const pmode = pm ?? pinned;
     const team = teamForRecord(rec); // skills da vaga e instrução do time recalculadas agora (o plugin não faz parte da sessão gravada)
     const launched = launch({ view: viewOf(rec.view), permission: pmode ?? (modesOf(prov).includes(rec.permission) && rec.permission !== 'bypass' ? rec.permission : 'default'), ...(pmode ? { switchPermission: true, permissionSource: 'escolha do usuário na conversa' } : {}), prov, id: uid('term'), ws: again.ws, role: rec.role, ...restoredName(rec), cwd: again.cwd, wt: again.wt, cols, rows, claudeSessionId, mode: reopen ? 'new' : fork ? 'fork' : 'resume', accountId: accounts ? accOf(rec) : null,...(reopen ? tolerantChoice(prov.id, rec) : {}), ...(choice && !reopen && !fork ? choice : !reopen && !fork && rec.modelPinned === true && prov.capabilities?.modelOnResume === true ? tolerantChoice(prov.id, rec) : {}), fullAccess: pm ? pm === 'bypass' : keepFull, team, topicId: checkTopic(rec.topicId, again.ws).topicId ?? null, rec, cmd, pty, squadKey: again.wt && !again.wt.flow ? ([...sessions.values()].find((x) => x.status === 'running' && x.worktreeId === again.wt.id)?.squadKey ?? uid('sq')) : null }); // tópico sumido/arquivado/de outro workspace: a sessão volta para Geral (null), sem bloquear a retomada
+    if (launched.ok && JOIN_ROLES.includes(rec.teamRole)) { const joined = setTeamRole(launched.session.id, rec.teamRole, { restoring: true }); if (joined.ok) launched.session = joined.session; }
     if (reopen && launched.ok) { rec.supersededBy = launched.session.recordId; persistLoose(); }
     // troca pelo chat: grava a escolha e a FIXA (modelPinned) para as próximas retomadas desta conversa. Sem a marca, a retomada segue como sempre (a CLI herda o modelo da sessão,
     // inclusive um /model digitado no terminal); só quem trocou pelo chat volta com a escolha dele
@@ -849,6 +852,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
   function setView(id, view) {
     const s = get(id); if (!s) return fail(404, 'Terminal não encontrado.');
     if (!VIEWS.includes(view)) return fail(400, 'view deve ser "chat" ou "terminal".', { code: 'view_invalid' });
+    if (view === 'chat' && s.joined === true) return fail(409, 'Saia do time antes de ver este terminal como chat.', { code: 'chat_unavailable' });
     const rec = s.recordId ? records().find((x) => x && x.id === s.recordId) : null;
     if (view === 'chat' && chatOf(s) !== 'full') return fail(409, provOf(s.provider).capabilities?.chat === true ? 'Este terminal é de uma missão e fica no modo terminal.' : 'Esta IA ainda não tem chat no FORGE.', { code: 'chat_unavailable' });
     const prev = s.view, had = rec?.view;
@@ -875,11 +879,35 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
       const { id: _i, resumes: _r, lastResumedAt: _l, forkedFrom: _f, supersededBy: _s, interruptedAt: _x, closedReason: _c, unconfirmedExit: _u, ...base } = rec;
       const nrec = { ...base, id: uid('ses'), claudeSessionId: sid, title: s.title, titleSource: s.titleSource, state: 'running', startedAt: s.sessionSince, endedAt: null, exitCode: null, resumes: 0, forkedFrom: null };
       Object.assign(rec, { state: 'exited', endedAt: s.sessionSince, exitCode: null, closedReason: 'exit', clearedTo: nrec.id });
+      delete rec.teamRole; // a marca do time segue com a conversa nova
       list.push(nrec); trimRecords(list, rec); s.recordId = nrec.id; persistLoose();
       try { onEnd?.(rec); } catch { /* informativo */ }
     }
     if (!keep && typeof body?.prompt === 'string') nameFrom(s, body.prompt, 'input'); // a 1ª mensagem da conversa nova (o texto já foi digitado antes do aviso chegar)
     return true;
+  }
+  /**
+   * Terminal livre no time do workspace (e de volta). Muda só a função EM USO: o processo, as permissões e o registro (`role` continua assistant) ficam como estão, e a
+   * retomada abre o mesmo terminal livre e o devolve ao time. Quem chama é o usuário (botão) ou o servidor depois que ele aprovou o pedido do Maestro. `role` null = sair.
+   */
+  function setTeamRole(id, role, { announce = false, restoring = false } = {}) {
+    const s = get(id); if (!s || s.status !== 'running') return fail(404, 'Terminal não encontrado ou já encerrado.');
+    if (role === null) { if (s.joined !== true) return fail(409, 'Este terminal não está num time.'); }
+    else {
+      if (!JOIN_ROLES.includes(role)) return fail(400, `Função inválida. Use uma destas: ${JOIN_ROLES.join(', ')}.`);
+      if (s.role !== 'assistant' || viewOf(s.view) === 'chat') return fail(409, 'Só um terminal livre pode entrar num time.');
+      if (s.usesMcp !== true || (!restoring && mcp?.connected?.(id) !== true)) return fail(409, 'A IA deste terminal não conversa com o Maestro: ela não teria como avisar quando terminasse.');
+      if (!restoring && !live().some((x) => x !== s && x.workspaceId === s.workspaceId && x.role === 'maestro')) return fail(409, 'Não há um Maestro rodando neste workspace.');
+    }
+    const rec = s.recordId ? records().find((x) => x && x.id === s.recordId) : null, before = { role: s.role, joined: s.joined, saved: rec?.teamRole };
+    s.role = role ?? 'assistant'; s.joined = role !== null;
+    if (rec) { if (role) rec.teamRole = role; else delete rec.teamRole; }
+    try { persistStrict(); } catch (e) {
+      s.role = before.role; s.joined = before.joined; if (rec) { if (before.saved) rec.teamRole = before.saved; else delete rec.teamRole; }
+      return fail(503, `Não foi possível gravar a mudança (${e?.code || e?.message || 'erro'}); nada foi alterado.`);
+    }
+    try { mcp?.setRole?.(id, s.role); if (role === null) mcp?.dropTasks?.(id); if (announce) mcp?.announceTeam?.(id); } catch { /* o aviso é um extra */ }
+    return { ok: true, status: 200, session: describe(s) };
   }
   function noteHook(id, event) { const s = get(id), state = event === 'PostToolUseFailure' ? 'running' : Object.hasOwn(EVENT_STATE, event) ? EVENT_STATE[event] : null; if (s && s.status === 'running' && state) s.hookState = { state, event, at: now() }; }
   function killAllSync() { for (const s of live()) kill(s, 'shutdown'); }
@@ -892,7 +920,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     for (const id of [ws?.provider, readUi(db).provider]) if (typeof id === 'string' && isProvider(id)) { try { if (cmdOf(provOf(id))) return id; } catch { /* tenta a próxima */ } }
     return provider.id;
   }
-  return { defaultProvider, bypassAvailable: () => allowBypass() === true, create, resume, switchModel, recordInfo, chatPane, announceChat, setView, noteHook, adoptSession, history, write, resize, readOutput, peek, close, subscribe, subscribeAll, killAllSync, get: (id) => { const s = get(id); return s ? describe(s) : null; }, list: () => [...sessions.values()].map(describe), count: () => live().length, usesAccount: (accountId) => typeof accountId === 'string' && (live().some((x) => x.accountId === accountId) || [...lingering.values()].some((l) => l.accountId === accountId)), roles: () => roleIds().map((k) => ({ id: k, label: ROLES[k].label, color: ROLES[k].color, edits: ROLES[k].edits === true, team: TEAM_ROLES.includes(k) })), providers: () => providerIdsList().map((id) => { const p = provOf(id); let ok = false; try { ok = !!cmdOf(p); } catch { ok = false; } return { id: p.id, label: p.label, available: ok, capabilities: { resume: can(p, 'resume'), plugins: can(p, 'plugins'), mcp: can(p, 'mcp'), readOnly: can(p, 'readOnly'), ...(p.capabilities?.chat === true ? { chat: true } : {}), ...(p.capabilities?.modelOnResume === true ? { modelOnResume: true } : {}), ...Object.fromEntries(['mcpVerified', 'planner', 'state', 'rolePrompt'].filter((k) => p.capabilities?.[k] === false).map((k) => [k, false])) }, ...(typeof p.install === 'string' ? { install: p.install } : {}), ...(typeof p.permissionsNote === 'string' ? { note: p.permissionsNote } : {}) }; }) };
+  return { setTeamRole, defaultProvider, bypassAvailable: () => allowBypass() === true, create, resume, switchModel, recordInfo, chatPane, announceChat, setView, noteHook, adoptSession, history, write, resize, readOutput, peek, close, subscribe, subscribeAll, killAllSync, get: (id) => { const s = get(id); return s ? describe(s) : null; }, list: () => [...sessions.values()].map(describe), count: () => live().length, usesAccount: (accountId) => typeof accountId === 'string' && (live().some((x) => x.accountId === accountId) || [...lingering.values()].some((l) => l.accountId === accountId)), roles: () => roleIds().map((k) => ({ id: k, label: ROLES[k].label, color: ROLES[k].color, edits: ROLES[k].edits === true, team: TEAM_ROLES.includes(k) })), providers: () => providerIdsList().map((id) => { const p = provOf(id); let ok = false; try { ok = !!cmdOf(p); } catch { ok = false; } return { id: p.id, label: p.label, available: ok, capabilities: { resume: can(p, 'resume'), plugins: can(p, 'plugins'), mcp: can(p, 'mcp'), readOnly: can(p, 'readOnly'), ...(p.capabilities?.chat === true ? { chat: true } : {}), ...(p.capabilities?.modelOnResume === true ? { modelOnResume: true } : {}), ...Object.fromEntries(['mcpVerified', 'planner', 'state', 'rolePrompt'].filter((k) => p.capabilities?.[k] === false).map((k) => [k, false])) }, ...(typeof p.install === 'string' ? { install: p.install } : {}), ...(typeof p.permissionsNote === 'string' ? { note: p.permissionsNote } : {}) }; }) };
 }
 
 export function setupTerminals(app, { manager }) {
@@ -921,6 +949,7 @@ export function setupTerminals(app, { manager }) {
   app.get('/api/terminals/history', (req, res) => res.json({ sessions: manager.history() }));
   // Retomada: campos mapeados um a um e SEM o 2º parâmetro (`audited` é só do runner de missões, depois de conferir a cópia da etapa)
   app.post('/api/terminals/resume', asyncRoute(async (req, res) => { const b = body(req); out(res, await manager.resume({ recordId: typeof b.recordId === 'string' ? b.recordId : '', fork: b.fork === true, reopen: b.reopen === true, cols: b.cols, rows: b.rows, acknowledgeProjectConfig: b.acknowledgeProjectConfig === true }), (r) => ({ session: r.session })); }));
+  app.post('/api/terminals/:id/team', (req, res) => out(res, manager.setTeamRole(req.params.id, body(req).role ?? null, { announce: true }), (r) => ({ session: r.session })));
   app.post('/api/terminals/:id/input', (req, res) => out(res, manager.write(req.params.id, body(req).data)));
   app.post('/api/terminals/:id/resize', (req, res) => out(res, manager.resize(req.params.id, body(req).cols, body(req).rows), (r) => ({ session: r.session })));
   app.post('/api/terminals/:id/close', (req, res) => out(res, manager.close(req.params.id), (r) => ({ closed: r.closed, wasRunning: r.wasRunning, worktreeId: r.worktreeId, stillAlive: r.stillAlive === true })));

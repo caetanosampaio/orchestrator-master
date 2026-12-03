@@ -40,8 +40,29 @@ const FONT_FAMILY = "'Geist Mono Variable', 'Geist Mono', 'Cascadia Mono', Conso
 const STATE_LABEL = { working: 'executando', idle: 'ocioso', done: 'concluído', waiting: 'aguardando', exited: 'encerrado', failed: 'falhou', boot: 'iniciando' };
 
 /** Um pane = um terminal xterm ligado ao PTY do servidor: saída por SSE, entrada e tamanho por POST (nunca WebSocket: passa pela checagem de Host/Origin). */
+const JOIN_CHOICES = [['builder', 'Construtor'], ['reviewer', 'Revisor'], ['scout', 'Batedor']];
+/** Terminal livre num workspace com Maestro: um clique põe no time; quem entrou pode sair. */
+function TeamSwitch({ session, sessions, notify, reload }) {
+  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
+  const hasLead = sessions.some((x) => x.id !== session.id && x.workspaceId === session.workspaceId && x.status === 'running' && x.role === 'maestro');
+  const canJoin = session.role === 'assistant' && session.maestro === 'connected' && hasLead;
+  if (!canJoin && !session.joined) return null;
+  const set = async (role) => {
+    setBusy(true);
+    try { await api.post(`/api/terminals/${session.id}/team`, { role }); setOpen(false); await reload(); } catch (e) { notify(e.message, 'error'); } finally { setBusy(false); }
+  };
+  if (session.joined) return <button type="button" className="fx-chip fx-join" disabled={busy} onClick={() => set(null)} title="Volta a ser um terminal livre">Sair do time</button>;
+  if (!open) return <button type="button" className="fx-chip fx-join" onClick={() => setOpen(true)} title="O Maestro passa a poder mandar tarefas a este terminal">Entrar no time</button>;
+  return (
+    <span className="fx-joinset" role="group" aria-label="Entrar no time como" onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}>
+      {JOIN_CHOICES.map(([id, name]) => <button key={id} type="button" className="fx-chip fx-join" disabled={busy} onClick={() => set(id)}>{name}</button>)}
+      <button type="button" className="fx-chip fx-join" onClick={() => setOpen(false)} aria-label="Cancelar">✕</button>
+    </span>
+  );
+}
+
 export function TerminalPane({ session, role, state, waiting, maximized, fontSize, stream, onClose, onMaximize, onFocus, onView = null, chatMode = false, visible = true, bare = false, switchOptions = null, onMenu = null }) { // onMenu(e): botão direito no cabeçalho = as ações deste terminal; // onView: troca Chat | Terminal (só na grade; os terminais de missão não têm)
-  const { noteInteraction, notify, accounts, maestro } = useStore();
+  const { noteInteraction, notify, accounts, maestro, terminals, loadTerminals } = useStore();
   const accTag = paneAccountTag(session, accounts); // só quando o provider do terminal tem mais de uma conta
   const hostRef = useRef(null), termRef = useRef(null), fitRef = useRef(null);
   const id = session.id, running = session.status === 'running';
@@ -182,6 +203,7 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
         {isLead && <span className="fx-chip fx-lead" title="Este terminal é o Maestro: ele distribui tarefas aos outros">Maestro</span>}
         <button type="button" className="fx-chip fx-tid" title={`ID do terminal: ${id}
 Clique para copiar`} aria-label={`Copiar o ID do terminal ${sid}`} onClick={() => navigator.clipboard?.writeText(id).then(() => notify(`ID ${id} copiado.`), () => notify('Não foi possível copiar o ID.', 'error'))}>{sid}</button>
+        {running && !asChat && <TeamSwitch session={session} sessions={terminals?.sessions ?? []} notify={notify} reload={loadTerminals} />}
         <span className="fx-pmeta">{(asChat ? [label] : [label, session.model, elapsed(session.startedAt)]).filter(Boolean).join(' · ')}</span>
         {waiting?.length > 0 && <span className="fx-chip warn fx-pwait" role="status" title={waitTitle}>{waiting.length > 1 ? `${waiting.length} tarefas aguardando você` : waitText ? `Aguardando você: ${waitText}` : 'Aguardando você'}</span>}
         <span className="oc-pgrow" />

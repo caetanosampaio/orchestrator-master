@@ -768,3 +768,8 @@ html[data-motion="reduced"] .fx-app .set-page *, html[data-motion="reduced"] .fx
   .fx-app .set-body { padding: 24px 16px 56px; }
   .fx-app .set-tab[aria-selected="true"]::before { display: none; }
 }
+/* terminal livre entrando no time */
+.fx-join { border: 0; cursor: pointer; font-family: var(--sans); }
+.fx-join:hover { background: rgb(var(--tint) / .14); color: var(--strong); }
+.fx-join:disabled { opacity: .5; cursor: default; }
+.fx-joinset { display: inline-flex; gap: 4px; flex: none; }

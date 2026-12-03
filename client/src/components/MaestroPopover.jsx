@@ -58,8 +58,8 @@ export default function MaestroPopover({ onOpenSettings }) {
             </li>))}</ul>}
           {pending.length > 0 && <ul className="mp-list" aria-label="Tarefas aguardando aprovação">{pending.map((t) => (
             <li key={t.id} className="mp-item" title="Confira o terminal de destino antes de aprovar: o Enter enviado com a tarefa também confirma qualquer pergunta que ele esteja mostrando.">
-              <div className="mp-txt"><b>Para {t.toTitle}</b>{t.note && <span className="dim small"> · {t.note}</span>}<div className="mp-task">{t.text}</div></div>
-              <div className="mp-act"><Btn kind="primary" disabled={busy} onClick={() => run(() => api.post(`/api/maestro/tasks/${t.id}/approve`))}>Aprovar e enviar</Btn><Btn disabled={busy} onClick={() => run(() => api.post(`/api/maestro/tasks/${t.id}/reject`))}>Recusar</Btn></div>
+              <div className="mp-txt"><b>{t.join ? `Colocar ${t.toTitle} no time (${{ builder: 'Construtor', reviewer: 'Revisor', scout: 'Batedor' }[t.join]}) e enviar` : `Para ${t.toTitle}`}</b>{t.note && <span className="dim small"> · {t.note}</span>}<div className="mp-task">{t.text}</div></div>
+              <div className="mp-act"><Btn kind="primary" disabled={busy} onClick={() => run(() => api.post(`/api/maestro/tasks/${t.id}/approve`))}>{t.join ? 'Permitir' : 'Aprovar e enviar'}</Btn><Btn disabled={busy} onClick={() => run(() => api.post(`/api/maestro/tasks/${t.id}/reject`))}>Recusar</Btn></div>
             </li>))}</ul>}
           <button type="button" className="mpo-fold" onClick={() => setTl(!tl)} aria-expanded={tl} aria-controls="mpo-tl">{tl ? '▾' : '▸'} Linha do tempo <span className="dim">{rows.length}</span></button>
           {tl && <ol id="mpo-tl" className="mp-tl" aria-label="Linha do tempo do Maestro">
