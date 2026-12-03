@@ -39,7 +39,7 @@ if (process.platform === 'win32') {
 } else { // macOS/Linux: bin/node + lib/node_modules/npm (o servidor procura o npm nos dois layouts)
   fs.mkdirSync(path.join(NODE, 'bin'), { recursive: true }); fs.mkdirSync(path.join(NODE, 'lib', 'node_modules'), { recursive: true });
   fs.copyFileSync(process.execPath, path.join(NODE, 'bin', 'node')); fs.chmodSync(path.join(NODE, 'bin', 'node'), 0o755);
-  fs.cpSync(path.join(path.dirname(process.execPath), '..', 'lib', 'node_modules', 'npm'), path.join(NODE, 'lib', 'node_modules', 'npm'), { recursive: true });
+  fs.cpSync(path.join(path.dirname(process.execPath), "..", "lib", "node_modules", "npm"), path.join(NODE, "lib", "node_modules", "npm"), { recursive: true, verbatimSymlinks: true });
 }
 
 // De onde veio este pacote (Configurações > Atualização): versão, commit e o repositório local que o montou, para o app saber se há código novo e onde rodar o `enviar`.

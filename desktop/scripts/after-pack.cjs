@@ -9,7 +9,7 @@ exports.default = async function afterPack(context) {
   const nodeMods = mac ? ['node', 'lib', 'node_modules'] : ['node', 'node_modules']; // macOS: layout oficial do Node (bin/node + lib/node_modules/npm)
   for (const [from, to] of [[path.join(stage, 'orchestrator', 'node_modules'), path.join(res, 'orchestrator', 'node_modules')], [path.join(stage, ...nodeMods), path.join(res, ...nodeMods)]]) {
     if (!fs.existsSync(from)) throw new Error(`stage incompleto: ${from} (rode "npm run stage")`);
-    fs.cpSync(from, to, { recursive: true });
+    fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true }); // sem isto, os atalhos relativos de node_modules/.bin viram caminhos da máquina que montou (o codesign recusa e o app quebra no Mac do usuário)
   }
   if (mac) { // o node-pty publica o spawn-helper sem bit de execução; sem ele nenhum terminal (PTY) abre
     const pre = path.join(res, 'orchestrator', 'node_modules', 'node-pty', 'prebuilds');
