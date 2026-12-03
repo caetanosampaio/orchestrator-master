@@ -67,7 +67,7 @@ export function sessionGrant(suggestions, { cwd = null, tool = '' } = {}) {
 }
 
 /** `paneOf(terminalId)` -> { id, status, claudeSessionId, view, cwd, chat } ou null. `onChange(terminalId)` avisa a tela. */
-export function createApprovals({ paneOf, enabled = () => true, now = () => new Date().toISOString(), onChange = () => {}, onEvent = () => {} } = {}) {
+export function createApprovals({ paneOf, enabled = () => true, now = () => new Date().toISOString(), onChange = () => {}, onEvent = () => {}, onSession = () => {} } = {}) {
   const byTerminal = new Map(); // terminalId -> { hash }
   const open = new Map();       // reqId -> pedido
   const closed = new Map();     // reqId -> terminalId dos últimos que saíram (409 em vez de 404: "já foi respondido ou retirado")
@@ -100,7 +100,13 @@ export function createApprovals({ paneOf, enabled = () => true, now = () => new 
     const terminalId = terminalOf(req.headers.authorization); if (!terminalId) return res.status(401).end();
     const b = req.body, pane = paneOf(terminalId);
     if (!isObj(b) || !pane || pane.status !== 'running') return res.status(204).end();
-    if (b.session_id !== pane.claudeSessionId) { if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(b.session_id)) && !strayed.has(terminalId)) { strayed.add(terminalId); release(terminalId); onChange(terminalId); } return res.status(204).end(); } // nunca adota o id novo
+    if (b.session_id !== pane.claudeSessionId) {
+      const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(b.session_id));
+      if (uuid && !strayed.has(terminalId)) { strayed.add(terminalId); release(terminalId); onChange(terminalId); } // o CHAT nunca adota o id novo: segue sem digitar nem mostrar cartões
+      // o TERMINAL sim (consumo, registro, nome): o token prova que o aviso veio deste pane; só o fluxo principal (sem agent_id) e com o evento de quem já está na conversa nova
+      if (uuid && typeof b.agent_id !== 'string' && ['UserPromptSubmit', 'Stop', 'StopFailure', 'PostToolUse', 'PostToolUseFailure'].includes(String(b.hook_event_name))) { try { onSession(terminalId, b.session_id, b); } catch { /* informativo */ } }
+      return res.status(204).end();
+    }
     const ev = String(b.hook_event_name ?? '');
     if (ev !== 'PermissionRequest') {
       res.status(204).end();

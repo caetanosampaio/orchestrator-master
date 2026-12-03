@@ -148,7 +148,7 @@ export const claudeProvider = Object.freeze({
   account: claudeAccount, // contrato de conta (providers/index.js > accountSpecOf)
   notFoundMessage: 'Claude Code não foi encontrado no PATH.',
   // O que a CLI sabe fazer; o terminals.js só liga o recurso quando o provedor declara a capacidade.
-  capabilities: Object.freeze({ resume: true, fork: true, hooks: true, plugins: true, accounts: true, transcript: true, statusLine: true, chat: true, modelOnResume: true }), // chat: transcript legível + pedidos por hook (docs/chat-spec.md); provedor sem a chave não tem chat
+  capabilities: Object.freeze({ resume: true, fork: true, hooks: true, plugins: true, accounts: true, transcript: true, statusLine: true, chat: true, modelOnResume: true, oscTitle: true }), // chat: transcript legível + pedidos por hook (docs/chat-spec.md); provedor sem a chave não tem chat
   mcpTransport: 'file', // credencial do Maestro em arquivo (--mcp-config)
   // Variáveis acrescentadas ao ambiente do pane (só se o ambiente ainda não define a variável: quem quiser outro valor exporta antes). CLAUDE_CODE_NO_FLICKER=1 liga o renderer em tela cheia
   // (alt-screen, preenche o terminal). Sem isto o Claude Code o DESLIGA SOZINHO na máquina quando um lançamento "não terminou de iniciar" (acontece quando o servidor reinicia e mata os panes

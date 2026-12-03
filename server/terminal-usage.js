@@ -51,7 +51,7 @@ export function createUsageReader({ configDir = claudeConfigDir(), pricesFile = 
 
   function ingest(st) {
     let size; try { size = fs.statSync(st.file).size; } catch { return; }
-    if (size < st.offset) { st.offset = 0; st.pending = ''; st.byMsg.clear(); } // arquivo recomeçou
+    if (size < st.offset) { st.offset = 0; st.pending = ''; st.byMsg.clear(); st.aiTitle = null; st.customTitle = null; } // arquivo recomeçou
     if (size === st.offset) return;
     const len = Math.min(size - st.offset, MAX_READ), buf = Buffer.alloc(len);
     let fd; try { fd = fs.openSync(st.file, 'r'); fs.readSync(fd, buf, 0, len, st.offset); } catch { return; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* já fechado */ } }
@@ -60,6 +60,12 @@ export function createUsageReader({ configDir = claudeConfigDir(), pricesFile = 
     st.pending = cut < 0 ? text : text.slice(cut + 1); // a última linha pode estar incompleta: fica para a próxima leitura
     if (cut < 0) return;
     for (const line of text.slice(0, cut).split('\n')) {
+      if (line.includes('-title"')) { // nomes da conversa (terminal-titles.js): o ai-title que o Claude Code gera e o custom-title do --name ou de um /rename
+        let o; try { o = JSON.parse(line); } catch { continue; }
+        if (o?.type === 'ai-title' && typeof o.aiTitle === 'string') st.aiTitle = o.aiTitle.slice(0, 400);
+        else if (o?.type === 'custom-title' && typeof o.customTitle === 'string') st.customTitle = o.customTitle.slice(0, 400);
+        if (o?.type === 'ai-title' || o?.type === 'custom-title') continue;
+      }
       if (!line.includes('"usage"')) continue;
       let o; try { o = JSON.parse(line); } catch { continue; }
       const m = o?.message, u = m?.usage;
@@ -110,5 +116,7 @@ export function createUsageReader({ configDir = claudeConfigDir(), pricesFile = 
     }
     return out;
   }
-  return { read, has: (sessionId, dir) => typeof sessionId === 'string' && UUID.test(sessionId) && locate(sessionId, dir) !== null, present, forget: (sessionId) => { misses.delete(sessionId); return files.delete(sessionId); } };
+  /** Nomes que o transcript JÁ lido por read() traz (sem ler o disco de novo): { ai, custom } ou null. Só o arquivo principal (subagentes não nomeiam a conversa). */
+  const titles = (sessionId) => { const st = typeof sessionId === 'string' ? files.get(sessionId) : null; return st ? { ai: st.aiTitle ?? null, custom: st.customTitle ?? null } : null; };
+  return { read, titles, has: (sessionId, dir) => typeof sessionId === 'string' && UUID.test(sessionId) && locate(sessionId, dir) !== null, present, forget: (sessionId) => { misses.delete(sessionId); return files.delete(sessionId); } };
 }

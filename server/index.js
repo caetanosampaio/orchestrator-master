@@ -127,7 +127,7 @@ const trustOptions = inTest ? {} : {
 };
 // Modo chat (docs/chat-spec.md): pedidos por hook (token por terminal) e o plugin dos hooks, regravado a cada boot porque a porta muda no app desktop. Fora do workspace do usuário, como os demais.
 // Sem token de sessão (npm run server/dev, num navegador) um processo local, inclusive o próprio agente, conseguiria chamar as rotas e aprovar o pedido dele: ali as permissões ficam no terminal.
-const approvals = createApprovals({ enabled: () => !!apiToken || inTest, paneOf: (id) => terminals.chatPane(id), onChange: (id) => chat.poke(id), onEvent: (id, ev) => terminals.noteHook(id, ev) });
+const approvals = createApprovals({ enabled: () => !!apiToken || inTest, paneOf: (id) => terminals.chatPane(id), onChange: (id) => chat.poke(id), onEvent: (id, ev) => terminals.noteHook(id, ev), onSession: (id, sid, b) => terminals.adoptSession(id, sid, b) }); // /clear no terminal: o pane passa a contar a conversa nova
 const chatHooksPlugin = () => writeHooksPlugin(customData ? path.join(store.dataDir, 'chat-hooks') : path.join(devHome, 'chat-hooks'), `http://127.0.0.1:${PORT}/agent-hook`);
 chatHooksPlugin(); // deixa o plugin pronto no boot; é regravado antes de cada terminal
 const chat = createChat({ terminals: () => terminals, maestro: () => maestro, approvals });

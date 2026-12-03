@@ -338,7 +338,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
   const opening = useRef(false); // trava síncrona: dois cliques seguidos nunca abrem duas vezes (o estado `busy` só vale depois da renderização)
   const nextSquad = () => 1 + Math.max(0, ...sessions.filter((x) => x.view !== 'chat').map((x) => Number(/ S(\d+)\.\d+$/.exec(x.title)?.[1] ?? 0))); // a conversa leva o assunto no título: não conta
   /** Abre os terminais. `join` = chave de squad (session.squadId) de um squad ATIVO deste workspace: o terminal entra no worktree dele. Devolve false se não abriu nada por decisão/trava. */
-  const open = async (list, { squad = false, join = null, confirmMore = true, provider: useProvider = provider, providers: perSlot = null, models: perModel = null, efforts: perEffort = null, templateId = null, slotIndexes = null, view = null, permission = null, title = null, onSession = null, okNote = null } = {}) => {
+  const open = async (list, { squad = false, join = null, confirmMore = true, provider: useProvider = provider, providers: perSlot = null, models: perModel = null, efforts: perEffort = null, templateId = null, slotIndexes = null, view = null, permission = null, title = null, titleAuto = false, onSession = null, okNote = null } = {}) => {
     if (opening.current) return false;
     if (!ws) { onOpenWorkspaces?.(); return false; }
     if (squad && confirmMore && liveMine > 0 && !window.confirm(`Já há ${liveMine} ${liveMine === 1 ? 'terminal ativo' : 'terminais ativos'} em ${where}. Abrir MAIS ${list.length} terminais de uma nova equipe?`)) return false;
@@ -352,7 +352,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
       // time salvo/pronto: `templateId` + `slotIndex` da vaga (sempre os dois juntos) e o servidor aplica as skills e a instrução do time, conferindo papel e agente da vaga
       const slotOfTeam = (i) => (templateId && Number.isInteger(slotIndexes?.[i]) ? { templateId, slotIndex: slotIndexes[i] } : {});
       const accOf = (i) => { const id = accountFor((perSlot && perSlot[i]) || useProvider); return id ? { accountId: id } : {}; };
-      const spawn = (r, i, ack, squadId) => api.post('/api/terminals', { role: r, provider: (perSlot && perSlot[i]) || useProvider, ...accOf(i), ...(perModel?.[i] ? { model: perModel[i] } : {}), ...(perEffort?.[i] ? { effort: perEffort[i] } : {}), ...slotOfTeam(i), isolate: isolate ? true : 'auto', ...(!isolate && editors > 1 ? { expectEditors: editors } : {}), ...(squadId ? { squadId } : {}), workspaceId: ws.id, topicId, ...(view ? { view } : {}), ...(permission ? { permission, ...(permission === 'bypass' ? { acknowledgeBypass: true } : {}) } : {}), ...(ack ? { acknowledgeProjectConfig: true } : {}), ...(n ? { title: `${byRole[r]?.label ?? r} S${n}.${i + 1}` } : title ? { title } : {}) });
+      const spawn = (r, i, ack, squadId) => api.post('/api/terminals', { role: r, provider: (perSlot && perSlot[i]) || useProvider, ...accOf(i), ...(perModel?.[i] ? { model: perModel[i] } : {}), ...(perEffort?.[i] ? { effort: perEffort[i] } : {}), ...slotOfTeam(i), isolate: isolate ? true : 'auto', ...(!isolate && editors > 1 ? { expectEditors: editors } : {}), ...(squadId ? { squadId } : {}), workspaceId: ws.id, topicId, ...(view ? { view } : {}), ...(permission ? { permission, ...(permission === 'bypass' ? { acknowledgeBypass: true } : {}) } : {}), ...(ack ? { acknowledgeProjectConfig: true } : {}), ...(n ? { title: `${byRole[r]?.label ?? r} S${n}.${i + 1}`, titleAuto: true } : title ? { title, ...(titleAuto ? { titleAuto: true } : {}) } : {}) }); // titleAuto: nome provisório, o servidor o troca pelo assunto da conversa
       // Worktree: um squad inteiro compartilha UM worktree. O 1º terminal o cria; os outros entram nele (esperam o 1º para saber o id). Terminal avulso continua com o seu.
       let rs;
       if (isolate && squad && list.length > 1) {
@@ -393,7 +393,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
   /** Começo do chat: cria a sessão pelo mesmo caminho dos terminais e manda a mensagem, que espera na fila do servidor. Devolve false se nada abriu (o texto fica no campo). */
   const startChat = async (text, ai = chatAi?.id ?? provider, { model = '', effort = '', permission = null } = {}) => { // permission: só desta conversa (o acesso total já foi confirmado no menu; o servidor confere de novo) // modelo e esforço: da lista fechada do servidor, que confere de novo; '' = padrão da CLI
     let opened = null;
-    await open([freeRole(providers, ai)], { provider: ai, ...(model ? { models: [model] } : {}), ...(effort ? { efforts: [effort] } : {}), title: chatTitle(text), view: 'chat', ...(permission ? { permission } : {}), onSession: (s) => { opened = s; } });
+    await open([freeRole(providers, ai)], { provider: ai, ...(model ? { models: [model] } : {}), ...(effort ? { efforts: [effort] } : {}), title: chatTitle(text), titleAuto: true, view: 'chat', ...(permission ? { permission } : {}), onSession: (s) => { opened = s; } });
     if (!opened) return false;
     if (opened.chat === 'none') return false; // abriu no terminal (já avisado): o texto continua no campo do começo
     spotlight(opened);
@@ -452,7 +452,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
   }, [request, ws?.id, !!terminals]); // eslint-disable-line react-hooks/exhaustive-deps
   // terminal livre: sem função fixa (faz o que o usuário pedir e abre outros terminais)
   const solo = (id = provider) => open([freeRole(providers, id)], { squad: false, provider: id, view: 'terminal' });
-  const talk = () => { const p = chatAi?.capabilities?.chat === true ? chatAi : chatAlt; if (p) open(['assistant'], { provider: p.id, title: 'Conversa', view: 'chat', onSession: wsView === 'chat' ? spotlight : null }); }; // no modo terminal a conversa entra na grade, sem esconder os outros
+  const talk = () => { const p = chatAi?.capabilities?.chat === true ? chatAi : chatAlt; if (p) open(['assistant'], { provider: p.id, title: 'Conversa', titleAuto: true, view: 'chat', onSession: wsView === 'chat' ? spotlight : null }); }; // no modo terminal a conversa entra na grade, sem esconder os outros
   // "+" com mais de uma IA instalada: menu para escolher qual abre (as sem Maestro abrem como terminal livre). Com uma só, abre direto.
   const installedAis = providers.filter((p) => p.available);
   const [addMenu, setAddMenu] = useState(false);

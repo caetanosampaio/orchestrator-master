@@ -32,6 +32,7 @@ import { shellPtyArgs } from './win-cmdline.js';
 import { EVENT_STATE } from './agent-status.js';
 import { BYPASS_NEEDS_ACK, BYPASS_NEEDS_APP, isPermission, modesOf, resolvePermission } from './permissions.js';
 import { readUi } from './ui-settings.js';
+import { subjectFromMessage, subjectFromOsc, provisionalTitle, titleSourceOf, canReplace, feedInput, oscTitles, cleanSubject } from './terminal-titles.js';
 
 const ID_RE = /^term_[0-9a-f]{8}$/, REC_RE = /^ses_[0-9a-f]{8}$/, WT_ID_RE = /^wt_[0-9a-f]{8}$/, UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const VIEWS = Object.freeze(['terminal', 'chat']); // como a sessão é mostrada (docs/chat-spec.md): o processo é o mesmo nas duas
@@ -86,8 +87,9 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
   // Ligação do pane com o Maestro, para o "Testar integração" e a grade: 'connected' = o terminal já autenticou no MCP de fato (maestro.connected, a mesma prova que libera
   // tarefas às IAs não verificadas); 'waiting' = recebeu a credencial e ainda não falou com o Maestro; null = sem coordenação (IA de terminal livre) ou o terminal já acabou.
   const maestroLink = (s) => { if (s.status !== 'running' || s.usesMcp !== true) return null; try { return mcp?.connected?.(s.id) === true ? 'connected' : 'waiting'; } catch { return 'waiting'; } };
-  const describe = (s) => ({ id: s.id, role: s.role, provider: s.provider ?? provider.id, providerLabel: provOf(s.provider).label, roleLabel: ROLES[s.role]?.label ?? s.role, color: ROLES[s.role]?.color ?? null, title: s.title, workspaceId: s.workspaceId, topicId: s.topicId ?? null, cwd: s.cwd, worktreeId: s.worktreeId, branch: branchOf(s.worktreeId), recordId: s.recordId ?? null, accountId: s.accountId ?? null, model: s.model ?? null, effort: s.effort ?? null, fullAccess: s.fullAccess === true,
-    usage: safeUsage(s), status: s.status, pid: s.pid, cols: s.cols, rows: s.rows, startedAt: s.startedAt, endedAt: s.endedAt, exitCode: s.exitCode, lastOutputAt: s.lastOutputAt, bytes: s.bytes, agent: s.status === 'running' ? safeAgent(s) : null, squadId: s.squadKey ?? null,
+  const describe = (s) => describeNamed(s, safeUsage(s));
+  const describeNamed = (s, use) => (transcriptNames(s), { id: s.id, role: s.role, provider: s.provider ?? provider.id, providerLabel: provOf(s.provider).label, roleLabel: ROLES[s.role]?.label ?? s.role, color: ROLES[s.role]?.color ?? null, title: s.title, workspaceId: s.workspaceId, topicId: s.topicId ?? null, cwd: s.cwd, worktreeId: s.worktreeId, branch: branchOf(s.worktreeId), recordId: s.recordId ?? null, accountId: s.accountId ?? null, model: s.model ?? null, effort: s.effort ?? null, fullAccess: s.fullAccess === true,
+    usage: use, status: s.status, pid: s.pid, cols: s.cols, rows: s.rows, startedAt: s.startedAt, endedAt: s.endedAt, exitCode: s.exitCode, lastOutputAt: s.lastOutputAt, bytes: s.bytes, agent: s.status === 'running' ? safeAgent(s) : null, squadId: s.squadKey ?? null,
     skills: [...(s.skills ?? [])], templateId: s.templateId ?? null, slotIndex: s.slotIndex ?? null, maestro: maestroLink(s), view: viewOf(s.view), chat: chatOf(s), permission: s.permission ?? 'default' }); // skills EFETIVAS do pane (o que o plugin dele recebeu; [] no Codex) e o time/vaga de onde ele veio
   /**
    * Time e vaga de um pane (POST /api/terminals com templateId + slotIndex). Tudo conferido aqui, contra o estado do SERVIDOR (times salvos ou prontos): o cliente só aponta.
@@ -125,7 +127,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
   const safeAgent = (s) => {
     try {
       if (!can(provOf(s.provider), 'hooks')) return s.osc ?? null;
-      const file = agentStatus?.read(s.claudeSessionId, { since: s.startedAt }) ?? null, live = s.hookState ?? null; // arquivo (hook de comando) e aviso direto (hook http do chat): vale o mais novo
+      const file = agentStatus?.read(s.claudeSessionId, { since: s.sessionSince ?? s.startedAt }) ?? null, live = s.hookState ?? null; // arquivo (hook de comando) e aviso direto (hook http do chat): vale o mais novo
       const cur = live && (!file || Date.parse(live.at) > Date.parse(file.at)) ? live : file;
       const at = chat?.approvals?.openedAt?.(s.id) ?? null; // pedido aberto no chat = aguardando você, na hora (a notificação da CLI só chega ~6 s depois): o Maestro também respeita
       return at ? { state: 'waiting', at, event: 'PermissionRequest' } : cur;
@@ -237,7 +239,29 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
   const get = (id) => (ID_RE.test(String(id)) ? sessions.get(id) ?? null : null);
   /** Estado leve de um terminal (sem ler o transcript de uso): para quem só precisa saber se está ativo. */
   const peek = (id) => { const s = get(id); return s ? { id: s.id, role: s.role, provider: s.provider ?? provider.id, model: s.model ?? null, effort: s.effort ?? null, title: s.title, status: s.status, lastOutputAt: s.lastOutputAt, agent: s.status === 'running' ? safeAgent(s) : null, skills: [...(s.skills ?? [])] } : null; }; // `agent`: estado real (hooks ou OSC), que o Maestro usa para entregar com segurança; `skills`: as que o pane tem de fato (o hint do send_task só cita essas)
-  let creating = 0, seq = 0; // vagas reservadas por criações em andamento (isolate espera o worktree): o limite vale também para squads abertos em paralelo
+  // ---- nome do terminal (terminal-titles.js): provisório único até o assunto aparecer; o assunto vem da 1ª mensagem, do título da CLI ou do ai-title, nunca de uma chamada de IA ----
+  const ROLE_LABELS = Object.values(ROLES).map((r) => r.label);
+  const pendingTitles = new Set(); // nomes provisórios de terminais ainda em preparo
+  /** Nomes que um provisório novo não pode repetir: os panes na tela (ativos ou terminados), os em preparo e as sessões interrompidas que a restauração traz de volta. */
+  const usedTitles = (exceptRecId = null) => [...[...sessions.values()].filter((x) => !exceptRecId || x.recordId !== exceptRecId).map((x) => x.title), ...pendingTitles, ...records().filter((r) => r && r.id !== exceptRecId && r.state === 'interrupted' && !r.supersededBy).map((r) => r.title)];
+  /** Troca o nome do pane (e do registro, que a restauração e as Sessões usam) se a fonte for mais forte que a atual. Nunca troca um nome dado por alguém. */
+  function nameFrom(s, raw, source) {
+    const t = source === 'osc' ? subjectFromOsc(raw, { ignore: [s.cliName, s.title, provOf(s.provider).label], roleLabels: ROLE_LABELS }) : source === 'input' ? subjectFromMessage(raw) : cleanSubject(raw);
+    if (!t || t === s.title || !canReplace(s.titleSource ?? 'auto', source)) return false;
+    s.title = t; s.titleSource = source;
+    const rec = s.recordId ? records().find((x) => x && x.id === s.recordId) : null;
+    if (rec && rec.terminalId === s.id) { rec.title = t; rec.titleSource = source; persistLoose(); }
+    return true;
+  }
+  /** Nomes do transcript (já lido pelo consumo): /rename feito dentro do Claude Code vira nome dado pelo usuário; o ai-title vira o assunto. */
+  function transcriptNames(s) {
+    if (s.titleSource === 'given') return;
+    let n = null; try { n = can(provOf(s.provider), 'transcript') ? usage?.titles?.(s.claudeSessionId) ?? null : null; } catch { n = null; }
+    if (!n) return;
+    if (typeof n.custom === 'string' && s.cliName && n.custom.trim() && n.custom.trim() !== s.cliName) { const t = cleanSubject(n.custom); if (t && nameFrom(s, t, 'given')) return; }
+    if (typeof n.ai === 'string') nameFrom(s, n.ai, 'ai');
+  }
+  let creating = 0; // vagas reservadas por criações em andamento (isolate espera o worktree): o limite vale também para squads abertos em paralelo
   const send = (res, event, data) => { try { res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch { /* conexão fechada: o 'close' remove */ } };
 
   /**
@@ -245,6 +269,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
    * criado para a etapa. Um `worktreeId` dentro de `opts` continua ignorado, como sempre (o cliente nunca escolhe worktree).
    */
   async function create(opts = {}, { flowWorktreeId = null } = {}) {
+    const hold = { title: null }; // nome provisório reservado enquanto o terminal é preparado (há awaits até ele entrar em `sessions`)
     if (!ROLES[opts?.role ?? 'builder']) return fail(400, `Papel inválido. Use um destes: ${roleIds().join(', ')}.`);
     if (opts?.provider !== undefined && opts?.provider !== null && !isProvider(opts.provider)) return fail(400, 'Provedor inválido.', { code: 'provider_invalid' });
     // acesso total (sem confirmação de permissão): opção interna de quem monta a missão (flows.js), nunca de texto livre; só o booleano true liga, qualquer outro valor que não seja booleano é recusado
@@ -286,8 +311,8 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
         }
         opts = { ...opts, isolate: iso, isolateAuto: iso };
       }
-      return await createReserved(opts, { flowWorktreeId: fwId });
-    } finally { creating--; if (wtGiven) wtClaims.delete(fwId); if (held) { const n = (editorsHeld.get(held) ?? 1) - 1; if (n > 0) editorsHeld.set(held, n); else editorsHeld.delete(held); } }
+      return await createReserved(opts, { flowWorktreeId: fwId, hold });
+    } finally { if (hold.title) pendingTitles.delete(hold.title); creating--; if (wtGiven) wtClaims.delete(fwId); if (held) { const n = (editorsHeld.get(held) ?? 1) - 1; if (n > 0) editorsHeld.set(held, n); else editorsHeld.delete(held); } }
   }
   const editorsHeld = new Map(); // workspaceId -> criações em curso de panes que editam
   const wtClaims = new Set(); // worktrees de missão com criação de terminal em curso (create com worktreeId)
@@ -330,7 +355,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
   function markShared(wtId) { try { for (const r of records()) if (r && r.worktreeId === wtId) r.sharedWorktree = true; persistLoose(); } catch { /* informativo */ } }
   /** Só o ÚLTIMO terminal a sair devolve o worktree ao estado "execução terminada". */
   function releaseWorktree(wtId, exceptId) { if (!wtId || worktreeUsers(wtId, exceptId).length) return; try { worktrees?.release?.(wtId, 'terminal_ended'); } catch { /* informativo */ } }
-  async function createReserved({ workspaceId, topicId, role = 'builder', title, cols, rows, isolate = false, squadId = null, acknowledgeProjectConfig = false, accountId, provider: providerId = null, isolateAuto = false, model = null, effort = null, team = null, fullAccess = false, view = null, permission = null, acknowledgeBypass = false } = {}, { flowWorktreeId = null } = {}) {
+  async function createReserved({ workspaceId, topicId, role = 'builder', title, cols, rows, isolate = false, squadId = null, acknowledgeProjectConfig = false, accountId, provider: providerId = null, isolateAuto = false, model = null, effort = null, team = null, fullAccess = false, view = null, permission = null, acknowledgeBypass = false, titleAuto = false } = {}, { flowWorktreeId = null, hold = null } = {}) {
     const prov = provOf(providerId ?? undefined);
     if (view !== null && view !== undefined && !VIEWS.includes(view)) return fail(400, 'view deve ser "chat" ou "terminal".', { code: 'view_invalid' });
     // IA sem coordenação (providers/*.js capabilities.mcp === false: Gemini, OpenCode, Cursor no nível 1) só abre terminal livre: o Maestro, as vagas de time, os squads e as etapas
@@ -387,7 +412,8 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     const pty = ptyLib ?? loadPty(); if (!pty) return fail(503, 'O módulo de terminal (node-pty) não está disponível neste ambiente.');
     const gone = () => !(db.workspaces ?? []).some((w) => w.id === ws.id); // o cadastro pode mudar durante os awaits (inspeção, worktree): nunca nasce terminal de workspace removido
     if (gone()) return fail(409, 'O espaço de trabalho foi removido enquanto o terminal era preparado.', { code: 'workspace_not_found' });
-    const id = uid('term'), label = cleanTitle(title) || `${ROLES[role].label} ${++seq}`;
+    const id = uid('term'), given = cleanTitle(title), label = given || provisionalTitle(ROLES[role].label, usedTitles()), titleSource = given && titleAuto !== true ? 'given' : 'auto'; // sem título: nome provisório ÚNICO até o assunto aparecer
+    if (!given && hold) { hold.title = label; pendingTitles.add(label); }
     let cwd = v.path, wt = null, warning = null;
     if (flowWt) { // depois dos awaits: o worktree pode ter mudado de estado ou ganhado outro terminal
       const again = flowWorktree(flowWt.id, ws.id); if (again.block) return again.block;
@@ -413,7 +439,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     // Etapa de missão e planejador: sempre terminal. IA sem chat abre no terminal (a tela avisa). Sem pedido explícito vale a escolha do workspace.
     const paneView = flowWorktreeId !== null || READ_ONLY_ROLES.includes(role) || prov.capabilities?.chat !== true ? 'terminal' : viewOf(view ?? ws.view ?? readUi(db).view); // o pedido, o modo do workspace ou o padrão do usuário
     if (pm.warning) warning = warning ? `${warning} ${pm.warning}` : pm.warning;
-    const launched = launch({ view: paneView, permission: pm.permission, permissionSource: pm.source ?? null, prov, id, ws, role, label, cwd, wt, cols, rows, claudeSessionId: newSessionId(), mode: 'new', topicId: tp.topicId, accountId: account, model, effort, extraPrompt, team, fullAccess: fullAccess === true || pm.permission === 'bypass', cmd, pty, squadKey: wt && !wt.flow ? (peer?.squadKey ?? uid('sq')) : null }); // worktree de missão sem chave de squad: ninguém se anexa a ele pela rota
+    const launched = launch({ view: paneView, permission: pm.permission, permissionSource: pm.source ?? null, prov, id, ws, role, label, titleSource, cwd, wt, cols, rows, claudeSessionId: newSessionId(), mode: 'new', topicId: tp.topicId, accountId: account, model, effort, extraPrompt, team, fullAccess: fullAccess === true || pm.permission === 'bypass', cmd, pty, squadKey: wt && !wt.flow ? (peer?.squadKey ?? uid('sq')) : null }); // worktree de missão sem chave de squad: ninguém se anexa a ele pela rota
     if (warning && launched.ok) launched.warning = warning;
     if (launched.ok && account) { try { accounts.remember(prov.id, account); } catch { /* pré-seleção da interface: melhor esforço */ } } // só depois que o terminal abriu de fato
     return launched;
@@ -424,7 +450,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
    * Na retomada o Claude Code restaura histórico, prompt de sistema, nome e permission mode: NÃO se repassa nada disso. O MCP não é restaurado: credencial NOVA a cada retomada.
    * Falha ao gravar o histórico desfaz tudo (processo, credencial, registro): nunca fica um pane vivo sem registro.
    */
-  function launch({ view = 'terminal', permission = 'default', permissionSource = null, switchPermission = false, prov = provider, id, ws, role, label, cwd, wt, cols, rows, claudeSessionId, mode, topicId = null, rec = null, cmd, pty, squadKey = null, accountId = null, model = null, effort = null, extraPrompt = '', team = null, fullAccess = false }) {
+  function launch({ view = 'terminal', permission = 'default', permissionSource = null, switchPermission = false, prov = provider, id, ws, role, label, cwd, wt, cols, rows, claudeSessionId, mode, topicId = null, rec = null, cmd, pty, squadKey = null, accountId = null, model = null, effort = null, extraPrompt = '', team = null, fullAccess = false, titleSource = 'auto' }) {
     const resumed = mode !== 'new';
     // Maestro autônomo ligado = acesso total (bypass) SEMPRE ligado nos terminais que abrem agora (Cockpit e missões). `autoFullAccess` vem do boot (index.js) e lê o estado do Maestro na hora do spawn;
     // a retomada do Codex fica de fora (resumeBlock a recusa, provider_no_resume; o paneArgs dele só aceita sessão nova). Um terminal já aberto não muda de modo: vale para os próximos.
@@ -484,7 +510,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
       p = pty.spawn(cmd.file, spawnArgs, { name: 'xterm-256color', cols: c, rows: r, cwd, env, useConpty: true });
     }
     catch (e) { revokeMcp(id); revokeChat(id); removePaneFiles(id); return fail(500, `Não foi possível iniciar o terminal: ${String(e?.message ?? e).slice(0, 160)}`); }
-    const s = { id, view: viewOf(view), permission: full ? 'bypass' : permission, role, provider: prov.id, accountId, model, effort, fullAccess: full, usesMcp: coordinated, squadKey, claudeSessionId, recordId: null, skills, templateId: team?.templateId ?? null, slotIndex: team?.slotIndex ?? null, holdInput: resumed, title: label, workspaceId: ws.id, topicId, cwd, worktreeId: wt?.id ?? null, status: 'running', pid: p.pid, cols: c, rows: r, startedAt: now(), endedAt: null, exitCode: null, lastOutputAt: null, bytes: 0, chunks: [], chunkBytes: 0, subs: new Set(), tracked: null, p };
+    const s = { id, view: viewOf(view), permission: full ? 'bypass' : permission, role, provider: prov.id, accountId, model, effort, fullAccess: full, usesMcp: coordinated, squadKey, claudeSessionId, recordId: null, skills, templateId: team?.templateId ?? null, slotIndex: team?.slotIndex ?? null, holdInput: resumed, title: label, titleSource, cliName: mode === 'new' ? label : (rec?.cliName ?? null), input: null, workspaceId: ws.id, topicId, cwd, worktreeId: wt?.id ?? null, status: 'running', pid: p.pid, cols: c, rows: r, startedAt: now(), endedAt: null, exitCode: null, lastOutputAt: null, bytes: 0, chunks: [], chunkBytes: 0, subs: new Set(), tracked: null, p };
     guardPty(s);
     if (full) { // trilha de auditoria: quando e por que um terminal abriu com acesso total (sem texto de usuário nem segredos)
       const why = autoFull && fullAccess !== true ? 'Maestro autônomo ligado' : rec?.fullAccess === true ? 'herdado da sessão gravada' : permission === 'bypass' ? permissionSource ?? 'escolha do usuário' : 'opt-in da missão';
@@ -495,8 +521,8 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     // histórico: retomada normal reaproveita o registro (é a mesma sessão do Claude Code); novo e fork criam um registro
     const list = records(true), before = [...list], links = list.map((x) => [x, x.forkedFrom]), prev = mode === 'resume' ? { ...rec } : null;
     let nrec;
-    if (mode === 'resume') { nrec = rec; Object.assign(rec, { terminalId: id, topicId, ...(accountId ? { accountId } : {}), state: 'running', endedAt: null, exitCode: null, lastResumedAt: s.startedAt, resumes: (rec.resumes ?? 0) + 1 }); delete rec.interruptedAt; delete rec.closedReason; delete rec.unconfirmedExit; }
-    else { nrec = { id: uid('ses'), terminalId: id, ...(view === 'chat' ? { view } : {}), ...(permission !== 'default' ? { permission } : {}), provider: prov.id, accountId, ...(model ? { model } : {}), ...(effort ? { effort } : {}), claudeSessionId, role, title: label, workspaceId: ws.id, topicId, cwd, worktreeId: wt?.id ?? null, ...(wt && worktreeUsers(wt.id, id).length ? { sharedWorktree: true } : {}), usesMcp: !!mcpCfg, state: 'running', startedAt: s.startedAt, endedAt: null, exitCode: null, resumes: 0, forkedFrom: mode === 'fork' ? rec.id : null, ...(team ? { templateId: team.templateId, slotIndex: team.slotIndex } : {}), ...(fullAccess === true ? { fullAccess: true } : {}) }; list.push(nrec); trimRecords(list, rec); }
+    if (mode === 'resume') { nrec = rec; Object.assign(rec, { terminalId: id, title: label, titleSource, topicId, ...(accountId ? { accountId } : {}), state: 'running', endedAt: null, exitCode: null, lastResumedAt: s.startedAt, resumes: (rec.resumes ?? 0) + 1 }); delete rec.interruptedAt; delete rec.closedReason; delete rec.unconfirmedExit; }
+    else { nrec = { id: uid('ses'), terminalId: id, ...(view === 'chat' ? { view } : {}), ...(permission !== 'default' ? { permission } : {}), provider: prov.id, accountId, ...(model ? { model } : {}), ...(effort ? { effort } : {}), claudeSessionId, role, title: label, titleSource, ...(s.cliName ? { cliName: s.cliName } : {}), workspaceId: ws.id, topicId, cwd, worktreeId: wt?.id ?? null, ...(wt && worktreeUsers(wt.id, id).length ? { sharedWorktree: true } : {}), usesMcp: !!mcpCfg, state: 'running', startedAt: s.startedAt, endedAt: null, exitCode: null, resumes: 0, forkedFrom: mode === 'fork' ? rec.id : null, ...(team ? { templateId: team.templateId, slotIndex: team.slotIndex } : {}), ...(fullAccess === true ? { fullAccess: true } : {}) }; list.push(nrec); trimRecords(list, rec); }
     try { persistStrict(); } catch (e) {
       if (prev) { for (const k of Object.keys(rec)) delete rec[k]; Object.assign(rec, prev); } else db.terminalSessions = before;
       for (const [x, f] of links) { if (f === undefined) delete x.forkedFrom; else x.forkedFrom = f; }
@@ -507,6 +533,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     p.onData((d) => {
       s.bytes += d.length; s.lastOutputAt = now(); s.chunks.push(d); s.chunkBytes += d.length;
       if (typeof provOf(s.provider).oscState === 'function') { try { const r = provOf(s.provider).oscState(d, s.oscCarry); s.oscCarry = r.carry; if (r.state) s.osc = { state: r.state, event: 'osc', at: now() }; } catch { /* informativo */ } }
+      if (provOf(s.provider).capabilities?.oscTitle === true && s.titleSource !== 'given' && s.titleSource !== 'ai') { try { const o = oscTitles(d, s.titleCarry); s.titleCarry = o.carry; for (const t of o.titles) nameFrom(s, t, 'osc'); } catch { /* informativo */ } }
       while (s.chunkBytes > BUFFER_BYTES && s.chunks.length > 1) s.chunkBytes -= s.chunks.shift().length;
       for (const res of s.subs) send(res, 'data', { d });
       for (const res of allSubs) send(res, 'data', { id, d });
@@ -588,6 +615,12 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     resuming.add(rec.id); creating++; // síncrono: nada acima espera
     try { return await resumeReserved(rec, { fork: fork === true && reopen !== true, reopen: reopen === true, cols, rows, acknowledgeProjectConfig, audited: audited === true }); } finally { creating--; resuming.delete(rec.id); }
   }
+  /** Nome ao retomar/reabrir/bifurcar: o do registro; um provisório repetido na tela (bug antigo ou terminal aberto antes da restauração) ganha o próximo número livre. */
+  function restoredName(rec) {
+    const titleSource = titleSourceOf(rec, ROLE_LABELS), label = typeof rec.title === 'string' && rec.title ? rec.title : provisionalTitle(ROLES[rec.role]?.label ?? 'Livre', usedTitles(rec.id));
+    if (titleSource === 'auto' && usedTitles(rec.id).includes(label)) return { titleSource, label: provisionalTitle(label.replace(/ \d+$/, ''), usedTitles(rec.id)) };
+    return { titleSource, label };
+  }
   async function resumeReserved(rec, { fork, reopen = false, cols, rows, acknowledgeProjectConfig, audited = false, choice = null, permChoice = null }) { // choice (modelo/esforço) e permChoice (permissão): só da switchModel, já validados
     // `reopen`: a sessão não tem como ser retomada (nunca teve conversa, ou o provedor não retoma, como o Codex), mas o terminal ESTAVA aberto: abre um terminal NOVO no lugar dela, com o mesmo papel, título,
     // provedor, conta, tópico e worktree. Só vale para quem estava aberto quando o servidor parou; a antiga fica marcada como reaberta e não volta a ser restaurada.
@@ -616,7 +649,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     const pinned = !pm && !reopen && !fork && !keepFull && rec.permissionPinned === true && rec.permission !== 'bypass' && modesOf(prov).includes(rec.permission ?? 'default') ? (rec.permission ?? 'default') : null;
     const pmode = pm ?? pinned;
     const team = teamForRecord(rec); // skills da vaga e instrução do time recalculadas agora (o plugin não faz parte da sessão gravada)
-    const launched = launch({ view: viewOf(rec.view), permission: pmode ?? (modesOf(prov).includes(rec.permission) && rec.permission !== 'bypass' ? rec.permission : 'default'), ...(pmode ? { switchPermission: true, permissionSource: 'escolha do usuário na conversa' } : {}), prov, id: uid('term'), ws: again.ws, role: rec.role, label: rec.title, cwd: again.cwd, wt: again.wt, cols, rows, claudeSessionId, mode: reopen ? 'new' : fork ? 'fork' : 'resume', accountId: accounts ? accOf(rec) : null,...(reopen ? tolerantChoice(prov.id, rec) : {}), ...(choice && !reopen && !fork ? choice : !reopen && !fork && rec.modelPinned === true && prov.capabilities?.modelOnResume === true ? tolerantChoice(prov.id, rec) : {}), fullAccess: pm ? pm === 'bypass' : keepFull, team, topicId: checkTopic(rec.topicId, again.ws).topicId ?? null, rec, cmd, pty, squadKey: again.wt && !again.wt.flow ? ([...sessions.values()].find((x) => x.status === 'running' && x.worktreeId === again.wt.id)?.squadKey ?? uid('sq')) : null }); // tópico sumido/arquivado/de outro workspace: a sessão volta para Geral (null), sem bloquear a retomada
+    const launched = launch({ view: viewOf(rec.view), permission: pmode ?? (modesOf(prov).includes(rec.permission) && rec.permission !== 'bypass' ? rec.permission : 'default'), ...(pmode ? { switchPermission: true, permissionSource: 'escolha do usuário na conversa' } : {}), prov, id: uid('term'), ws: again.ws, role: rec.role, ...restoredName(rec), cwd: again.cwd, wt: again.wt, cols, rows, claudeSessionId, mode: reopen ? 'new' : fork ? 'fork' : 'resume', accountId: accounts ? accOf(rec) : null,...(reopen ? tolerantChoice(prov.id, rec) : {}), ...(choice && !reopen && !fork ? choice : !reopen && !fork && rec.modelPinned === true && prov.capabilities?.modelOnResume === true ? tolerantChoice(prov.id, rec) : {}), fullAccess: pm ? pm === 'bypass' : keepFull, team, topicId: checkTopic(rec.topicId, again.ws).topicId ?? null, rec, cmd, pty, squadKey: again.wt && !again.wt.flow ? ([...sessions.values()].find((x) => x.status === 'running' && x.worktreeId === again.wt.id)?.squadKey ?? uid('sq')) : null }); // tópico sumido/arquivado/de outro workspace: a sessão volta para Geral (null), sem bloquear a retomada
     if (reopen && launched.ok) { rec.supersededBy = launched.session.recordId; persistLoose(); }
     // troca pelo chat: grava a escolha e a FIXA (modelPinned) para as próximas retomadas desta conversa. Sem a marca, a retomada segue como sempre (a CLI herda o modelo da sessão,
     // inclusive um /model digitado no terminal); só quem trocou pelo chat volta com a escolha dele
@@ -766,7 +799,13 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     if (s.holdInput && s.bytes === 0) return fail(409, 'O terminal retomado ainda está iniciando; aguarde a primeira saída para digitar.');
     if (typeof data !== 'string' || !data.length || data.length > MAX_INPUT || data.includes('\0')) return fail(400, `A entrada deve ser um texto de 1 a ${MAX_INPUT} caracteres, sem byte nulo.`);
     try { s.p.write(data); } catch (e) { return fail(409, `O terminal não aceitou a entrada (${String(e?.message ?? e).slice(0, 80)}).`); }
+    noteInput(s, data);
     return { ok: true, status: 200 };
+  }
+  /** Fallback do assunto (qualquer IA): a 1ª linha enviada que pareça um pedido. Para de olhar depois de achar um assunto ou de 8 envios. */
+  function noteInput(s, data) {
+    if (s.titleSource !== 'auto' || (s.inputSent ?? 0) >= 8) { s.input = null; return; }
+    try { const r = feedInput(data, s.input); s.input = r.state; for (const ln of r.lines) { s.inputSent = (s.inputSent ?? 0) + 1; if (nameFrom(s, ln, 'input')) { s.input = null; break; } } } catch { s.input = null; }
   }
   function resize(id, cols, rows) {
     const s = get(id); if (!s) return fail(404, 'Terminal não encontrado.');
@@ -819,6 +858,29 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     return { ok: true, status: 200, session: describe(s) };
   }
   /** Aviso direto da CLI (hook http): estado do agente sem depender do hook de comando. */
+  /**
+   * /clear (ou /resume) dentro do Claude Code: a CLI abriu OUTRA conversa no mesmo pane. Quem avisa é o hook http do próprio pane (token do terminal, chat-approvals.js);
+   * nunca "o transcript mais recente da pasta". O pane passa a ler o consumo, o estado e o nome da conversa nova; a antiga vira um registro terminado (retomável nas Sessões)
+   * e a nova ganha registro próprio, que é o que a restauração retoma. Um id que já pertence a outro registro é recusado.
+   */
+  function adoptSession(id, sid, body = {}) {
+    const s = get(id); if (!s || s.status !== 'running' || !UUID_RE.test(String(sid)) || sid === s.claudeSessionId) return false;
+    if (!can(provOf(s.provider), 'transcript') || records().some((r) => r && r.claudeSessionId === sid) || [...sessions.values()].some((x) => x !== s && x.claudeSessionId === sid)) return false;
+    const old = s.claudeSessionId, rec = s.recordId ? records().find((x) => x && x.id === s.recordId) : null, list = records(true);
+    try { usage?.forget?.(old); } catch { /* informativo */ }
+    s.claudeSessionId = sid; s.hookState = null; s.sessionSince = now(); // o estado lido do arquivo de hooks vale a partir de agora
+    const keep = s.titleSource === 'given';
+    if (!keep) { s.titleSource = 'auto'; s.title = provisionalTitle(ROLES[s.role]?.label ?? 'Livre', usedTitles().filter((t, i, a) => t !== s.title || a.indexOf(t) !== i)); s.input = null; s.inputSent = 0; }
+    if (rec && rec.terminalId === s.id) {
+      const { id: _i, resumes: _r, lastResumedAt: _l, forkedFrom: _f, supersededBy: _s, interruptedAt: _x, closedReason: _c, unconfirmedExit: _u, ...base } = rec;
+      const nrec = { ...base, id: uid('ses'), claudeSessionId: sid, title: s.title, titleSource: s.titleSource, state: 'running', startedAt: s.sessionSince, endedAt: null, exitCode: null, resumes: 0, forkedFrom: null };
+      Object.assign(rec, { state: 'exited', endedAt: s.sessionSince, exitCode: null, closedReason: 'exit', clearedTo: nrec.id });
+      list.push(nrec); trimRecords(list, rec); s.recordId = nrec.id; persistLoose();
+      try { onEnd?.(rec); } catch { /* informativo */ }
+    }
+    if (!keep && typeof body?.prompt === 'string') nameFrom(s, body.prompt, 'input'); // a 1ª mensagem da conversa nova (o texto já foi digitado antes do aviso chegar)
+    return true;
+  }
   function noteHook(id, event) { const s = get(id), state = event === 'PostToolUseFailure' ? 'running' : Object.hasOwn(EVENT_STATE, event) ? EVENT_STATE[event] : null; if (s && s.status === 'running' && state) s.hookState = { state, event, at: now() }; }
   function killAllSync() { for (const s of live()) kill(s, 'shutdown'); }
 
@@ -830,7 +892,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     for (const id of [ws?.provider, readUi(db).provider]) if (typeof id === 'string' && isProvider(id)) { try { if (cmdOf(provOf(id))) return id; } catch { /* tenta a próxima */ } }
     return provider.id;
   }
-  return { defaultProvider, bypassAvailable: () => allowBypass() === true, create, resume, switchModel, recordInfo, chatPane, announceChat, setView, noteHook, history, write, resize, readOutput, peek, close, subscribe, subscribeAll, killAllSync, get: (id) => { const s = get(id); return s ? describe(s) : null; }, list: () => [...sessions.values()].map(describe), count: () => live().length, usesAccount: (accountId) => typeof accountId === 'string' && (live().some((x) => x.accountId === accountId) || [...lingering.values()].some((l) => l.accountId === accountId)), roles: () => roleIds().map((k) => ({ id: k, label: ROLES[k].label, color: ROLES[k].color, edits: ROLES[k].edits === true, team: TEAM_ROLES.includes(k) })), providers: () => providerIdsList().map((id) => { const p = provOf(id); let ok = false; try { ok = !!cmdOf(p); } catch { ok = false; } return { id: p.id, label: p.label, available: ok, capabilities: { resume: can(p, 'resume'), plugins: can(p, 'plugins'), mcp: can(p, 'mcp'), readOnly: can(p, 'readOnly'), ...(p.capabilities?.chat === true ? { chat: true } : {}), ...(p.capabilities?.modelOnResume === true ? { modelOnResume: true } : {}), ...Object.fromEntries(['mcpVerified', 'planner', 'state', 'rolePrompt'].filter((k) => p.capabilities?.[k] === false).map((k) => [k, false])) }, ...(typeof p.install === 'string' ? { install: p.install } : {}), ...(typeof p.permissionsNote === 'string' ? { note: p.permissionsNote } : {}) }; }) };
+  return { defaultProvider, bypassAvailable: () => allowBypass() === true, create, resume, switchModel, recordInfo, chatPane, announceChat, setView, noteHook, adoptSession, history, write, resize, readOutput, peek, close, subscribe, subscribeAll, killAllSync, get: (id) => { const s = get(id); return s ? describe(s) : null; }, list: () => [...sessions.values()].map(describe), count: () => live().length, usesAccount: (accountId) => typeof accountId === 'string' && (live().some((x) => x.accountId === accountId) || [...lingering.values()].some((l) => l.accountId === accountId)), roles: () => roleIds().map((k) => ({ id: k, label: ROLES[k].label, color: ROLES[k].color, edits: ROLES[k].edits === true, team: TEAM_ROLES.includes(k) })), providers: () => providerIdsList().map((id) => { const p = provOf(id); let ok = false; try { ok = !!cmdOf(p); } catch { ok = false; } return { id: p.id, label: p.label, available: ok, capabilities: { resume: can(p, 'resume'), plugins: can(p, 'plugins'), mcp: can(p, 'mcp'), readOnly: can(p, 'readOnly'), ...(p.capabilities?.chat === true ? { chat: true } : {}), ...(p.capabilities?.modelOnResume === true ? { modelOnResume: true } : {}), ...Object.fromEntries(['mcpVerified', 'planner', 'state', 'rolePrompt'].filter((k) => p.capabilities?.[k] === false).map((k) => [k, false])) }, ...(typeof p.install === 'string' ? { install: p.install } : {}), ...(typeof p.permissionsNote === 'string' ? { note: p.permissionsNote } : {}) }; }) };
 }
 
 export function setupTerminals(app, { manager }) {
@@ -848,7 +910,7 @@ export function setupTerminals(app, { manager }) {
     res.json({ roles: manager.roles(), providers, maxSessions: MAX_SESSIONS, bypassAvailable: manager.bypassAvailable?.() === true, sessions: manager.list() });
   }));
   // Campos mapeados um a um: opções internas (fullAccess) NUNCA chegam do corpo da requisição; o 2º parâmetro do create (flowWorktreeId do runner de missões) nunca é passado aqui.
-  app.post('/api/terminals', asyncRoute(async (req, res) => { const b = body(req); out(res, await manager.create({ permission: b.permission === undefined ? null : b.permission, acknowledgeBypass: b.acknowledgeBypass === true, view: b.view === undefined ? null : b.view, workspaceId: b.workspaceId, topicId: b.topicId, role: b.role, provider: b.provider === undefined || b.provider === null ? manager.defaultProvider?.(typeof b.workspaceId === 'string' ? b.workspaceId : null) : (typeof b.provider === 'string' ? b.provider : false), title: b.title, model: str(b.model), effort: str(b.effort), cols: b.cols, rows: b.rows, isolate: b.isolate === 'auto' ? 'auto' : b.isolate === true, expectEditors: b.expectEditors, squadId: typeof b.squadId === 'string' ? b.squadId : (b.squadId === undefined || b.squadId === null ? null : false), acknowledgeProjectConfig: b.acknowledgeProjectConfig === true, accountId: b.accountId, templateId: b.templateId, slotIndex: b.slotIndex }), (r) => ({ session: r.session, ...(r.warning ? { warning: r.warning } : {}) })); }));
+  app.post('/api/terminals', asyncRoute(async (req, res) => { const b = body(req); out(res, await manager.create({ permission: b.permission === undefined ? null : b.permission, acknowledgeBypass: b.acknowledgeBypass === true, view: b.view === undefined ? null : b.view, workspaceId: b.workspaceId, topicId: b.topicId, role: b.role, provider: b.provider === undefined || b.provider === null ? manager.defaultProvider?.(typeof b.workspaceId === 'string' ? b.workspaceId : null) : (typeof b.provider === 'string' ? b.provider : false), title: b.title, titleAuto: b.titleAuto === true, model: str(b.model), effort: str(b.effort), cols: b.cols, rows: b.rows, isolate: b.isolate === 'auto' ? 'auto' : b.isolate === true, expectEditors: b.expectEditors, squadId: typeof b.squadId === 'string' ? b.squadId : (b.squadId === undefined || b.squadId === null ? null : false), acknowledgeProjectConfig: b.acknowledgeProjectConfig === true, accountId: b.accountId, templateId: b.templateId, slotIndex: b.slotIndex }), (r) => ({ session: r.session, ...(r.warning ? { warning: r.warning } : {}) })); }));
   app.get('/api/terminals/stream', (req, res) => { if (manager.subscribeAll(res) === null) res.status(429).json({ error: 'Conexões demais com o fluxo de terminais.' }); });
   app.get('/api/terminals/:id/stream', (req, res) => {
     const r = manager.subscribe(req.params.id, res);

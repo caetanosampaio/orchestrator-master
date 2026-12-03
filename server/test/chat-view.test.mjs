@@ -203,7 +203,7 @@ test('modelo e esforço com nome de gente: identificador da CLI vira "Opus 5.5";
 
 test('fonte: modelo e esforço escolhidos no começo do chat vão na criação da sessão, só da lista do servidor', () => {
   const g = src('components/TerminalGrid.jsx'), start = src('components/chat/ChatStart.jsx');
-  assert.match(g, /\.\.\.\(model \? \{ models: \[model\] \} : \{\}\), \.\.\.\(effort \? \{ efforts: \[effort\] \} : \{\}\), title: chatTitle\(text\), view: 'chat'/);
+  assert.match(g, /\.\.\.\(model \? \{ models: \[model\] \} : \{\}\), \.\.\.\(effort \? \{ efforts: \[effort\] \} : \{\}\), title: chatTitle\(text\), titleAuto: true, view: 'chat'/);
   assert.match(g, /options=\{chatAi \? slotOptions\(sq\.options, chatAi\.id\) : null\}/);
   assert.match(start, /model: opts\?\.models\?\.some\(\(m\) => m\.id === pick\.model\) \? pick\.model : ''/, 'escolha fora da lista atual vira padrão');
   assert.match(start, /onStart\(t, ai\?\.id, \{ \.\.\.chosen, /);
@@ -217,7 +217,7 @@ test('fonte: a conversa ocupa a área como um chat de IA, e o campo fica embaixo
   const g = src('components/TerminalGrid.jsx'), start = src('components/chat/ChatStart.jsx'), comp = src('components/chat/Composer.jsx');
   assert.match(g, /\{!\(asChat && bare\) && <header className="oc-ph fx-ph"/, 'sem cabeçalho de terminal só na conversa sozinha ou em destaque');
   assert.match(g, /bare=\{mine\.length === 1 \|\| maxId === s\.id\}/);
-  assert.match(g, /title: chatTitle\(text\), view: 'chat'/); assert.match(g, /spotlight\(opened\);/, 'a conversa nova abre em destaque');
+  assert.match(g, /title: chatTitle\(text\), titleAuto: true, view: 'chat'/); assert.match(g, /spotlight\(opened\);/, 'a conversa nova abre em destaque');
   assert.match(start, /<div className="ch-hero">[\s\S]*<div className="ch-dock">[\s\S]*<Composer /, 'o campo vem depois da saudação, preso embaixo');
   const idea = start.slice(start.indexOf('const idea'), start.indexOf('const who'));
   assert.match(idea, /^const idea = \(t\) => \{ const cur = getDraft\(key\)\.trim\(\); t = cur \? `\$\{cur\} \$\{t\}` : t; write\(t\);/, 'acrescenta ao rascunho, sem apagar o que já foi escrito');
