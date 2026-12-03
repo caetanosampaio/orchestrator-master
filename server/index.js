@@ -51,6 +51,7 @@ import { configureCodexCatalog } from './providers/codex.js';
 import { codexHomeDir } from './codex-usage.js';
 import { consumeApiTokenFromEnv, createTokenGuard } from './session-token.js';
 import { consumeServerEnv } from './dev-guard.js';
+import { createSelfUpdate, setupSelfUpdate } from './self-update.js';
 
 const apiToken = consumeApiTokenFromEnv(); // M2: lido e REMOVIDO de process.env antes de qualquer processo filho existir (ver session-token.js)
 
@@ -306,6 +307,8 @@ app.get('/api/provider-activity', (req, res) => {
   try { res.set('Cache-Control', 'no-store').json(providerActivity.view({ days })); } catch { bad(res, 'Não foi possível ler a atividade de tokens.', 500); }
 });
 setupAccounts(app, { accounts, logins }); // GET/POST/PATCH/DELETE /api/accounts[/:id[/login...]]: leituras com token de sessão quando configurado
+// Configurações > Atualização: o mesmo `npm run enviar`, com o repositório local que montou este pacote (self-update.js). Só com o token de sessão do app; nos testes o envio real é injetado (testDeps.selfUpdate).
+setupSelfUpdate(app, { updater: createSelfUpdate({ appRoot: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), dataDir: store.dataDir, enabled: () => !!apiToken, ...(testDeps.selfUpdate ?? (inTest ? { launch: async () => ({ ok: false, error: 'Envio desligado nos testes.' }) } : {})) }) });
 setupMaestro(app, { maestro, onAutonomy: (enabled) => { // a escolha do usuário sobrevive ao reinício; falha ao gravar desfaz o estado parcial
   db.settings ??= {};
   const had = Object.hasOwn(db.settings, 'maestro'), prev = db.settings.maestro;

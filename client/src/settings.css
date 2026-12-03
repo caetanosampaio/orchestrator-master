@@ -143,3 +143,17 @@
 :where(.set-body) :where(select) { padding-right: 30px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a92a0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; cursor: pointer; }
 :where(.set-body) :where(textarea) { padding: 8px 12px; min-height: 0; }
 :where(.set-body) :where(select, input[type="text"], input:not([type]), textarea):focus-visible { outline: none; border-color: var(--brand); }
+
+/* Configurações > Atualização: versão, código local, confirmação e andamento. Só tokens (vale nos 7 temas). */
+.upd { display: flex; flex-direction: column; gap: var(--sp-4); }
+.upd-ver { font-family: var(--mono); font-size: 13px; color: var(--strong); }
+.upd-path { display: block; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); }
+.upd-confirm { display: flex; flex-direction: column; gap: var(--sp-3); padding: 16px 18px; border: 1px solid var(--line-strong); border-radius: var(--r-3); background: var(--card); color: var(--text); font-size: 13px; }
+.upd-confirm b { color: var(--strong); font-weight: 600; }
+.upd-confirm ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--dim); line-height: var(--lh); }
+.upd-big { display: inline-flex; align-items: center; gap: var(--sp-2); width: fit-content; color: var(--dim); font-size: 12.5px; cursor: pointer; }
+.upd-big input { accent-color: var(--brand); }
+.upd-acts { display: flex; gap: var(--sp-2); }
+.upd-job { display: flex; flex-direction: column; gap: var(--sp-2); }
+.upd-job.run > .oc-note { color: var(--text); }
+.upd-log { margin: 0; padding: 10px 12px; max-height: 180px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface); color: var(--dim); font: 400 11.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }

@@ -10,6 +10,7 @@ import { ProfileSection, GeneralSection, LayoutSection, AppearanceSection, Files
 import { OrchestrationSection, WorktreesSection } from '../components/settings/TeamSections.jsx';
 import HarnessSection from '../components/harness/HarnessSection.jsx';
 import SkillsSection from '../components/settings/SkillsSection.jsx';
+import { UpdateSection } from '../components/settings/UpdateSection.jsx';
 
 /**
  * Configurações: uma PÁGINA inteira (como Cockpit e Missions). À esquerda a barra lateral: voltar, busca, cartão de perfil e as seções em grupos (IAs e contas, Missões e times, App e computador); à direita o título
@@ -32,7 +33,7 @@ export default function Settings({ onClose, initial = 'perfil', onOpenWorkspaces
   const body = {
     ias: <AisSection go={setTab} />, accounts: <AccountsPanel />, ferreiro: <SmithSection />,
     equipes: <TeamsSettings />, tarefas: <HarnessSection />, skills: <SkillsSection go={setTab} />, orquestracao: <OrchestrationSection />, worktrees: <WorktreesSection />,
-    perfil: <ProfileSection />, geral: <GeneralSection />, visualizacao: <LayoutSection />, aparencia: <AppearanceSection />, arquivos: <FilesSection onOpenWorkspaces={onOpenWorkspaces} />,
+    perfil: <ProfileSection />, geral: <GeneralSection />, visualizacao: <LayoutSection />, aparencia: <AppearanceSection />, arquivos: <FilesSection onOpenWorkspaces={onOpenWorkspaces} />, atualizacao: <UpdateSection />,
   }[cur.id];
 
   return (
