@@ -130,6 +130,10 @@ export function stableServerName(db, { save = null, gen = () => randomBytes(3).t
 // sem NENHUMA saída conta como estado velho (o hook Stop não dispara quando o usuário interrompe com Esc) e não bloqueia: um agente realmente trabalhando imprime (spinner) a cada instante.
 export const WATCH_MS = 2000, AUTO_REPORT_GRACE_MS = 5000, AUTO_REPORT_QUIET_MS = 30_000, AUTO_SUMMARY_CHARS = 900; // vigia das tarefas entregues: relatório automático quando o terminal termina sem report_done
 export const ENTER_RETRIES = 2, CONFIRM_MS = 2000, REPORT_RETRY_MS = 3000, QUIET_MS = 1500, REPORT_MAX_WAIT_MS = 60 * 60 * 1000, STALE_RUNNING_MS = 15_000;
+// O agente encerrou a vez, mas a CLI ainda tem trabalho em segundo plano (shell ou subagente): não acabou. Vale por tempo limitado (um servidor deixado rodando não prende a tarefa para sempre).
+export const BACKGROUND_MAX_MS = 30 * 60_000;
+const BACKGROUND_RE = /waiting for (d+ )?background|↓ to manage/i;
+const BACKGROUND_TAIL = 600;
 export const STATELESS_QUIET_MS = 4000; // IA sem estado do agente (Copilot, Cursor): silêncio exigido antes da 1ª tarefa de um terminal recém-aberto
 export const REPORT_RETRIES = Math.ceil(REPORT_MAX_WAIT_MS / REPORT_RETRY_MS);
 const READY_STATES = new Set(['idle', 'completed', 'error']);
@@ -258,14 +262,17 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
    */
   function notifyMaestro(task, tries = 0) {
     const from = paneOf(task.from);
+    task.reportPending = false;
     if (!from || from.status !== 'running' || from.id === task.to) return;
     const wait = (why) => {
+      task.reportPending = tries < maxReportTries; // a tela avisa que há relatório esperando
       if (tries < maxReportTries) setTimer(() => { try { notifyMaestro(task, tries + 1); } catch { /* aviso: o resultado segue em list_tasks */ } }, reportRetryMs).unref?.();
       else task.note = `O relatório não foi digitado no maestro (${why}); o resultado está em list_tasks.`;
     };
     const busy = busyReason(task.from, from); if (busy) return wait(busy);
-    const safe = String(task.status === 'failed' ? (task.note ?? 'A tarefa falhou.') : task.summary).replace(/[\[\]«»]/g, ' ').replace(/ {2,}/g, ' ').trim();
-    const w = typeLine(task.from, from, `Relatório de ${task.toTitle} (${task.id}, texto do agente): «${safe}»`);
+    // o relatório automático digitado é curto: o trecho da tela (ilegível numa linha) fica só no resumo da tarefa
+    const safe = String(task.status === 'failed' ? (task.note ?? 'A tarefa falhou.') : task.auto ? 'Relatório automático (sem report_done): o terminal parou sem concluir a tarefa. Confira com list_tasks ou read_pane_output.' : task.summary).replace(/[\[\]«»]/g, ' ').replace(/ {2,}/g, ' ').trim();
+    const w = typeLine(task.from, from, `[FORGE, não é o usuário] Relatório de ${task.toTitle} (${task.id}, texto do agente): «${safe}»`);
     if (!w.ok) task.note = `O relatório não foi digitado no maestro (${w.error}); o resultado está em list_tasks.`;
   }
 
@@ -300,6 +307,8 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
         }
       }
       if (!finished) continue;
+      let tail = ''; try { tail = compactOutput(terms().readOutput(t.to, 4000), BACKGROUND_TAIL); } catch { /* sem a tela */ }
+      if (BACKGROUND_RE.test(tail)) { t.backgroundSince ??= t0; if (t0 - t.backgroundSince < BACKGROUND_MAX_MS) continue; } else t.backgroundSince = null;
       t.status = 'done'; t.doneAt = now(); t.auto = true; t.note = null; t.summary = autoSummary(t);
       try { notifyMaestro(t); } catch { /* o resultado segue em list_tasks */ }
     }
@@ -397,7 +406,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     }
     return ok(`Tarefa ${task.id} AGUARDANDO aprovação do usuário. Veja list_tasks.${routeWarning(route, to)}`);
   }
-  const view = (t) => ({ id: t.id, to: t.to, toRole: t.toRole, toTitle: t.toTitle, status: t.status, text: t.text, taskType: t.taskType ?? null, summary: t.summary, note: t.note, createdAt: t.createdAt });
+  const view = (t) => ({ id: t.id, to: t.to, toRole: t.toRole, toTitle: t.toTitle, status: t.status, text: t.text, taskType: t.taskType ?? null, summary: t.summary, note: t.note, ...(t.reportPending ? { reportPending: true } : {}), createdAt: t.createdAt });
 
   /**
    * Visão das tarefas para o MCP (a da tela, `view`, não muda): enxuta, para gastar pouco do contexto do agente. Ativa (pendente/entregue) leva o texto; finalizada

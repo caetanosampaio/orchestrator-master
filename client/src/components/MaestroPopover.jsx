@@ -50,6 +50,7 @@ export default function MaestroPopover({ onOpenSettings }) {
             <Btn kind="quiet" onClick={() => { setOpen(false); onOpenSettings?.('orquestracao'); }} title="Ligar ou desligar o modo autônomo">Configurar</Btn>
           </header>
           <p className={`small mpo-mode${maestro.autonomous ? ' on' : ' dim'}`} role="status">{maestro.autonomous ? 'Modo autônomo ligado: as tarefas são entregues sem aprovação.' : 'Modo autônomo desligado: cada tarefa espera a sua aprovação.'}</p>
+          {tasks.some((t) => t.reportPending) && <p className="small dim" role="status">Há relatório esperando o maestro ficar livre.</p>}
           {asks.length > 0 && <ul className="mp-list" aria-label="Pedidos para abrir terminais">{asks.map((o) => (
             <li key={o.id} className="mp-item">
               <div className="mp-txt"><b>Abrir {o.agents.length} {o.agents.length === 1 ? 'terminal' : 'terminais'}</b><span className="dim small"> · pedido por {nameOf(o.from)}</span>{o.note && <span className="dim small"> · {o.note}</span>}{o.agents.map((a, i) => <div key={i} className="mp-task">{[a.providerLabel, a.modelLabel, a.effortLabel && `esforço ${String(a.effortLabel).toLowerCase()}`].filter(Boolean).join(' · ')} ({a.role}){a.typeLabel ? ` · ${a.typeLabel}: ${a.tableNote}` : ''}{a.agentName ? ` · com o agente ${a.agentName}` : ''}{a.teamNote ? ` · ${a.teamNote}` : ''}{a.permNote ? ` · ${a.permNote}` : ''}: {a.task}</div>)}</div>

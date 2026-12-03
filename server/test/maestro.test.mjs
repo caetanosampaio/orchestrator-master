@@ -327,8 +327,8 @@ test('report_done: o relatório é DIGITADO no terminal do maestro (texto + Ente
   assert.doesNotMatch(w.text(r), /foi enviado/, 'não afirma uma entrega que pode não acontecer');
   const lines = typedTo(w, MA);
   assert.equal(lines.length, 1, 'uma linha digitada no maestro');
-  assert.equal(lines[0][1], `Relatório de ${w.ft.panes.get(B1).title} (${id}, texto do agente): «Criei teste.txt com "olá".»`, 'curta, natural e sem aviso longo: as regras ficam no prompt do papel Maestro');
-  assert.ok(lines[0][1].length < 140, 'não polui o terminal do maestro');
+  assert.equal(lines[0][1], `[FORGE, não é o usuário] Relatório de ${w.ft.panes.get(B1).title} (${id}, texto do agente): «Criei teste.txt com "olá".»`, 'curta, natural e sem aviso longo: as regras ficam no prompt do papel Maestro');
+  assert.ok(lines[0][1].length < 170, 'não polui o terminal do maestro');
   assert.ok(!lines[0][1].includes('\x1b'), 'Claude: texto puro');
   assert.equal(w.timers.length, 1); w.timers[0]();
   assert.deepEqual(typedTo(w, MA)[1], [MA, '\r'], 'o Enter vai separado');
@@ -348,7 +348,7 @@ test('report_done: maestro Codex recebe o relatório entre marcadores de colagem
   const w = world(); w.ft.panes.get(MA).provider = 'codex';
   doneTask(w, 'ok \u001b[31mvermelho\u001b[0m fim');
   const d = typedTo(w, MA)[0][1];
-  assert.ok(d.startsWith('\x1b[200~Relatório de ') && d.endsWith('\x1b[201~'), JSON.stringify(d));
+  assert.ok(d.startsWith('\x1b[200~[FORGE, não é o usuário] Relatório de ') && d.endsWith('\x1b[201~'), JSON.stringify(d));
   assert.equal((d.match(/\x1b/g) ?? []).length, 2, 'só os dois marcadores têm ESC');
   assert.ok(d.includes('vermelho') && d.includes('fim'));
 });
@@ -530,7 +530,7 @@ test('relatório automático: o agente trabalhou e voltou a ficar pronto sem cha
   assert.equal(t.status, 'done'); assert.match(t.summary, /^Relatório automático \(sem report_done\)/); assert.match(t.summary, /Criei teste\.txt Testes: 3 passando/);
   assert.equal(w.m.taskState(id).auto, true, 'o runner de missões sabe que a conclusão foi automática (não confirmada pelo agente)');
   assert.ok(!t.summary.includes('\x1b'), 'sem ANSI');
-  assert.match(lastTyped(w), new RegExp(`^Relatório de ${w.ft.panes.get(B1).title} \\(${id}, texto do agente\\): «Relatório automático`));
+  assert.match(lastTyped(w), new RegExp(`^\\[FORGE, não é o usuário\\] Relatório de ${w.ft.panes.get(B1).title} \\(${id}, texto do agente\\): «Relatório automático`));
   assert.equal(w.watchers.length, 0, 'sem tarefa entregue o vigia para');
 });
 
@@ -651,4 +651,16 @@ test('list_tasks (MCP): relatorio nao digitado NUNCA sai da lista (mesmo com mai
   assert.equal(list.length, M.LIST_FINISHED + 1, '10 mais recentes + a nao digitada');
   w.call(ma, 'send_task', { pane_id: B1, task: 'recusada pelo usuario: ' + 'x'.repeat(500) }); const rej = w.m.snapshot().tasks[0].id; w.m.decide(rej, false);
   const r = tasksIn(w.text(w.call(ma, 'list_tasks'))).find((t) => t.id === rej); assert.equal(r.status, 'rejected'); assert.ok(r.text.startsWith('recusada pelo usuario') && r.text.length <= 240 && r.text.endsWith('…'), 'o texto (cortado) ajuda a decidir se reenvia');
+});
+
+test('relatório automático: espera o trabalho em segundo plano; o digitado é curto e o trecho da tela fica só no resumo', () => {
+  const w = world(); delivered(w); const b = w.ft.panes.get(B1);
+  w.ft.out.set(B1, 'Rodando os testes\nWaiting for background work (↓ to manage)\n');
+  b.agent = { state: 'running', at: NEWER }; w.watchers.shift()(); b.agent = { state: 'completed', at: '2026-11-03T12:00:02.000Z' }; b.lastOutputAt = '2026-11-03T12:00:02.000Z';
+  w.tick(20_000); w.watchers.shift()();
+  assert.equal(w.m.snapshot().tasks[0].status, 'delivered');
+  w.ft.out.set(B1, 'TRECHO-DA-TELA\n'); w.tick(2000); w.watchers.shift()();
+  assert.equal(w.m.snapshot().tasks[0].status, 'done');
+  assert.match(w.m.snapshot().tasks[0].summary, /TRECHO-DA-TELA/);
+  assert.doesNotMatch(lastTyped(w), /TRECHO-DA-TELA/);
 });
