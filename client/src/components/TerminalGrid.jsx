@@ -181,7 +181,7 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
     const desk = window.forgeDesktop, paths = [...e.dataTransfer.files].map((f) => desk?.pathForFile?.(f) || '').filter(Boolean);
     if (!paths.length) { notify(desk ? 'Não foi possível ler o caminho do arquivo solto.' : 'Soltar arquivos num terminal funciona no app desktop do Forge (o navegador não revela o caminho).', 'error'); return; }
     noteInteraction(id);
-    if (asChat) { setDropped((d) => ({ n: (d?.n ?? 0) + 1, text: dropText(paths, desk?.platform) })); return; } // no chat o caminho entra no campo de mensagem
+    if (asChat) { setDropped((d) => ({ n: (d?.n ?? 0) + 1, text: dropText(paths, desk?.platform), paths })); return; } // no chat o caminho entra nos anexos do campo de mensagem
     api.post(`/api/terminals/${id}/input`, { data: dropText(paths, desk?.platform) }).then(() => termRef.current?.focus()).catch((err) => notify(`O arquivo não foi enviado para "${session.title}": ${err?.message || 'erro'}.`, 'error'));
   };
   const use = paneUsage(session.usage);

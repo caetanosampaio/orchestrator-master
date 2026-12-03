@@ -226,6 +226,27 @@ function createWindow() {
   // a janela só navega dentro do próprio servidor local; qualquer link externo abre no navegador padrão
   // compara a origem por URL, não por prefixo de texto (`http://127.0.0.1:5000` não pode "conter" `http://127.0.0.1:50001`)
   const isInternal = (url) => { try { return new URL(url).origin === origin; } catch { return false; } };
+  const isAudioPermissionCheck = (details) => details?.mediaType === 'audio';
+  const isAudioPermissionRequest = (details) => Array.isArray(details?.mediaTypes) && details.mediaTypes.length > 0 && details.mediaTypes.every((type) => type === 'audio');
+  session.defaultSession.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
+    if (!isInternal(requestingOrigin)) return false;
+    if (permission === 'media') return isAudioPermissionCheck(details);
+    return permission === 'clipboard-sanitized-write' || permission === 'clipboard-read';
+  });
+  session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
+    const reqUrl = details?.requestingUrl || wc?.getURL?.() || '';
+    if (!isInternal(reqUrl)) { callback(false); return; }
+    if (permission === 'clipboard-sanitized-write' || permission === 'clipboard-read') { callback(true); return; }
+    if (permission !== 'media' || !isAudioPermissionRequest(details)) { callback(false); return; }
+    if (process.platform === 'darwin') {
+      const st = (() => { try { return systemPreferences.getMediaAccessStatus('microphone'); } catch { return 'granted'; } })();
+      if (st === 'granted') { callback(true); return; }
+      if (st === 'denied' || st === 'restricted') { callback(false); return; }
+      systemPreferences.askForMediaAccess('microphone').then((ok) => callback(!!ok)).catch(() => callback(false));
+      return;
+    }
+    callback(true);
+  });
   win.webContents.on('will-navigate', (e, url) => { if (!isInternal(url)) { e.preventDefault(); if (/^https?:\/\//i.test(url)) shell.openExternal(url); } });
   // acompanhamento ao vivo de uma missão (/live/<token>/): é uma página do próprio servidor local, feita para o navegador padrão (somente leitura, sem o token de sessão); qualquer outra URL interna segue negada
   const isLivePage = (url) => { try { const u = new URL(url); return u.origin === origin && /^\/live\/[A-Za-z0-9_-]{40,}\/?$/.test(u.pathname); } catch { return false; } };

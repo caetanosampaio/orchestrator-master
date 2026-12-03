@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { mergeAttachments, removeAttachment, toAttachment } from '../../chat-attachments.js';
 import { canStop, chatStatus, groupItems } from '../../chat-view.js';
 import { liveText } from '../../chat-live.js';
-import { getDraft, setDraft, useChat } from '../../use-chat.js';
+import { getDraft, getDraftAttachments, setDraft, setDraftAttachments, useChat, useVoiceMode } from '../../use-chat.js';
 import { useStore } from '../../store.jsx';
 import { permsOf } from '../../workspace-menu.js';
 import StatusGlyph from '../StatusGlyph.jsx';
@@ -13,6 +14,7 @@ import ModelSwitch from './ModelSwitch.jsx';
 import PermissionMenu from './PermissionMenu.jsx';
 import RequestCard from './RequestCard.jsx';
 import ToolGroup from './ToolGroup.jsx';
+import VoiceBanner from './VoiceBanner.jsx';
 
 const NEAR = 48; // px do fim que ainda contam como "estava no fim"
 const TO_TERMINAL = ['none', 'unreadable', 'needs_you', 'error', 'unknown'];
@@ -35,8 +37,10 @@ export default function ChatPane({ autonomous = false, session, stream, visible,
   // o rascunho atravessa a troca de modelo: o terminal muda de id, o registro (recordId) não
   const carry = session.recordId ? `rec:${session.recordId}` : '', turnKey = session.recordId || session.id;
   const [draft, setText] = useState(() => { const c = carry ? getDraft(carry) : ''; if (c) { setDraft(carry, ''); if (!getDraft(session.id)) setDraft(session.id, c); } return getDraft(session.id); });
+  const [attachments, setAttachments] = useState(() => { const c = carry ? getDraftAttachments(carry) : []; if (c.length) { setDraftAttachments(carry, []); if (!getDraftAttachments(session.id).length) setDraftAttachments(session.id, c); } return getDraftAttachments(session.id); });
   const { notify, terminals } = useStore();
   const write = useCallback((t) => { setDraft(session.id, t); setText(t); }, [session.id]);
+  const writeAttachments = useCallback((list) => { setDraftAttachments(session.id, list); setAttachments(list); }, [session.id]);
   const [fail, setFail] = useState(''), [below, setBelow] = useState(false);
   const log = useRef(null), stick = useRef(true), shown = useRef(new Set()), composer = useId();
   const blocks = useMemo(() => groupItems(items), [items]);
@@ -49,14 +53,20 @@ export default function ChatPane({ autonomous = false, session, stream, visible,
   const report = async (p) => { const e = await p; setFail(e ?? ''); };
   const itemActions = useMemo(() => ({ retry: (id) => act.current.retry(id), discard: (id) => act.current.discard(id), cancel: (id) => report(act.current.cancel(id)) }), []);
 
-  // arquivo solto no painel: o caminho entra no campo de mensagem (o chat nunca digita no terminal)
+  // arquivo solto no painel: entra na lista de anexos do campo de mensagem (o chat nunca digita no terminal)
   const lastDrop = useRef(dropped?.n ?? 0);
   useEffect(() => {
     if (!dropped || dropped.n === lastDrop.current) return;
     lastDrop.current = dropped.n;
-    const cur = getDraft(session.id);
-    write(`${cur}${cur && !/\s$/.test(cur) ? ' ' : ''}${dropped.text}`); document.getElementById(composer)?.focus();
-  }, [dropped, write, session.id, composer]);
+    const incoming = Array.isArray(dropped.paths) ? dropped.paths.map((p) => toAttachment(p)).filter(Boolean) : [];
+    if (incoming.length) {
+      writeAttachments(mergeAttachments(getDraftAttachments(session.id), incoming));
+    } else if (dropped.text) {
+      const cur = getDraft(session.id);
+      write(`${cur}${cur && !/\s$/.test(cur) ? ' ' : ''}${dropped.text}`);
+    }
+    document.getElementById(composer)?.focus();
+  }, [dropped, write, writeAttachments, session.id, composer]);
 
   // Rolagem: gruda no fim só se a pessoa já estava no fim; senão, avisa que há novidade. Pedido mais alto que a tela aparece pelo começo (o comando é lido antes dos botões).
   const toEnd = useCallback(() => { const el = log.current; if (el) el.scrollTop = el.scrollHeight; stick.current = true; setBelow(false); }, []);
@@ -77,10 +87,11 @@ export default function ChatPane({ autonomous = false, session, stream, visible,
     return () => ro.disconnect();
   }, []);
 
-  const send = (text) => { write(''); setFail(''); stick.current = true; actions.send(text); };
+  const send = (text) => { write(''); writeAttachments([]); setFail(''); stick.current = true; actions.send(text); };
   const off = st.kind === 'none' || st.kind === 'ended';
+  const voice = useVoiceMode({ disabled: off || !visible, onError: (msg) => setFail(msg) });
   // a troca fecha este painel e abre outro (mesma conversa): o erro vai também para o aviso geral, que sobrevive ao painel
-  const switchModel = async (c) => { if (carry && draft) setDraft(carry, draft); setFail(''); const e = await actions.model(c); if (e) { if (carry && !/voltou com (o modelo|a permissão) anterior/.test(e)) setDraft(carry, ''); setFail(e); notify?.(e, 'error'); } }; // recusa: o painel fica e o rascunho com ele; falhou mas o agente voltou: o rascunho segue para o painel novo
+  const switchModel = async (c) => { if (carry && draft) setDraft(carry, draft); if (carry && attachments.length) setDraftAttachments(carry, attachments); setFail(''); const e = await actions.model(c); if (e) { if (carry && !/voltou com (o modelo|a permissão) anterior/.test(e)) setDraft(carry, ''); setFail(e); notify?.(e, 'error'); } if (e && carry && !/voltou com (o modelo|a permissão) anterior/.test(e)) setDraftAttachments(carry, []); }; // recusa: o painel fica e o rascunho com ele; falhou mas o agente voltou: o rascunho segue para o painel novo
   // Permissão: a mesma troca (o agente volta na MESMA conversa com o modo novo). Vale SÓ para esta conversa (decisão do usuário em 02/12): o padrão do workspace e as outras sessões não mudam
   const prov = terminals?.providers?.find((p) => p.id === (session.provider || 'claude')), modes = permsOf(prov);
   const perm = full ? 'bypass' : modes.some((m) => m.id === session.permission) ? session.permission : 'default';
@@ -89,8 +100,9 @@ export default function ChatPane({ autonomous = false, session, stream, visible,
   const switchPerm = async (permission, extra) => {
     if (busy) return 'Espere a troca em andamento terminar.'; // uma troca de cada vez (a ação ignoraria a segunda sem avisar)
     if (carry && draft) setDraft(carry, draft);
+    if (carry && attachments.length) setDraftAttachments(carry, attachments);
     const e = await actions.model({ permission, ...extra });
-    if (e) { if (carry && !/voltou com a permissão anterior/.test(e)) setDraft(carry, ''); if (/voltou com/.test(e)) notify?.(e, 'error'); return e; } // o erro aparece no próprio menu; se o painel foi trocado, também no aviso geral
+    if (e) { if (carry && !/voltou com a permissão anterior/.test(e)) { setDraft(carry, ''); setDraftAttachments(carry, []); } if (/voltou com/.test(e)) notify?.(e, 'error'); return e; } // o erro aparece no próprio menu; se o painel foi trocado, também no aviso geral
     return '';
   };
   // Aviso curto para leitor de tela: o que o agente pede ou faz. A conversa em si não é lida a cada linha que chega.
@@ -98,6 +110,7 @@ export default function ChatPane({ autonomous = false, session, stream, visible,
     : st.kind === 'tool' || st.kind === 'thinking' ? 'O agente está trabalhando.' : st.kind === 'idle' && items.at(-1)?.kind === 'text' ? 'O agente respondeu.' : st.text;
   return (
     <div className="ch" data-state={st.kind}>
+      <VoiceBanner voice={voice.voice} onStop={voice.stop} />
       <div className="ch-view">
         <div className="ch-log" ref={log} onScroll={onScroll} role="log" aria-live="off" aria-label={`Conversa com ${session.title}`} tabIndex={0}>
           <div className="ch-col">
@@ -124,6 +137,11 @@ export default function ChatPane({ autonomous = false, session, stream, visible,
         {fail && <p className="ch-fail" role="alert">{fail}</p>}
         <Composer id={composer} value={draft} onChange={write} onSend={send} disabled={off} label={`Mensagem para ${session.title}`} placeholder={off ? st.text : 'Escreva para o agente…'}
           onStop={canStop(chat) && !off ? () => report(actions.stop()) : null} stopping={busy === 'stop'}
+          attachments={attachments}
+          onAttach={(items) => writeAttachments(mergeAttachments(getDraftAttachments(session.id), items))}
+          onRemoveAttachment={(p) => writeAttachments(removeAttachment(getDraftAttachments(session.id), p))}
+          voice={voice.voice}
+          onToggleVoice={() => { setFail(''); voice.toggle(); }}
           tools={<>
             {/* um botão só para a IA: o modelo que a CLI de fato usa (lido da conversa) e o esforço; trocar só com o agente livre (o servidor confere de novo) */}
             <ModelSwitch model={chat?.model} effort={session.effort} options={options} provider={session.provider || 'claude'} providerLabel={session.providerLabel} switching={busy === 'model'} onSwitch={switchModel}

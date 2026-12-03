@@ -89,6 +89,8 @@ Ajustes de 2026-12-02 (pedido do usuário):
 - **Contador ao vivo**: enquanto o agente trabalha, a linha de estado mostra o tempo e os tokens que o terminal mostra (`12s · ↓ 1.2k tokens`). O cliente lê a linha de status da própria tela do xterm de trás (`client/src/chat-live.js`, no máximo 4 vezes por segundo, só no modo chat); só números saem dela. No fim do turno fica "Trabalhou 1m 3s · ↓ 4.3k tokens" (só enquanto o FORGE está aberto). O total por terminal continua no cabeçalho do modo terminal.
 - **Mensagem colada**: a CLI grava um texto colado longo entre `<pasted_content id="…">`; o leitor do transcript tira o invólucro (a tela mostra o que a pessoa escreveu e a fila reconhece a mensagem). Texto sintético da CLI (modelo `<synthetic>`, ex.: "No response requested." depois de uma interrupção) não aparece como resposta; erro sintético continua aparecendo.
 - **Parar**: logo depois de enviar, o botão redondo vira "Parar" no mesmo lugar; por 1,5 s ele não age (um clique duplo no enviar não interrompe o agente).
+- **Anexos por caminho (2026-12-03)**: botão `+` no campo abre o seletor de arquivos (documentos e fotos), exibe a lista de anexos com botão de remover antes do envio e entrega ao agente pelo caminho local (mesmo formato do arrastar-e-soltar via `dropText`, usando `forgeDesktop.pathForFile` no app desktop). Arquivos soltos no chat também entram na lista de anexos.
+- **Modo de voz (2026-12-03)**: botão de microfone no campo liga/desliga a captura local de áudio via Web Audio (`AnalyserNode`, sem gravação nem envio externo) e exibe no topo da conversa um indicador com barras que acompanham o volume enquanto o usuário fala e param no silêncio, respeitando `prefers-reduced-motion` / `data-motion="reduced"` e os tokens dos temas. No Electron (`desktop/main.cjs`), a permissão `media` (apenas áudio) é liberada só para a origem local do FORGE (e no macOS pede acesso ao microfone via `systemPreferences`). Sem dependência externa ou nuvem, não há conversão automática de fala em texto ainda.
 
 ## Modo, agente padrão e menu do workspace (2026-12-01)
 
@@ -129,4 +131,4 @@ As funções de time (Maestro, Construtor, Revisor, Batedor) são o ponto de par
 - Respondido primeiro no terminal, o cartão só sai quando a ferramenta termina (a CLI não avisa antes); a resposta tardia é inofensiva.
 - Um rascunho deixado no campo do terminal é juntado à mensagem; a conversa mostra o que de fato foi enviado.
 - O texto aparece por bloco, não letra a letra.
-- Ainda não há: anexos e imagens, chat das outras IAs, e a conversa da equipe com o Maestro como principal.
+- Ainda não há: transcrição automática de fala em texto no modo de voz (sem dependência externa/nuvem), chat das outras IAs, e a conversa da equipe com o Maestro como principal.

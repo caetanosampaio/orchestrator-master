@@ -175,6 +175,37 @@
 .fx-app .ch-round.stop { background: var(--strong); color: var(--surface); }
 .fx-app .ch-round:disabled { cursor: default; }
 .fx-app .ch-round:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* anexos no campo de mensagem e botões de ação (+ anexar e microfone) */
+.ch-files { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 4px; list-style: none; }
+.ch-file { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; height: 26px; padding: 0 6px 0 8px; border-radius: 8px; background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font-size: 12px; line-height: 1; }
+.ch-file > svg { flex: none; color: var(--dim); }
+.ch-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-app .ch-file-x { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; margin: 0; padding: 0; border: 0; border-radius: 5px; background: transparent; box-shadow: none; color: var(--dim); cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.fx-app .ch-file-x:hover { background: rgb(var(--tint) / .1); color: var(--strong); }
+.fx-app .ch-file-x:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.fx-app .ch-tool-btn { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--dim); cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.fx-app .ch-tool-btn:hover:not(:disabled) { background: rgb(var(--tint) / .07); color: var(--strong); }
+.fx-app .ch-tool-btn:disabled { opacity: .45; cursor: default; }
+.fx-app .ch-tool-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.fx-app .ch-tool-btn.ch-mic.on { background: rgb(var(--tint) / .1); color: var(--strong); }
+.fx-app .ch-tool-btn.ch-mic.speaking { background: var(--bone); color: var(--ink); }
+.fx-app .ch-tool-btn.ch-mic.speaking:hover:not(:disabled) { background: var(--bone-hover); color: var(--ink); }
+/* indicador do modo de voz no topo do chat: barras ligam no volume da fala e param no silêncio */
+.ch-voice-top { flex: none; box-sizing: border-box; width: 100%; max-width: 780px; margin: 0 auto; padding: 10px 24px 0; }
+.ch-voice { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 12px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font-size: 12.5px; transition: background-color .15s ease, box-shadow .15s ease; }
+.ch-voice[data-speaking="true"] { background: var(--raise); box-shadow: inset 0 0 0 1px var(--bone); }
+.ch-voice-ico { flex: none; display: inline-grid; place-items: center; color: var(--dim); }
+.ch-voice[data-speaking="true"] .ch-voice-ico { color: var(--bone); }
+.ch-voice-txt { font-weight: 500; color: var(--text); white-space: nowrap; }
+.ch-voice[data-speaking="true"] .ch-voice-txt { color: var(--strong); }
+.ch-voice-bars { display: inline-flex; align-items: center; gap: 3px; height: 18px; margin-left: 2px; }
+.ch-voice-bars i { display: block; width: 3px; height: 16px; border-radius: 99px; background: var(--line-control); transform-origin: center; transition: transform .08s ease, background-color .15s ease; }
+.ch-voice[data-speaking="true"] .ch-voice-bars i { background: var(--bone); }
+.ch-voice-hint { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: 11.5px; }
+.fx-app .ch-voice-off { flex: none; height: 24px; margin: 0; margin-left: auto; padding: 0 8px; border: 0; border-radius: 6px; background: rgb(var(--tint) / .07); box-shadow: none; color: var(--text); font: 500 12px/24px var(--sans); cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.ch-voice-hint + .ch-voice-off { margin-left: 0; }
+.fx-app .ch-voice-off:hover { background: rgb(var(--tint) / .13); color: var(--strong); }
+.fx-app .ch-voice-off:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .ch-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; padding: 0 6px; color: var(--dim); font-size: 11.5px; line-height: 1.4; }
 .ch-meta .ch-link { min-height: 20px; color: var(--dim); font-size: 11.5px; font-weight: 400; text-decoration-color: transparent; }
 .ch-meta .ch-link:hover { color: var(--strong); text-decoration-color: currentColor; }
@@ -198,6 +229,7 @@
 @media (max-width: 560px) {
   .ch-user { max-width: 94%; }
   .ch-kbd { display: none; } /* só a dica de teclado some; o acesso total continua visível no botão de permissões, ao lado da IA */
+  .ch-voice-hint { display: none; }
   .ch-ideas { grid-template-columns: minmax(0, 1fr); }
   .fx-app .ch-box textarea.ch-input { font-size: 16px; } /* abaixo de 16px o celular amplia a página ao focar */
 }

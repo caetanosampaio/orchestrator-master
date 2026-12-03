@@ -2,16 +2,68 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import { createChatSync, mergeChat, newClientId, prunePending, withPending } from './chat-view.js';
+import { createVoiceMonitor, voiceBarScales } from './chat-voice.js';
+import { usePrefersReduced, usePrefs } from './hooks.js';
 
 const base = (id) => `/api/terminals/${encodeURIComponent(id)}`;
 /** Troca a visão da sessão (o mesmo processo continua). */
 export const setSessionView = (id, view) => api.post(`${base(id)}/view`, { view });
 export const postMessage = (id, clientId, text) => api.post(`${base(id)}/chat/messages`, { clientId, text });
 
-// Rascunho por sessão: trocar para o terminal e voltar (ou mudar de workspace) não perde o que estava sendo escrito.
+// Rascunho por sessão: trocar para o terminal e voltar (ou mudar de workspace) não perde o que estava sendo escrito nem os anexos.
 const drafts = new Map();
+const draftAttachments = new Map();
 export const getDraft = (id) => drafts.get(id) ?? '';
 export const setDraft = (id, text) => { if (text) drafts.set(id, text); else drafts.delete(id); };
+export const getDraftAttachments = (id) => draftAttachments.get(id) ?? [];
+export const setDraftAttachments = (id, list) => { if (Array.isArray(list) && list.length) draftAttachments.set(id, list); else draftAttachments.delete(id); };
+
+/** Modo de voz local: mede o volume do microfone via Web Audio (sem gravar nem enviar áudio para fora). */
+export function useVoiceMode({ disabled = false, onError } = {}) {
+  const sysReduced = usePrefersReduced();
+  const [{ motion }] = usePrefs();
+  const reducedMotion = sysReduced || motion === 'reduced';
+  const [voice, setVoice] = useState(() => ({ active: false, speaking: false, level: 0, bars: voiceBarScales({ speaking: false, reducedMotion }) }));
+  const mon = useRef(null), starting = useRef(false), errRef = useRef(onError), reducedRef = useRef(reducedMotion);
+  errRef.current = onError;
+  reducedRef.current = reducedMotion;
+
+  useEffect(() => {
+    mon.current?.setReducedMotion(reducedMotion);
+    if (reducedMotion) setVoice((v) => ({ ...v, bars: voiceBarScales({ speaking: false, reducedMotion: true }) }));
+  }, [reducedMotion]);
+
+  const stop = useCallback(() => {
+    const cur = mon.current;
+    mon.current = null;
+    cur?.stop();
+    setVoice((v) => (v.active || v.speaking || v.level ? { active: false, speaking: false, level: 0, bars: voiceBarScales({ speaking: false, reducedMotion: reducedRef.current }) } : v));
+  }, []);
+
+  const toggle = useCallback(async () => {
+    if (mon.current) { stop(); return; }
+    if (disabled || starting.current) return;
+    const m = createVoiceMonitor({
+      reducedMotion: reducedRef.current,
+      onUpdate: (next) => { if (mon.current === m) setVoice(next); },
+      onError: (msg) => { if (mon.current === m) errRef.current?.(msg); },
+    });
+    mon.current = m;
+    starting.current = true;
+    try {
+      const ok = await m.start();
+      if (!ok && mon.current === m) mon.current = null;
+    } finally {
+      starting.current = false;
+      if (mon.current === m && !m.isActive()) mon.current = null;
+    }
+  }, [disabled, stop]);
+
+  useEffect(() => { if (disabled) stop(); }, [disabled, stop]);
+  useEffect(() => () => stop(), [stop]);
+
+  return { voice, toggle, stop };
+}
 
 /** `active` = a conversa está à vista: só então se consulta o servidor. Devolve { chat, items, error, busy, actions }. */
 export function useChat(id, { stream, active }) {
