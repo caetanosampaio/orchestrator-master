@@ -19,8 +19,15 @@
     "tray.cjs",
     "metrics.cjs",
     "capture.cjs",
-    "capture-preload.cjs"
+    "capture-preload.cjs",
+    "updater.cjs"
   ],
+  "publish": {
+    "provider": "github",
+    "owner": "caetanosampaio",
+    "repo": "forge-releases",
+    "releaseType": "release"
+  },
   "extraResources": [
     {
       "from": "stage/orchestrator",

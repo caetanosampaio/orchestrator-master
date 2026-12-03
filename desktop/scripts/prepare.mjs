@@ -45,7 +45,9 @@ if (process.platform === 'win32') {
 // De onde veio este pacote (Configurações > Atualização): versão, commit e o repositório local que o montou, para o app saber se há código novo e onde rodar o `enviar`.
 const gitOut = (args) => { try { return execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
 const commit = gitOut(['rev-parse', 'HEAD']);
-fs.writeFileSync(path.join(APP, 'build-info.json'), JSON.stringify({ version: rootPkg.version, commit: /^[0-9a-f]{40}$/i.test(commit ?? '') ? commit : null, dirty: (gitOut(['status', '--porcelain=v1']) ?? '').split('\n').filter(Boolean).length, builtAt: new Date().toISOString(), repo: ROOT }, null, 2));
+// Pacote de distribuição (publish.mjs): se atualiza pelo GitHub e NÃO leva o caminho da pasta de quem montou.
+const dist = process.env.FORGE_DIST === '1';
+fs.writeFileSync(path.join(APP, 'build-info.json'), JSON.stringify({ version: rootPkg.version, commit: /^[0-9a-f]{40}$/i.test(commit ?? '') ? commit : null, dirty: (gitOut(['status', '--porcelain=v1']) ?? '').split('\n').filter(Boolean).length, builtAt: new Date().toISOString(), ...(dist ? { dist: true } : { repo: ROOT }) }, null, 2));
 fs.writeFileSync(path.join(STAGE, 'manifest.json'), JSON.stringify({ app: rootPkg.version, node: process.version, builtAt: new Date().toISOString() }, null, 2));
 const size = (d) => { let n = 0; const walk = (p) => { for (const e of fs.readdirSync(p, { withFileTypes: true })) { const f = path.join(p, e.name); e.isDirectory() ? walk(f) : (n += fs.statSync(f).size); } }; walk(d); return (n / 1048576).toFixed(1); };
 console.log(`\nstage pronto: orchestrator ${size(APP)} MB, node ${size(NODE)} MB`);

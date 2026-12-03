@@ -13,6 +13,7 @@
     "dist:mac": "npm run stage && electron-builder --mac dmg",
     "update:mac": "bash scripts/update-mac.sh",
     "update:win": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/update-win.ps1",
+    "publicar": "node scripts/publish.mjs",
     "enviar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/send-win.ps1",
     "art": "node scripts/make-icon.mjs",
     "dist:linux": "npm run stage && electron-builder --linux AppImage deb"
@@ -20,5 +21,8 @@
   "devDependencies": {
     "electron": "^43.8.7",
     "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

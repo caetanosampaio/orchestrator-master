@@ -78,7 +78,7 @@ export function readBuildInfo(appRoot) {
   const j = readJson(path.join(appRoot, 'build-info.json'));
   if (!j || typeof j !== 'object') return null;
   const s = (v, max = 400) => (typeof v === 'string' && v.length <= max ? v : null);
-  return { version: s(j.version, 40), commit: /^[0-9a-f]{40}$/i.test(j.commit ?? '') ? j.commit.toLowerCase() : null, builtAt: s(j.builtAt, 40), repo: s(j.repo) };
+  return { version: s(j.version, 40), commit: /^[0-9a-f]{40}$/i.test(j.commit ?? '') ? j.commit.toLowerCase() : null, builtAt: s(j.builtAt, 40), repo: s(j.repo), dist: j.dist === true };
 }
 const inside = (child, parent) => { const r = path.relative(path.resolve(parent).toLowerCase(), path.resolve(child).toLowerCase()); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
 
@@ -191,12 +191,13 @@ export function takeRepoLock(file, { alive = pidAlive, now = Date.now() } = {}) 
 export function createSelfUpdate({ appRoot, dataDir, enabled = () => false, platform = process.platform, env = process.env, git = gitRunner(), launch = wmiLaunch, alive = pidAlive, now = () => Date.now(), lockDir = os.tmpdir() }) {
   const dir = path.join(dataDir, 'update');
   let starting = false;
-  const running = () => { const bi = readBuildInfo(appRoot); const pkg = readJson(path.join(appRoot, 'package.json')); return { version: bi?.version ?? pkg?.version ?? null, commit: bi?.commit ?? null, builtAt: bi?.builtAt ?? null, packaged: !!bi }; };
+  const running = () => { const bi = readBuildInfo(appRoot); const pkg = readJson(path.join(appRoot, 'package.json')); return { version: bi?.version ?? pkg?.version ?? null, commit: bi?.commit ?? null, builtAt: bi?.builtAt ?? null, packaged: !!bi, dist: !!bi?.dist }; };
   const BUSY = 'Já há uma atualização em andamento.';
 
   async function status({ self = false } = {}) {
     const run = running(), job = readJob({ dir, alive, now: now() });
     const out = { supported: platform === 'win32', running: run, repo: { found: false }, local: null, next: null, job, canStart: false, blocked: null };
+    if (run.dist) { out.blocked = 'Este FORGE se atualiza sozinho.'; return out; } // instalado pelo instalador: quem atualiza é a casca (desktop/updater.cjs)
     const repo = resolveRepo({ appRoot, buildInfo: readBuildInfo(appRoot), platform, env });
     if (!repo.ok) { out.repo = { found: false, path: repo.path ?? null, reason: repo.reason }; out.blocked = repo.reason; return out; }
     out.repo = { found: true, path: repo.path };

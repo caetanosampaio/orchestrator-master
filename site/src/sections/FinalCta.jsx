@@ -3,7 +3,7 @@ import DownloadButtons from '../components/ui/DownloadButtons.jsx';
 import Smith from '../components/smith/Smith.jsx';
 import { Chapter, Reveal } from '../components/ui/motion.jsx';
 
-const REQS = ['Windows 10 e 11', 'macOS (Intel; Apple Silicon em validação)', 'Git instalado', 'Uma assinatura de IA'];
+const REQS = ['Windows 10 e 11', 'macOS em breve', 'Git instalado', 'Uma assinatura de IA'];
 
 /** Chamada final (#baixar, alvo dos botões de download): o ferreiro, o título grande e o calor da forja vindo de baixo. */
 export default function FinalCta() {

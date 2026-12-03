@@ -15,6 +15,7 @@ const { removeLockIfOwned } = require('./lock-cleanup.cjs');
 const { createLogWriter } = require('./log-rotate.cjs');
 const { createRestartPolicy, shouldFailRestart } = require('./restart-policy.cjs');
 const { buildMenuTemplate } = require('./menu.cjs');
+const { createUpdater, isDistBuild } = require('./updater.cjs');
 const { createForgeTray } = require('./tray.cjs');
 const { createSampler } = require('./metrics.cjs');
 const { captureArea, captureScreen, showCaptureCard, prune } = require('./capture.cjs');
@@ -47,6 +48,7 @@ const LOG_FILE = path.join(app.getPath('userData'), 'logs', 'server.log');
 const logWriter = createLogWriter({ file: LOG_FILE }); // rotaciona em 5 MB (server.log.1, .2)
 const restartPolicy = createRestartPolicy({ max: 3, windowMs: 120000 }); // no máximo 3 reinícios em 2 min
 let child = null, port = 0, win = null, quitting = false, tail = [], lastPid = 0;
+let updater = null; // só no FORGE instalado por quem baixou o instalador (updater.cjs)
 // M2: token de sessão por boot. Vai ao servidor por ORCH_API_TOKEN (que o remove do ambiente dos filhos) e é injetado SÓ nas requisições da janela à própria origem;
 // o agente de um pane não o recebe, então não consegue aprovar as próprias tarefas nem escrever na entrada de outro pane com um curl.
 const API_TOKEN = randomBytes(32).toString('hex');
@@ -232,21 +234,33 @@ function createWindow() {
   win.loadURL(`${origin}/`);
 }
 
+const DIST = app.isPackaged && IS_WIN && MODE === 'normal' && !SMOKE && isDistBuild(APP_DIR);
+function setupUpdates() {
+  try {
+    const { autoUpdater } = require('electron-updater');
+    updater = createUpdater({ autoUpdater, dialog, getWindow: () => win || undefined, log, onInstallFail: () => app.quit(), // o servidor já foi encerrado: a janela não pode ficar morta
+      beforeInstall: async () => { quitting = true; tray?.destroy(); tray = null; await gracefulStop(); } });
+    updater.start();
+  } catch (e) { log(`--- atualização automática indisponível: ${e?.message || e}`); }
+}
+
 const lock = SMOKE ? true : app.requestSingleInstanceLock();
 if (!lock) { app.quit(); } else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(async () => {
-    Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({ app, shell, dialog, clipboard, logsDir: path.dirname(LOG_FILE), dataDir: DATA_DIR, osRelease: require('node:os').release(), getWindow: () => win || undefined }))); // macOS sem menu = sem Cmd+C/V/Q; no Windows o menu fica oculto (Alt o mostra)
+    Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({ app, shell, dialog, clipboard, logsDir: path.dirname(LOG_FILE), dataDir: DATA_DIR, osRelease: require('node:os').release(), getWindow: () => win || undefined, checkUpdates: DIST ? () => updater?.check(true) : undefined }))); // macOS sem menu = sem Cmd+C/V/Q; no Windows o menu fica oculto (Alt o mostra)
     logWriter.check(); setInterval(() => logWriter.check(), 60000).unref(); // rotação no boot e a cada minuto
     try {
       runMigration(); // antes de subir o servidor: ele abre o banco assim que inicia
       port = await freePort(); startServer(); await waitReady();
       if (SMOKE) {
         const index = await get('/'), state = await get('/api/state'), ws = await get('/api/workspaces'), terms = await get('/api/terminals'), mcp = await get('/mcp'); // terminais (PTY) e /mcp: o /mcp tem de responder 405, nunca o HTML do cliente
-        fs.writeFileSync(SMOKE, JSON.stringify({ ok: index.status === 200 && /<div id="root">/.test(index.text) && state.status === 200 && ws.status === 200 && terms.status === 200 && mcp.status === 405, port, indexStatus: index.status, stateStatus: state.status, terminalsStatus: terms.status, mcpStatus: mcp.status, app: APP_NAME, mode: MODE, dataDir: DATA_DIR, node: NODE_EXE, system: JSON.parse(state.text).system }));
+        let updaterOk = true; if (app.isPackaged) try { require('electron-updater'); } catch { updaterOk = false; } // um pacote sem o atualizador nunca se atualizaria
+        fs.writeFileSync(SMOKE, JSON.stringify({ ok: updaterOk && index.status === 200 && /<div id="root">/.test(index.text) && state.status === 200 && ws.status === 200 && terms.status === 200 && mcp.status === 405, port, indexStatus: index.status, stateStatus: state.status, terminalsStatus: terms.status, mcpStatus: mcp.status, app: APP_NAME, mode: MODE, dataDir: DATA_DIR, node: NODE_EXE, system: JSON.parse(state.text).system }));
         quitting = true; await gracefulStop(); app.exit(0); return;
       }
       createWindow(); setupTray();
+      if (DIST) setupUpdates();
     } catch (e) { fail(e.message || String(e)); }
   });
   app.on('window-all-closed', () => app.quit());

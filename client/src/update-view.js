@@ -13,7 +13,7 @@ export const shortCommit = (c) => (typeof c === 'string' && /^[0-9a-f]{7,40}$/i.
 /** Linha "instalada": data e commit do pacote em uso. */
 export function installedText(running) {
   if (!running?.packaged) return 'Sem registro de montagem (pacote antigo ou rodando do código).';
-  const parts = [formatWhen(running.builtAt), shortCommit(running.commit) && `commit ${shortCommit(running.commit)}`].filter(Boolean);
+  const parts = [formatWhen(running.builtAt), !running.dist && shortCommit(running.commit) && `commit ${shortCommit(running.commit)}`].filter(Boolean);
   return parts.join(' · ') || 'Sem data registrada.';
 }
 

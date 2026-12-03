@@ -12,10 +12,11 @@ function diagnosticText({ app, versions = process.versions, platform = process.p
   ].join('\n');
 }
 
-function helpMenu({ app, shell, dialog, clipboard, logsDir, dataDir, osRelease, versions, platform, arch, getWindow = () => undefined }) {
+function helpMenu({ app, shell, dialog, clipboard, logsDir, dataDir, osRelease, versions, platform, arch, getWindow = () => undefined, checkUpdates }) {
   return {
     label: 'Ajuda',
     submenu: [
+      ...(checkUpdates ? [{ label: 'Procurar atualizações', click: () => { checkUpdates(); } }, { type: 'separator' }] : []),
       { label: 'Abrir pasta de logs', click: () => { shell.openPath(logsDir); } },
       { label: 'Copiar informações de diagnóstico', click: () => { clipboard.writeText(diagnosticText({ app, versions, platform, arch, osRelease, logsDir, dataDir })); } },
       { type: 'separator' },

@@ -9,6 +9,7 @@
     "server": "node scripts/forge-dev.mjs server",
     "forge-teste": "node scripts/forge-dev.mjs app",
     "enviar": "npm --prefix desktop run enviar --",
+    "publicar": "npm --prefix desktop run publicar --",
     "client": "npm --prefix client run dev",
     "dev": "concurrently -n api,ui -c gray,blue \"npm run server\" \"npm run client\"",
     "build": "npm --prefix client run build",
