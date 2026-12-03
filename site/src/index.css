@@ -1,48 +1,43 @@
-/* Site do FORGE em pixel art: Tailwind 4 com as cores do mundo pintado em src/pixel (índigo da noite, luar e o ouro do fogo).
-   Nada é arredondado nem borrado: molduras em degraus, sombras duras e tipografia de pixel nos títulos. As cores de ESTADO (executando, aguardando,
-   concluído, falha) continuam as do app e sempre vêm com texto. Textos corridos ficam em Geist, para ler bem. */
+/* Site do FORGE: apresentação de produto, escura e neutra, com um único acento creme/âmbar. Cantos suaves, fios de 1px e brilho sutil.
+   Os NOMES dos tokens (ink-*, fg*, paper*, parch*, edge, ember-*, st-*) e das classes (.panel, .parch, .pix, .skip) são contrato entre as seções.
+   `font-pixel` é só o nome histórico da fonte de TÍTULO (hoje Geist). As cores de ESTADO são as do app e sempre vêm com texto. */
 @import "tailwindcss";
-/* O ferreiro em pixel art: o mesmo estilo do app (classe .smith-px). */
+/* O ferreiro do app (classe .smith-px). */
 @import "@forge/smith.css";
 
-/* um peso só; a faixa declarada evita o negrito falso do navegador */
-@font-face { font-family: 'Jersey 10'; src: url('/assets/fonts/jersey-10.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
 @font-face { font-family: 'Geist'; src: url('/assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: 'Geist Mono'; src: url('/assets/fonts/geist-mono.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 
 @theme {
   --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --font-pixel: 'Jersey 10', 'Geist', system-ui, sans-serif;
+  --font-pixel: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 
-  /* tudo em ângulo reto: os cantos são desenhados em degraus (.pix) */
-  --radius-xs: 0; --radius-sm: 0; --radius-md: 0; --radius-lg: 0; --radius-xl: 0; --radius-2xl: 0; --radius-3xl: 0;
+  /* grafite neutro (do mais fundo ao mais claro) */
+  --color-ink-950: #0a0a09;
+  --color-ink-900: #0f0f0e;
+  --color-ink-850: #141413;
+  --color-ink-800: #1a1a18;
+  --color-ink-700: #22211f;
+  --color-ink-600: #2c2b28;
+  --color-ink-500: #3a3834;
+  --color-fg: #f5f3ee;
+  --color-fg-2: #d4d1ca;
+  --color-fg-3: #a5a199;
+  --color-fg-4: #8f8b83;       /* notas: >= 4,5:1 até sobre ink-800 */
+  --color-paper: #efe8d8;      /* a ação principal: creme */
+  --color-paper-ink: #17150f;
+  --color-parch: #141413;
+  --color-parch-2: #2a2825;
+  --color-edge: #272623;       /* o fio de 1px */
 
-  /* índigo (do mais fundo ao mais claro) */
-  --color-ink-950: #0d0920;
-  --color-ink-900: #140f2c;
-  --color-ink-850: #1a1438;
-  --color-ink-800: #221a47;
-  --color-ink-700: #2c2258;
-  --color-ink-600: #3a2d70;
-  --color-ink-500: #4c3c8a;
-  --color-fg: #fff6e0;
-  --color-fg-2: #eadff2;
-  --color-fg-3: #c3b5dc;
-  --color-fg-4: #a698c6;
-  --color-paper: #ffc95c;       /* a ação principal: ouro */
-  --color-paper-ink: #2a0f2e;
-  --color-parch: #1d1640;       /* a placa noturna (antes, pergaminho) */
-  --color-parch-2: #3a2d70;
-  --color-edge: #140d26;        /* o contorno de tudo */
-
-  /* o amanhecer, do creme ao magenta */
-  --color-ember-200: #fff0ae;
-  --color-ember-300: #ffdc7e;
-  --color-ember-400: #ffbf63;
-  --color-ember-500: #ff9f66;
-  --color-ember-600: #ee7f76;
-  --color-ember-700: #a54d93;
+  /* acento: creme -> âmbar discreto */
+  --color-ember-200: #f6ecd6;
+  --color-ember-300: #e9d3a6;
+  --color-ember-400: #d8b676;
+  --color-ember-500: #bf9755;
+  --color-ember-600: #93743f;
+  --color-ember-700: #5a4829;
 
   /* estado (iguais ao app) */
   --color-st-work: #e3b341;
@@ -55,88 +50,80 @@
   --color-claude: #d97757;
   --color-codex: #3fe0bd;
 
-  --ease-forge: steps(5, end);
+  --ease-forge: cubic-bezier(.2, .8, .2, 1);
 
   --animate-marquee: marquee var(--marquee-dur, 40s) linear infinite;
-  --animate-breathe: breathe 1.6s steps(1, end) infinite;
+  --animate-breathe: breathe 2.2s ease-in-out infinite;
   --animate-blink: blink 1.05s steps(1, end) infinite;
   @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-  @keyframes breathe { 50% { opacity: .35; } }
+  @keyframes breathe { 50% { opacity: .4; } }
   @keyframes blink { 50% { opacity: 0; } }
 }
 
 @layer base {
   html { color-scheme: dark; scroll-behavior: smooth; scroll-padding-top: 84px; -webkit-text-size-adjust: 100%; }
-  body { @apply bg-ink-950 text-fg-2 font-sans antialiased; font-size: 16px; line-height: 1.55; overflow-x: hidden; }
-  h1, h2, h3, h4 { @apply text-fg font-pixel; line-height: 1; font-weight: 400; letter-spacing: .01em; text-wrap: balance; }
+  body { @apply bg-ink-950 text-fg-2 font-sans antialiased; font-size: 16px; line-height: 1.55; letter-spacing: -.005em; overflow-x: hidden; }
+  h1, h2, h3, h4 { @apply text-fg; line-height: 1.12; font-weight: 600; letter-spacing: -.028em; text-wrap: balance; }
   p { text-wrap: pretty; }
-  ::selection { background: #ffdc7e; color: #2a0f2e; }
-  :focus-visible { outline: 3px solid var(--color-ember-300); outline-offset: 3px; }
+  ::selection { background: rgb(233 211 166 / .28); color: var(--color-fg); }
+  :focus-visible { outline: 2px solid var(--color-ember-300); outline-offset: 2px; }
   button { cursor: pointer; }
 }
 
 @layer components {
   .wrap { @apply relative mx-auto w-full max-w-[1200px] px-4 md:px-8; }
-  .section { @apply relative py-24 md:py-32; }
-  .lede { @apply text-[17px] leading-relaxed text-fg-2 md:text-[18px]; }
-  .text-molten { color: var(--hot, #ffdc7e); }
+  .section { @apply relative py-20 md:py-28; }
+  .lede { @apply text-[17px] leading-relaxed text-fg-3 md:text-[18px]; }
+  .text-molten { color: var(--color-ember-300); }
 
-  /* ---------- molduras ---------- */
-  /* contorno em degraus: quatro sombras duras deixam os cantos "mordidos" */
-  .pix { --p: 4px; --e: var(--color-edge); position: relative; box-shadow: 0 calc(var(--p) * -1) 0 0 var(--e), 0 var(--p) 0 0 var(--e), calc(var(--p) * -1) 0 0 0 var(--e), var(--p) 0 0 0 var(--e); margin: var(--p); }
-  .pix-sm { --p: 2px; }
-  .wood { --e: #85503a; outline: 4px solid #140d26; outline-offset: 4px; }
-  /* painel escuro: contorno, fio de ouro por dentro e chanfro */
-  .panel { --color-fg: #fff6e0; --color-fg-2: #eadff2; --color-fg-3: #c3b5dc; --color-fg-4: #a698c6; --color-ember-200: #fff0ae; --color-ember-300: #ffdc7e; color: var(--color-fg-2); position: relative; margin: 4px; background: var(--color-ink-850);
-    box-shadow: 0 -4px 0 0 var(--color-edge), 0 4px 0 0 var(--color-edge), -4px 0 0 0 var(--color-edge), 4px 0 0 0 var(--color-edge), inset 0 0 0 3px #7a5a3c, inset 0 3px 0 3px #d39a5d55, 0 12px 0 0 #0d092066; }
-  /* placa noturna: índigo com fio de luar */
-  .parch { position: relative; margin: 4px; background: var(--color-parch);
-    box-shadow: 0 -4px 0 0 var(--color-edge), 0 4px 0 0 var(--color-edge), -4px 0 0 0 var(--color-edge), 4px 0 0 0 var(--color-edge), inset 0 0 0 3px var(--color-parch-2), inset 0 3px 0 3px #6f7fc044, inset 0 -8px 0 0 #140f30, 0 12px 0 0 #05041455; }
-  /* placas e capítulos usam as mesmas cores de texto claras */
-  .light { --color-fg: #fff6e0; --color-fg-2: #e4dcf4; --color-fg-3: #bdb2dc; --color-fg-4: #a698c6; --color-ember-200: #fff0ae; --color-ember-300: #ffdc7e; --hot: #ffdc7e; color: var(--color-fg-2); }
+  /* ---------- superfícies ---------- */
+  /* quadro de 1px com canto suave; --e troca a cor do fio */
+  .pix { --e: rgb(255 255 255 / .09); position: relative; border-radius: var(--radius-xl); box-shadow: 0 0 0 1px var(--e); }
+  .pix > :first-child { border-top-left-radius: inherit; border-top-right-radius: inherit; }
+  .pix > :last-child { border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
+  .pix-sm { border-radius: var(--radius-md); }
+  .wood { --e: rgb(233 211 166 / .16); box-shadow: 0 0 0 1px var(--e), 0 40px 100px -40px rgb(0 0 0 / .85); }
+  /* cartão escuro */
+  .panel { position: relative; color: var(--color-fg-2); border: 1px solid rgb(255 255 255 / .08); border-radius: var(--radius-2xl); background: var(--color-ink-850);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .04), 0 30px 70px -40px rgb(0 0 0 / .8); }
+  /* cartão de destaque: o mesmo, com um brilho creme vindo de cima */
+  .parch { position: relative; border: 1px solid rgb(255 255 255 / .09); border-radius: var(--radius-2xl);
+    background: radial-gradient(120% 70% at 50% 0%, rgb(233 211 166 / .06), transparent 70%), var(--color-parch);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .05), 0 30px 70px -40px rgb(0 0 0 / .8); }
+  /* escopos de cor mantidos por contrato: a página é toda escura */
+  .light, .dark-scope { color: var(--color-fg-2); }
 
-  /* dentro do claro, as demonstrações do app continuam escuras */
-  .dark-scope { --color-fg: #fff6e0; --color-fg-2: #eadff2; --color-fg-3: #c3b5dc; --color-fg-4: #a698c6; --color-ember-200: #fff0ae; --color-ember-300: #ffdc7e; --hot: #ffdc7e; color: var(--color-fg-2); }
+  .kicker { @apply inline-flex items-center gap-2 self-start rounded-full border border-white/10 bg-white/[.03] px-3 py-1 text-[13px] font-[500] text-fg-2; }
 
-  /* título com sombra dura */
-  .t-hard, .t-title { text-shadow: 3px 3px 0 var(--color-edge); }
-  .t-hero { text-shadow: 4px 0 0 #0a0926, -4px 0 0 #0a0926, 0 4px 0 #0a0926, 0 -4px 0 #0a0926, 4px 4px 0 #0a0926, 0 9px 0 #273078; }
-  .t-soft { text-shadow: 2px 0 0 #140d26, -2px 0 0 #140d26, 0 2px 0 #140d26, 0 -2px 0 #140d26, 1px 1px 0 #140d26, -1px 1px 0 #140d26, 1px -1px 0 #140d26, -1px -1px 0 #140d26; }
-
-  /* o capítulo do dia, em cima de cada título */
-  .kicker { @apply inline-flex items-center gap-2.5 self-start px-3 py-0.5 font-pixel text-[21px] text-[#fff6e0]; background: var(--color-ink-900); box-shadow: 0 -3px 0 0 var(--color-edge), 0 3px 0 0 var(--color-edge), -3px 0 0 0 var(--color-edge), 3px 0 0 0 var(--color-edge), inset 0 -3px 0 0 #3a2d70; margin: 3px; }
-
-  /* a viga entre um capítulo e outro */
-  .beam-line { position: absolute; inset: 0 0 auto; z-index: 2; height: 20px; pointer-events: none; background:
-    linear-gradient(#140d26 0 4px, #ffdc9a 4px 6px, #d39a5d 6px 10px, #85503a 10px 14px, #140d26 14px 18px, #140d2655 18px);
-  }
-  .beam-line::after { content: ''; position: absolute; inset: 5px 0 auto; height: 8px; background: repeating-linear-gradient(90deg, #140d26 0 2px, transparent 2px 116px, #42242a 116px 118px, #ffdc7e 118px 124px, #42242a 124px 126px); }
+  /* fio de luz entre um capítulo e outro */
+  .beam-line { position: absolute; inset: 0 0 auto; z-index: 2; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / .09) 25%, rgb(233 211 166 / .3) 50%, rgb(255 255 255 / .09) 75%, transparent); }
+  /* brilho de topo, atrás do conteúdo */
+  .glow { position: absolute; inset: 0 0 auto; height: 520px; pointer-events: none; background: radial-gradient(55% 60% at 50% 0%, rgb(216 182 118 / .11), transparent 70%); }
 
   /* pontos de estado */
-  .dot { @apply inline-block size-2 shrink-0 bg-st-idle; }
+  .dot { @apply inline-block size-2 shrink-0 rounded-full bg-st-idle; }
   .dot-work { @apply bg-st-work animate-breathe; }
   .dot-wait { @apply bg-st-wait animate-breathe; }
   .dot-ok { @apply bg-st-ok; }
   .dot-err { @apply bg-st-err; }
   .dot-idle { @apply bg-st-idle; }
 
-  .bg-dots { background-image: conic-gradient(from 90deg at 2px 2px, transparent 90deg, rgb(255 255 255 / .05) 0); background-size: 24px 24px; }
-  .mask-fade-x { mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+  .bg-grid { background-image: linear-gradient(rgb(255 255 255 / .045) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .045) 1px, transparent 1px); background-size: 56px 56px;
+    mask-image: radial-gradient(60% 55% at 50% 25%, #000 20%, transparent 75%); -webkit-mask-image: radial-gradient(60% 55% at 50% 25%, #000 20%, transparent 75%); }
+  .mask-fade-x { mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
 
-  /* estandarte de uma IA: pano com ponta, balançando em passos */
-  .pennant { clip-path: polygon(0 0, 100% 0, 100% 84%, 92% 84%, 92% 88%, 82% 88%, 82% 92%, 70% 92%, 70% 96%, 58% 96%, 58% 100%, 42% 100%, 42% 96%, 30% 96%, 30% 92%, 18% 92%, 18% 88%, 8% 88%, 8% 84%, 0 84%); transform-origin: 50% 0; animation: sway 3.2s steps(6, end) infinite alternate; }
-  @keyframes sway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
-
-  .skip { @apply absolute left-3 -top-16 z-[200] bg-paper px-3.5 py-2.5 font-semibold text-paper-ink no-underline focus:top-3; }
+  .skip { @apply absolute left-3 -top-16 z-[200] rounded-lg bg-paper px-3.5 py-2.5 font-semibold text-paper-ink no-underline focus:top-3; }
   .sr-only-svg { position: absolute; width: 0; height: 0; overflow: hidden; }
 }
 
-/* fora das camadas, para vencer os utilitários: nada redondo, nada borrado */
-.pixel { image-rendering: pixelated; }
-.rounded-full { border-radius: 0; }
+/* pausa global (botão do menu); os loops em JS leem o mesmo atributo por useAnimPaused() */
+[data-anim=paused] *, [data-anim=paused] *::before, [data-anim=paused] *::after { animation-play-state: paused !important; }
 
-/* com movimento reduzido, tudo parado (as cenas e o ferreiro cuidam disso sozinhos) */
+/* só o desenho do ferreiro é pixelado */
+.pixel { image-rendering: pixelated; }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .pennant, .dot-work, .dot-wait, [class*="animate-"] { animation: none !important; }
+  .dot-work, .dot-wait, [class*="animate-"] { animation: none !important; }
 }

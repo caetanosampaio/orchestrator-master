@@ -1,5 +1,4 @@
-import React, { useEffect, useRef } from 'react';
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import React, { useRef } from 'react';
 
 /**
  * Grupo de opções exclusivas (role="radiogroup") com o padrão de teclado do WAI-ARIA: só a opção marcada entra no Tab,
@@ -33,17 +32,4 @@ export function RadioGroup({ label, labelledBy, options, value, onChange, classN
       })}
     </div>
   );
-}
-
-/** Número que desliza até o novo valor sem re-renderizar o React a cada quadro (motion value). `format(v)` gera o texto. */
-export function AnimatedNumber({ value, format = (v) => Math.round(v).toLocaleString('pt-BR'), duration = 0.9, className = '' }) {
-  const reduced = useReducedMotion();
-  const mv = useMotionValue(value);
-  const text = useTransform(mv, (v) => format(v));
-  useEffect(() => {
-    if (reduced) { mv.set(value); return undefined; }
-    const c = animate(mv, value, { duration, ease: [0.2, 0.8, 0.2, 1] });
-    return () => c.stop();
-  }, [value, reduced, duration, mv]);
-  return <motion.span className={`tabular-nums ${className}`}>{text}</motion.span>;
 }

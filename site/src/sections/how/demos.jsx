@@ -2,40 +2,46 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { AiLogo, Icon } from '../../components/ui/Icon.jsx';
 import Button from '../../components/ui/Button.jsx';
-import { CountUp } from '../../components/ui/motion.jsx';
+import { CountUp, useAnimPaused } from '../../components/ui/motion.jsx';
 import Smith from '../../components/smith/Smith.jsx';
 import { StateChip, TermCard, Spinner } from '../hero/shared.jsx';
 
 /**
  * Mini demonstrações de cada passo de "Como funciona". Cada uma é montada de novo quando o passo aparece, então as animações
- * recomeçam do zero. Com movimento reduzido, mostram direto o estado final.
+ * recomeçam do zero. Com movimento reduzido ou animações pausadas, mostram direto o estado final.
  */
 const EASE = [0.2, 0.8, 0.2, 1];
 const rise = (i, base = 0) => ({ initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.45, delay: base + i * 0.3, ease: EASE } });
 
+/** true = nada de se mexer sozinho: movimento reduzido ou pausa global. */
+function useStill() {
+  const reduced = useReducedMotion(), paused = useAnimPaused();
+  return !!reduced || paused;
+}
+
 /** Texto digitado; devolve [parte visível, terminou]. */
 function useTyped(text, { start = 250, speed = 30 } = {}) {
-  const reduced = useReducedMotion();
-  const [n, setN] = useState(reduced ? text.length : 0);
+  const still = useStill();
+  const [n, setN] = useState(still ? text.length : 0);
   useEffect(() => {
-    if (reduced) { setN(text.length); return undefined; }
+    if (still) { setN(text.length); return undefined; }
     let i = 0, t;
     const tick = () => { i += 1; setN(i); if (i < text.length) t = setTimeout(tick, speed); };
     t = setTimeout(tick, start);
     return () => clearTimeout(t);
-  }, [text, reduced, start, speed]);
+  }, [text, still, start, speed]);
   return [text.slice(0, n), n >= text.length];
 }
 
 /** Liga depois de `ms` (ou já ligado com movimento reduzido). */
 function useAfter(ms) {
-  const reduced = useReducedMotion();
-  const [on, setOn] = useState(!!reduced);
+  const still = useStill();
+  const [on, setOn] = useState(!!still);
   useEffect(() => {
-    if (reduced) { setOn(true); return undefined; }
+    if (still) { setOn(true); return undefined; }
     const t = setTimeout(() => setOn(true), ms);
     return () => clearTimeout(t);
-  }, [ms, reduced]);
+  }, [ms, still]);
   return on;
 }
 
@@ -95,17 +101,17 @@ const TASKS = [
 ];
 
 export function AprovacaoDemo() {
-  const reduced = useReducedMotion();
+  const still = useStill();
   const [ok, setOk] = useState([false, false, false]);
   const [touched, setTouched] = useState(false);
   const all = ok.every(Boolean);
   const approve = (k) => setOk((v) => v.map((x, i) => x || i === k));
   // Sem clique, a demonstração aprova sozinha, uma a uma (o produto real nunca faz isso).
   useEffect(() => {
-    if (reduced || touched) return undefined;
+    if (still || touched) return undefined;
     const ts = TASKS.map((_, k) => setTimeout(() => approve(k), 3400 + k * 650));
     return () => ts.forEach(clearTimeout);
-  }, [reduced, touched]);
+  }, [still, touched]);
   const click = (k) => { setTouched(true); if (k === 'all') setOk([true, true, true]); else approve(k); };
   const left = ok.filter((x) => !x).length;
   return (
@@ -136,7 +142,7 @@ export function AprovacaoDemo() {
         </p>
         <Button size="sm" variant="molten" onClick={() => click('all')} disabled={all}>{all ? 'Aprovadas' : 'Aprovar todas'}</Button>
       </div>
-      {!reduced && !touched && !all && <p className="font-mono text-[11px] text-fg-4">Na demonstração, se você não clicar, elas se aprovam sozinhas.</p>}
+      {!still && !touched && !all && <p className="font-mono text-[11px] text-fg-4">Na demonstração, se você não clicar, elas se aprovam sozinhas.</p>}
     </div>
   );
 }
@@ -149,14 +155,14 @@ const LANES = [
 ];
 
 function useTicker(max, ms = 950) {
-  const reduced = useReducedMotion();
-  const [i, setI] = useState(reduced ? max : 0);
+  const still = useStill();
+  const [i, setI] = useState(still ? max : 0);
   useEffect(() => {
-    if (reduced) { setI(max); return undefined; }
+    if (still) { setI(max); return undefined; }
     if (i >= max) return undefined;
     const t = setTimeout(() => setI((x) => x + 1), ms);
     return () => clearTimeout(t);
-  }, [i, max, ms, reduced]);
+  }, [i, max, ms, still]);
   return i;
 }
 

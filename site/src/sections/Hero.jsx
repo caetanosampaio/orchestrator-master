@@ -1,29 +1,33 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import DownloadButtons from '../components/ui/DownloadButtons.jsx';
-import PixelIcon from '../components/ui/PixelIcon.jsx';
-import { steps } from '../components/ui/motion.jsx';
-import PixelScene from '../pixel/PixelScene.jsx';
-import { valleyScene } from '../pixel/scenes/dawn.js';
 import { VERSION_TAG } from '../data.js';
+import AppDemo from './hero/AppDemo.jsx';
 
-/** O topo: o vale da forja à noite, com o título no céu e o ferreiro do app martelando ao luar. */
+const EASE = [0.2, 0.8, 0.2, 1];
+
+/** Topo: título, chamada para baixar e, como peça central, a janela do FORGE com a grade de agentes trabalhando. */
 export default function Hero() {
   const reduced = useReducedMotion();
-  const enter = (delay) => (reduced ? {} : { initial: { opacity: 0, y: 24 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.4, delay, ease: steps(6) } });
+  const enter = (delay, y = 14) => (reduced ? {} : { initial: { opacity: 0, y }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.7, delay, ease: EASE } });
   return (
-    <section id="topo" aria-labelledby="hero-title" className="relative flex min-h-[max(100svh,960px)] flex-col overflow-clip sm:min-h-[max(100svh,780px)]">
-      <PixelScene scene={valleyScene} label="Um vale em pixel art à noite: a lua brilha sobre um lago entre montanhas, um moinho gira e um ferreiro martela na bigorna ao lado da forja acesa." />
-      <div className="wrap pt-[104px] md:pt-[120px]">
-        <motion.p {...enter(0)} className="kicker max-sm:!text-[18px]"><PixelIcon name="moon" size={24} />{VERSION_TAG}</motion.p>
-        <motion.h1 id="hero-title" {...enter(0.1)} className="t-hero mt-6 text-[clamp(58px,7.4vw,124px)] leading-[.84] [text-wrap:wrap]">
-          Sua equipe de agentes<br className="max-lg:hidden" /> de IA, <span className="text-molten">forjando</span><br className="max-lg:hidden" /> em paralelo.
+    <section id="topo" aria-labelledby="hero-title" className="relative overflow-x-clip pb-16 pt-[116px] md:pb-24 md:pt-[148px]">
+      <div aria-hidden="true" className="bg-grid pointer-events-none absolute inset-0" />
+      <div aria-hidden="true" className="glow" />
+      <div className="wrap flex flex-col items-center text-center">
+        <motion.p {...enter(0)} className="kicker !self-center text-center !text-[12.5px]"><span className="dot dot-ok" aria-hidden="true" />{VERSION_TAG}</motion.p>
+        <motion.h1 id="hero-title" {...enter(0.08)} className="mt-7 max-w-[17ch] text-[clamp(38px,6.4vw,76px)] font-[650] leading-[1.02] tracking-[-.048em]">
+          Sua equipe de agentes de&nbsp;IA, <span className="text-molten">forjando em paralelo.</span>
         </motion.h1>
-        <motion.p {...enter(0.22)} className="lede t-soft mt-6 max-w-[46ch] font-[520] text-fg md:text-[20px]">
+        <motion.p {...enter(0.18)} className="lede mt-6 max-w-[58ch]">
           Peça uma vez. O Maestro divide o trabalho entre Claude Code, Codex e mais de 8 IAs, cada uma na sua cópia do código, e a entrega chega testada e revisada.
         </motion.p>
-        <motion.div {...enter(0.32)} className="mt-8"><DownloadButtons /></motion.div>
+        <motion.div {...enter(0.28)} className="mt-8"><DownloadButtons align="center" /></motion.div>
       </div>
+      <motion.div {...enter(0.4, 36)} className="wrap mt-8 md:mt-12">
+        <AppDemo />
+        <p className="mt-4 text-center text-[13px] text-fg-4">Demonstração simulada, com o visual do app. Nada roda de verdade nesta página.</p>
+      </motion.div>
     </section>
   );
 }

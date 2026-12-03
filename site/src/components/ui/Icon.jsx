@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { logoSvg, appIconSvg } from '@forge/forge-logo.mjs';
 import spriteRaw from '../../sprite.svg?raw';
 
@@ -48,10 +48,12 @@ export function ForgeSmith({ className = 'size-40', strokeWidth = 1.25 }) {
 
 /** Marca: o ícone do app (o mesmo do Windows/Mac e da favicon) + FORGE. */
 export function Brand({ href = '#topo', label = 'FORGE, início' }) {
+  // o SVG tem um clipPath com id fixo: cada marca na página precisa do seu
+  const clip = `fx-clip-${useId().replace(/:/g, '')}`, icon = APP_ICON.replaceAll('fx-clip-32-win', clip);
   return (
     <a href={href} aria-label={label} className="group inline-flex items-center gap-2.5 no-underline">
-      <span aria-hidden="true" className="block size-9 [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: APP_ICON }} />
-      <span className="t-soft font-pixel text-[34px] font-[700] leading-none text-fg">FORGE</span>
+      <span aria-hidden="true" className="block size-8 [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: icon }} />
+      <span className="text-[15px] font-[650] tracking-[.08em] text-fg">FORGE</span>
     </a>
   );
 }

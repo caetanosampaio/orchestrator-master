@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { animate } from 'motion/react';
+import { useInView } from 'motion/react';
+import { useAnimPaused } from '../../components/ui/motion.jsx';
 import './fx.css';
 
 /**
- * Peças pequenas usadas pelas demonstrações da janela do app, Como funciona, Fluxos e Segurança.
- * Ficam aqui (e não em components/) porque só essas quatro seções as usam.
+ * Peças pequenas usadas pelas demonstrações da janela do app (hero e Como funciona).
  */
 
 /** Estados dos agentes/etapas: ponto (classe do tema) + texto. A cor de estado nunca aparece sem o texto. */
@@ -27,78 +27,18 @@ export function StateChip({ state = 'idle', label, className = '' }) {
   );
 }
 
-/** Tokens no formato do app: 950, 1,2k, 41,8k. */
-export const fmtTokens = (n) => (n < 1000 ? String(Math.round(n)) : `${(n / 1000).toFixed(1).replace('.', ',')}k`);
-
-/** Contador de tokens que sobe suave até o valor novo, escrevendo direto no DOM (sem re-render por quadro). */
-export function TokenCount({ value, reduced = false, className = '' }) {
-  const ref = useRef(null);
-  const prev = useRef(value);
-  useEffect(() => {
-    const el = ref.current; if (!el) return undefined;
-    const from = prev.current; prev.current = value;
-    if (reduced || from === value) { el.textContent = fmtTokens(value); return undefined; }
-    const ctl = animate(from, value, { duration: 0.6, ease: [0.2, 0.8, 0.2, 1], onUpdate: (v) => { el.textContent = fmtTokens(v); } });
-    return () => ctl.stop();
-  }, [value, reduced]);
-  return <span ref={ref} className={`tabular-nums ${className}`}>{fmtTokens(value)}</span>;
-}
-
 const FRAMES = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
-/** Spinner de terminal: gira só enquanto `active` (um intervalo por spinner vivo; no máximo alguns na tela). */
-export function Spinner({ active, className = '' }) {
+/** Spinner de terminal: gira só enquanto `active`, na tela e sem a pausa global (um intervalo por spinner vivo). */
+export function Spinner({ active, hold = false, className = '' }) {
   const [i, setI] = useState(0);
+  const ref = useRef(null), inView = useInView(ref), paused = useAnimPaused();
+  const run = active && inView && !paused && !hold;
   useEffect(() => {
-    if (!active) return undefined;
+    if (!run) return undefined;
     const t = setInterval(() => setI((x) => (x + 1) % FRAMES.length), 90);
     return () => clearInterval(t);
-  }, [active]);
-  return <span aria-hidden="true" className={`inline-block w-[1.1ch] ${active ? 'text-st-work' : 'text-fg-4'} ${className}`}>{active ? FRAMES[i] : '●'}</span>;
-}
-
-/**
- * Posição de `el` relativa a `root` somando offsetLeft/Top. Ignora transforms (a janela do hero entra inclinada em 3D e o
- * Reveal desloca os blocos), então os feixes ficam certos mesmo durante as animações. null = elemento oculto ou fora de `root`.
- */
-export function relRect(el, root) {
-  if (!el || !root) return null;
-  let x = 0, y = 0, n = el;
-  while (n && n !== root) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
-  if (n !== root || !el.offsetWidth) return null;
-  return { x, y, w: el.offsetWidth, h: el.offsetHeight };
-}
-
-/** Ponto na borda do retângulo `r` na direção do ponto `t` (com recuo `k` para dentro). */
-function edgeToward(r, t, k = 0.9) {
-  const cx = r.x + r.w / 2, cy = r.y + r.h / 2, dx = t.x - cx, dy = t.y - cy;
-  const s = Math.min((r.w / 2) / (Math.abs(dx) || 1e-6), (r.h / 2) / (Math.abs(dy) || 1e-6)) * k;
-  return { x: cx + dx * s, y: cy + dy * s };
-}
-
-/** Curva suave entre as bordas de dois retângulos (para os feixes entre terminais). */
-export function beamBetween(a, b, bend = 0.16, k = 0.9) {
-  const ac = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, bc = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
-  const p1 = edgeToward(a, bc, k), p2 = edgeToward(b, ac, k);
-  const dx = p2.x - p1.x, dy = p2.y - p1.y, len = Math.hypot(dx, dy) || 1;
-  const off = Math.min(46, len * bend);
-  const cx = (p1.x + p2.x) / 2 - (dy / len) * off, cy = (p1.y + p2.y) / 2 + (dx / len) * off;
-  const r = (v) => v.toFixed(1);
-  return { d: `M${r(p1.x)} ${r(p1.y)} Q${r(cx)} ${r(cy)} ${r(p2.x)} ${r(p2.y)}`, x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y };
-}
-
-/** Observa o tamanho de um elemento e chama `cb` (debounce por quadro). Usado para recalcular os feixes. */
-export function useResize(ref, cb) {
-  const cbRef = useRef(cb);
-  cbRef.current = cb;
-  useEffect(() => {
-    const el = ref.current; if (!el) return undefined;
-    let raf = 0;
-    const run = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => cbRef.current()); };
-    const ro = new ResizeObserver(run);
-    ro.observe(el);
-    document.fonts?.ready?.then(run);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
-  }, [ref]);
+  }, [run]);
+  return <span ref={ref} aria-hidden="true" className={`inline-block w-[1.1ch] ${active ? 'text-st-work' : 'text-fg-4'} ${className}`}>{active ? FRAMES[i] : '●'}</span>;
 }
 
 /** Cartão-moldura de terminal (barra mono no topo) usado nas mini demonstrações. */

@@ -1,44 +1,40 @@
 import React from 'react';
-import PixelIcon from '../components/ui/PixelIcon.jsx';
-import { Chapter, Reveal, SectionHeading } from '../components/ui/motion.jsx';
-import PixelScene from '../pixel/PixelScene.jsx';
-import { hallScene, hourglasses, party, mirror, library, camp } from '../pixel/scenes/inside.js';
+import { Icon } from '../components/ui/Icon.jsx';
+import { Chapter, CountUp, Reveal, SectionHeading } from '../components/ui/motion.jsx';
+import { Accent, card } from './demos/ui.jsx';
 import { AccountsDemo, ActivityDemo, LiveDemo, SessionsDemo, SkillsDemo, SquadDemo } from './demos/hall.jsx';
 
-/** As salas da guilda: cada recurso tem a sua vinheta em pixel art (e, embaixo dela, o painel do app em ação). */
+/** Cada recurso com o painel do app em ação. */
 const ROOMS = [
-  { id: 'contas', scene: hourglasses, Demo: AccountsDemo, title: 'Contas e limites à vista', text: 'A areia de cada assinatura na barra de status: a janela de 5 horas e a semana, por conta. No Claude Code, várias contas com login pelo navegador.' },
-  { id: 'equipes', scene: party, Demo: SquadDemo, title: 'Equipes prontas e as suas', text: 'Sete times prontos para situações reais, ou monte o seu, vaga por vaga: papel, IA, modelo, esforço e skills.' },
-  { id: 'live', scene: mirror, Demo: LiveDemo, title: 'Painel Live', text: 'O espelho do projeto: o servidor local e o que cada agente está mudando, ao lado dos terminais.' },
-  { id: 'skills', scene: library, Demo: SkillsDemo, title: 'Skills por papel', text: 'Cada papel recebe as próprias skills e MCPs, sem tocar nos arquivos do seu projeto.' },
-  { id: 'sessoes', scene: camp, Demo: SessionsDemo, title: 'Sessões retomadas', text: 'Feche o app e volte depois: a equipe reabre de onde parou. Conversas do Claude Code podem ser retomadas ou bifurcadas.' },
+  { id: 'contas', icon: 'chart', Demo: AccountsDemo, title: 'Contas e limites à vista', text: 'O uso de cada assinatura na barra de status: a janela de 5 horas e a semana, por conta. No Claude Code, várias contas com login pelo navegador.' },
+  { id: 'equipes', icon: 'users', Demo: SquadDemo, title: 'Equipes prontas e as suas', text: 'Sete times prontos para situações reais, ou monte o seu, vaga por vaga: papel, IA, modelo, esforço e skills.' },
+  { id: 'live', icon: 'eye', Demo: LiveDemo, title: 'Painel Live', text: 'O espelho do projeto: o servidor local e o que cada agente está mudando, ao lado dos terminais.' },
+  { id: 'skills', icon: 'book', Demo: SkillsDemo, title: 'Skills por papel', text: 'Cada papel recebe as próprias skills e MCPs, sem tocar nos arquivos do seu projeto.' },
+  { id: 'sessoes', icon: 'history', Demo: SessionsDemo, title: 'Sessões retomadas', text: 'Feche o app e volte depois: a equipe reabre de onde parou. Conversas do Claude Code podem ser retomadas ou bifurcadas.' },
 ];
-
-function Room({ r, i, className = '' }) {
-  return (
-    <Reveal as="li" delay={(i % 3) * 0.07} className={`flex ${className}`}>
-      <article aria-labelledby={`feat-${r.id}`} className="parch light flex w-full flex-col">
-        <div className="relative m-[6px] h-[186px] shrink-0 border-b-4 border-edge bg-ink-900"><PixelScene scene={r.scene} scale={3} /></div>
-        <div className="flex flex-1 flex-col gap-2 px-5 pb-7 pt-3">
-          <h3 id={`feat-${r.id}`} className="text-[31px] font-[700]">{r.title}</h3>
-          <p className="text-[15px] text-fg-2">{r.text}</p>
-          {r.Demo && <div className="mt-auto pt-3"><r.Demo /></div>}
-        </div>
-      </article>
-    </Reveal>
-  );
-}
+const NUMBERS = [[50, 'terminais em paralelo'], [16, 'tipos de tarefa no harness'], [17, 'skills prontas'], [7, 'times prontos']];
 
 export default function Features() {
   return (
-    <Chapter id="recursos" labelledBy="recursos-title" scene={hallScene} className="!pt-36">
+    <Chapter id="recursos" labelledBy="recursos-title">
       <div className="wrap">
-        <SectionHeading center icon="lantern" kicker="Recursos" id="recursos-title"
-          title={<span className="t-hard">Bem-vindo ao <span className="text-molten">salão da guilda.</span></span>}
-          sub={<span className="t-soft text-fg">Cada parte do FORGE foi feita para várias IAs trabalharem ao mesmo tempo, com você no comando.</span>} />
-        <ul className="mt-14 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-6">
-          {ROOMS.map((r, i) => <Room key={r.id} r={r} i={i} className={i < 2 ? 'lg:col-span-3' : 'lg:col-span-2'} />)}
-          <Reveal as="li" className="flex md:col-span-2 lg:col-span-6"><article aria-labelledby="feat-atividade" className="panel flex w-full flex-col gap-4 p-6 sm:p-8"><h3 id="feat-atividade" className="flex items-center gap-3 text-[38px]"><PixelIcon name="fire" size={40} />Quanto a sua forja trabalhou</h3><ActivityDemo /></article></Reveal>
+        <SectionHeading center kicker="Recursos" id="recursos-title"
+          title={<>Tudo o que a equipe <Accent>precisa, junto.</Accent></>}
+          sub="Cada parte do FORGE foi feita para várias IAs trabalharem ao mesmo tempo, com você no comando." />
+        <dl className={`${card} mt-10 grid grid-cols-2 gap-y-6 px-4 py-6 lg:grid-cols-4`}>
+          {NUMBERS.map(([n, label]) => <div key={label} className="flex flex-col-reverse items-center text-center"><dt className="text-[13.5px] text-fg-3">{label}</dt><dd className="text-[40px] font-semibold leading-none text-ember-300"><CountUp to={n} /></dd></div>)}
+        </dl>
+        <ul className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-6">
+          {ROOMS.map((r, i) => (
+            <Reveal as="li" key={r.id} delay={(i % 3) * 0.07} className={`flex ${i < 2 ? 'lg:col-span-3' : 'lg:col-span-2'}`}>
+              <article aria-labelledby={`feat-${r.id}`} className={`${card} flex w-full min-w-0 flex-col p-5 transition-colors hover:border-ember-300/35`}>
+                <h3 id={`feat-${r.id}`} className="flex items-center gap-2.5 text-[18px] font-semibold text-fg"><Icon name={r.icon} className="size-4 text-ember-300" />{r.title}</h3>
+                <p className="mt-2 text-[14.5px] leading-relaxed text-fg-2">{r.text}</p>
+                <div className="mt-auto pt-4"><r.Demo /></div>
+              </article>
+            </Reveal>
+          ))}
+          <Reveal as="li" className="flex md:col-span-2 lg:col-span-6"><article aria-labelledby="feat-atividade" className={`${card} flex w-full min-w-0 flex-col gap-4 p-5 sm:p-7`}><h3 id="feat-atividade" className="flex items-center gap-2.5 text-[18px] font-semibold text-fg"><Icon name="bolt" className="size-4 text-ember-300" />Quanto a sua equipe trabalhou</h3><ActivityDemo /></article></Reveal>
         </ul>
       </div>
     </Chapter>

@@ -1,10 +1,5 @@
-/* Efeitos locais das seções Hero, Como funciona, Fluxos e Segurança (prefixo fx- para não colidir com o tema).
+/* Efeitos locais das seções Hero e Como funciona (prefixo fx- para não colidir com o tema).
    Tudo aqui pausa dentro de .fx-paused (demonstração fora da tela) e para com movimento reduzido. */
-
-/* feixe que corre por um caminho SVG com pathLength="1" (o "animated beam") */
-@keyframes fx-dash { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-.fx-flow { stroke-dasharray: .16 .84; animation: fx-dash var(--fx-dur, 1.4s) linear infinite; }
-.fx-flow-rev { stroke-dasharray: .16 .84; animation: fx-dash var(--fx-dur, 1.4s) linear infinite reverse; }
 
 /* barra de progresso das etapas (o fim da animação avança a etapa) */
 @keyframes fx-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -17,6 +12,6 @@
 .fx-paused, .fx-paused * { animation-play-state: paused !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .fx-flow, .fx-flow-rev, .fx-scan { animation: none !important; stroke-dasharray: none; }
+  .fx-scan { animation: none !important; }
   .fx-progress { animation: none !important; transform: scaleX(0); }
 }

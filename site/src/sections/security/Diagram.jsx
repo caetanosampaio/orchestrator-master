@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useInView, useReducedMotion } from 'motion/react';
-import '../hero/fx.css';
+import '../flows/flow.css';
+import { useAnimPaused } from '../demos/ui.jsx';
 
 /**
  * Diagrama "Sua máquina": FORGE -> Claude Code / Codex CLI -> Anthropic / OpenAI, com pacotes viajando pelos fios (animated beam).
@@ -105,17 +106,17 @@ function Drawing({ L, svgRef, reduced, className }) {
 }
 
 export default function Diagram() {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotion(), paused = useAnimPaused();
   const ref = useRef(null), wide = useRef(null), tall = useRef(null);
   const inView = useInView(ref, { amount: 0.1 });
   useEffect(() => {
     for (const s of [wide.current, tall.current]) {
       if (!s?.pauseAnimations) continue;
-      if (inView && !reduced) s.unpauseAnimations(); else s.pauseAnimations();
+      if (inView && !reduced && !paused) s.unpauseAnimations(); else s.pauseAnimations();
     }
-  }, [inView, reduced]);
+  }, [inView, reduced, paused]);
   return (
-    <div ref={ref} className={inView ? '' : 'fx-paused'}>
+    <div ref={ref} className={inView && !paused ? '' : 'fx-paused'}>
       <Drawing L={LAYOUTS.wide} svgRef={wide} reduced={reduced} className="hidden sm:block" />
       <Drawing L={LAYOUTS.tall} svgRef={tall} reduced={reduced} className="mx-auto max-w-[360px] sm:hidden" />
     </div>

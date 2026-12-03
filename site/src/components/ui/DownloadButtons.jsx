@@ -11,7 +11,7 @@ export const announceDownloadPending = () => { if (!DOWNLOADS.win && !DOWNLOADS.
 
 /**
  * Baixar para Windows / macOS. Sem link público (DOWNLOADS vazio), leva a #baixar e mostra o aviso, em vez de fingir um download.
- * `align`: 'center' | 'start'. `size`: tamanho dos botões. `ghost`: aparência do segundo botão ('paper' sobre cenas claras).
+ * `align`: 'center' | 'start'. `size`: tamanho dos botões. `ghost`: aparência do segundo botão.
  */
 export default function DownloadButtons({ align = 'start', size = 'lg', ghost = 'ghost' }) {
   const [note, setNote] = useState('');
@@ -36,7 +36,7 @@ export default function DownloadButtons({ align = 'start', size = 'lg', ghost = 
         {item('win', 'Baixar para Windows', 'molten')}
         {item('mac', 'Baixar para macOS', ghost)}
       </div>
-      <p role="status" className={note ? `pix max-w-[52ch] bg-[#1d1640] px-4 py-2 text-[15px] text-fg ${align === 'center' ? 'text-center' : ''}` : 'sr-only'}>{note}</p>
+      <p role="status" className={note ? `max-w-[52ch] rounded-lg border border-st-wait/35 bg-st-wait/[.07] px-4 py-2 text-[14px] text-fg ${align === 'center' ? 'text-center' : ''}` : 'sr-only'}>{note}</p>
     </div>
   );
 }

@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react';
 import { AiLogo, Icon } from '../../components/ui/Icon.jsx';
-import Smith from '../../components/smith/Smith.jsx';
-import Button from '../../components/ui/Button.jsx';
-import { StateChip, relRect, useResize } from '../hero/shared.jsx';
+import { Btn, Dot, State, useAnimPaused } from '../demos/ui.jsx';
+import { relRect, useResize } from './geometry.js';
+import './flow.css';
 import { FLOWS, FLOW_KEYS, PROV, MODELS, EFFORTS, ROLE, MAX_PARALLEL, phasesOf, edgesOf } from './data.js';
 
 /**
@@ -12,7 +12,7 @@ import { FLOWS, FLOW_KEYS, PROV, MODELS, EFFORTS, ROLE, MAX_PARALLEL, phasesOf, 
  * direto no DOM. Com movimento reduzido, "Rodar" mostra direto o fluxo concluído.
  */
 const ACTIVE = new Set(['running', 'waiting']);
-const CHIP = { pending: ['pending', 'na fila'], running: ['work', 'executando'], waiting: ['wait', 'aguardando você'], completed: ['ok', 'concluída'] };
+const CHIP = { pending: ['idle', 'na fila'], running: ['work', 'executando'], waiting: ['wait', 'aguardando você'], completed: ['ok', 'concluída'] };
 const BAR = { pending: 'bg-white/20', running: 'bg-st-work', waiting: 'bg-st-wait', completed: 'bg-st-ok' };
 const WAIT_S = 2.6; // sem clique em "Permitir", a demonstração segue sozinha depois disso
 
@@ -77,8 +77,10 @@ function advance(f, sim, dt) {
 function Node({ id, step, n, nodeRef, barRef, onAllow }) {
   const [chip, label] = id === 'delivery' && n.state === 'completed' ? ['ok', 'pronta'] : CHIP[n.state];
   const run = n.state === 'running', wait = n.state === 'waiting';
+  const box = useRef(null), held = useRef(false);
+  useLayoutEffect(() => { if (!wait && held.current) { held.current = false; box.current?.focus({ preventScroll: true }); } }, [wait]);
   return (
-    <div ref={nodeRef} role="group"
+    <div ref={(el) => { box.current = el; nodeRef(el); }} tabIndex={-1} role="group"
       aria-label={step ? `Etapa ${id}: ${step.title}, ${ROLE[step.role]} no ${PROV[step.prov]}` : 'Entrega: relatório da missão'}
       className={`relative rounded-xl border p-3 transition-[border-color,box-shadow,background-color] duration-500 ${
         wait ? 'border-st-wait/45 bg-st-wait/[.05]'
@@ -89,15 +91,9 @@ function Node({ id, step, n, nodeRef, barRef, onAllow }) {
       )}
       <div className="flex items-center gap-2">
         <span className="font-mono text-[11px] text-fg-4">{step ? id : 'entrega'}</span>
-        <StateChip state={chip} label={label} className="ml-auto" />
+        <State state={chip} label={label} className="ml-auto" />
       </div>
-      <b className={`mt-1.5 line-clamp-2 text-[14px] font-[600] leading-snug text-fg ${step ? '' : 'pr-20'}`}>{step ? step.title : 'Relatório da missão'}</b>
-      {/* o ferreiro mora na entrega: cochila esperando as etapas, martela enquanto rodam e comemora quando o relatório sai */}
-      {!step && (
-        <span aria-hidden="true" className="absolute right-2 top-7">
-          <Smith stage={3} mood={n.state === 'completed' ? 'cheer' : n.state === 'pending' ? 'idle' : 'working'} scale={1} />
-        </span>
-      )}
+      <b className="mt-1.5 line-clamp-2 text-[14px] font-semibold leading-snug text-fg">{step ? step.title : 'Relatório da missão'}</b>
       <p className="mt-1 flex items-center gap-1.5 truncate text-[11.5px] text-fg-3">
         {step ? <AiLogo id={step.prov} className="size-3.5" /> : <Icon name="check" className="size-3.5" />}
         <span className="truncate">{step ? `${ROLE[step.role]} · ${MODELS[step.model]} · ${EFFORTS[step.effort]}` : 'só após todas as etapas'}</span>
@@ -113,7 +109,7 @@ function Node({ id, step, n, nodeRef, barRef, onAllow }) {
           </motion.span>
         </AnimatePresence>
         {wait && (
-          <button type="button" onClick={() => onAllow(id)}
+          <button type="button" onFocus={() => { held.current = true; }} onBlur={(e) => { if (e.relatedTarget) held.current = false; }} onClick={() => onAllow(id)}
             className="ml-auto shrink-0 rounded-md border border-st-wait/50 bg-st-wait/10 px-2 py-0.5 font-mono text-[11px] text-st-wait transition-colors hover:bg-st-wait/20">
             Permitir
           </button>
@@ -124,7 +120,7 @@ function Node({ id, step, n, nodeRef, barRef, onAllow }) {
 }
 
 export default function FlowDemo() {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotion(), paused = useAnimPaused();
   const rootRef = useRef(null), canvasRef = useRef(null), clockRef = useRef(null), tabRefs = useRef({});
   const nodeEls = useRef({}), barEls = useRef({});
   const inView = useInView(rootRef, { amount: 0.3 });
@@ -147,10 +143,10 @@ export default function FlowDemo() {
   useLayoutEffect(paintBars);
 
   const finish = useCallback((f) => {
-    sim.current.status = reduced ? `✓ Run concluído · ${f.done}` : `✓ Run concluído em ${fmtClock(sim.current.t)} · ${f.done}`;
+    sim.current.status = reduced || paused ? `✓ Run concluído · ${f.done}` : `✓ Run concluído em ${fmtClock(sim.current.t)} · ${f.done}`;
     setPhase('done');
     commit();
-  }, [reduced, commit]);
+  }, [reduced, paused, commit]);
 
   const start = useCallback(() => {
     const k = keyRef.current, f = FLOWS[k];
@@ -158,7 +154,7 @@ export default function FlowDemo() {
     played.current.add(k);
     setRunId(randRun());
     if (clockRef.current) clockRef.current.textContent = '00:00';
-    if (reduced) {
+    if (reduced || paused) { // sem animação: o pedido de rodar mostra o fluxo concluído
       for (const s of f.steps) Object.assign(sim.current.st[s.id], { state: 'completed', p: 1, log: `✓ ${s.log[s.log.length - 1]}` });
       Object.assign(sim.current.st.delivery, { state: 'completed', p: 1, log: f.done });
       finish(f);
@@ -167,7 +163,7 @@ export default function FlowDemo() {
     sim.current.status = `Rodando ${f.steps.length} etapas, até ${f.par} em paralelo.`;
     setPhase('running');
     commit();
-  }, [reduced, finish, commit]);
+  }, [reduced, paused, finish, commit]);
 
   const pick = (k, focus = false) => {
     if (focus) tabRefs.current[k]?.focus();
@@ -186,11 +182,21 @@ export default function FlowDemo() {
     const i = FLOW_KEYS.indexOf(keyRef.current);
     pick(FLOW_KEYS[(i + dir + FLOW_KEYS.length) % FLOW_KEYS.length], true);
   };
-  const allow = useCallback((id) => { const x = sim.current.st[id]; if (x?.state === 'waiting') { x.user = true; x.waitT = 0; } }, []);
+  const allow = useCallback((id) => {
+    const s = sim.current, x = s.st[id];
+    if (x?.state !== 'waiting') return;
+    x.user = true; x.waitT = 0;
+    if (!paused) return;
+    // pausado não há laço: o clique leva a simulação até o fim de uma vez
+    const f = FLOWS[keyRef.current];
+    for (let i = 0; i < 5000 && s.st.delivery.state !== 'completed'; i++) { s.t += 0.1; advance(f, s, 0.1); }
+    if (clockRef.current) clockRef.current.textContent = fmtClock(s.t);
+    finish(f);
+  }, [paused, finish]);
 
   // laço da simulação: só com o bloco na tela (sai da tela = pausa; volta = continua de onde parou)
   useEffect(() => {
-    if (phase !== 'running' || !inView) return undefined;
+    if (phase !== 'running' || !inView || paused) return undefined;
     const f = FLOWS[key];
     let raf = 0, last = performance.now();
     const frame = (now) => {
@@ -206,15 +212,15 @@ export default function FlowDemo() {
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [phase, inView, key, finish, commit]);
+  }, [phase, inView, paused, key, finish, commit]);
 
   // roda sozinho na primeira vez que aparece e ao trocar de exemplo
   useEffect(() => {
-    if (!inView || phase !== 'idle') return undefined;
+    if (!inView || paused || phase !== 'idle') return undefined;
     if (!autoNext.current && played.current.has(key)) return undefined;
     const t = setTimeout(() => { autoNext.current = false; start(); }, 550);
     return () => clearTimeout(t);
-  }, [inView, phase, key, start]);
+  }, [inView, paused, phase, key, start]);
 
   // fios entre as etapas (só no layout lado a lado; empilhado no celular, a dependência aparece em texto)
   const [geo, setGeo] = useState({ w: 0, h: 0, edges: [] });
@@ -234,15 +240,15 @@ export default function FlowDemo() {
   useResize(canvasRef, layout);
 
   const nCols = cols.length + 1;
-  const btnLabel = phase === 'running' ? 'Rodando…' : phase === 'done' ? 'Rodar de novo' : 'Rodar missão';
+  const busy = phase === 'running' && !paused; // pausado no meio, o botão conclui
+  const btnLabel = busy ? 'Rodando…' : phase === 'running' ? 'Concluir' : phase === 'done' ? 'Rodar de novo' : 'Rodar missão';
 
   return (
-    <div ref={rootRef} className={`panel relative overflow-hidden ${inView ? '' : 'fx-paused'}`}>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-dots opacity-60 [mask-image:radial-gradient(ellipse_80%_70%_at_50%_50%,#000,transparent)]" />
+    <div ref={rootRef} className={`relative overflow-hidden rounded-2xl border border-white/10 bg-ink-900 ${inView && !paused ? '' : 'fx-paused'}`}>
       {/* topo: exemplos, run, relógio e botão */}
       <div className="relative flex flex-col gap-3 border-b border-white/[.06] p-3 sm:p-4 lg:flex-row lg:items-center">
         <div role="tablist" aria-label="Exemplos de missão" onKeyDown={onTabKey}
-          className="flex gap-1 overflow-x-auto rounded-xl border border-white/[.07] bg-ink-950/60 p-1 [scrollbar-width:none]">
+          className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-white/[.07] bg-ink-950/60 p-1 [scrollbar-width:none]">
           {FLOW_KEYS.map((k) => {
             const on = k === key, f = FLOWS[k];
             return (
@@ -258,9 +264,9 @@ export default function FlowDemo() {
         <div className="flex items-center gap-3 lg:ml-auto">
           <span className="font-mono text-[11.5px] text-fg-4">{runId}</span>
           <span className="flex items-center gap-1.5 font-mono text-[12px] text-fg-2"><Icon name="clock" className="size-3.5 text-fg-4" /><span ref={clockRef} className="tabular-nums">00:00</span></span>
-          <Button variant={phase === 'running' ? 'ghost' : 'molten'} size="sm" onClick={start} disabled={phase === 'running'} className="ml-auto lg:ml-0">
+          <Btn variant={busy ? 'ghost' : 'primary'} onClick={busy ? undefined : start} aria-disabled={busy} className="ml-auto lg:ml-0">
             <Icon name={phase === 'done' ? 'refresh' : 'play'} className="size-3.5" />{btnLabel}
-          </Button>
+          </Btn>
         </div>
       </div>
 
@@ -318,8 +324,8 @@ export default function FlowDemo() {
           <span className="font-mono text-fg-2">{view.active} de {flow.par}</span>
         </div>
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-fg-3 sm:ml-auto" aria-label="Legenda dos estados">
-          {[['dot-idle', 'na fila'], ['dot-work', 'executando'], ['dot-wait', 'aguardando você'], ['dot-ok', 'concluída']].map(([d, t]) => (
-            <li key={t} className="flex items-center gap-1.5"><span className={`dot ${d}`} aria-hidden="true" />{t}</li>
+          {[['idle', 'na fila'], ['work', 'executando'], ['wait', 'aguardando você'], ['ok', 'concluída']].map(([d, t]) => (
+            <li key={t} className="flex items-center gap-1.5"><Dot state={d} />{t}</li>
           ))}
         </ul>
       </div>

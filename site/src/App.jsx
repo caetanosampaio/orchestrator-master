@@ -20,7 +20,7 @@ import FinalCta from './sections/FinalCta.jsx';
 import Footer from './sections/Footer.jsx';
 import { PLANOS } from './data.js';
 
-/** A landing do FORGE, de cima para baixo: um passeio noturno por um mundo em pixel art. Cada seção é autônoma (dados próprios ou de data.js) e tem o id usado pelo menu. */
+/** A landing do FORGE, de cima para baixo: a apresentação do produto. Cada seção é autônoma (dados próprios ou de data.js) e tem o id usado pelo menu. */
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">

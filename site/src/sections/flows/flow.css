@@ -1,0 +1,6 @@
+/* Feixe que corre por um caminho SVG com pathLength="1". Pausa fora da tela (.fx-paused) e para com movimento reduzido. */
+@keyframes fx-dash { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.fx-flow { stroke-dasharray: .16 .84; animation: fx-dash var(--fx-dur, 1.4s) linear infinite; }
+:root[data-anim="paused"] .fx-flow { animation-play-state: paused !important; }
+.fx-paused, .fx-paused * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .fx-flow { animation: none !important; stroke-dasharray: none; } }

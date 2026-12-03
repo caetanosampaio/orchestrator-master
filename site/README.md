@@ -2,7 +2,7 @@
 
 Landing page e páginas legais do FORGE, a ADE para trabalhar com agentes de IA todo dia usando as assinaturas que a pessoa já paga. Só em português.
 
-**Stack:** React 18 + Vite 7 + Tailwind CSS 4 + [motion](https://motion.dev) (animações). Pacote próprio (`site/package.json`), independente do app (`client/`) e do servidor. O visual é **pixel art desenhada por código** (sem imagens e sem dependências extras): a página é um passeio por um mundo de fantasia **à noite**, em que só o fogo, as janelas, as lanternas e a lua estão acesos.
+**Stack:** React 18 + Vite 7 + Tailwind CSS 4 + [motion](https://motion.dev) (animações). Pacote próprio (`site/package.json`), independente do app (`client/`) e do servidor. O visual é de **produto**: fundo escuro neutro, um acento creme/âmbar, Geist, cantos suaves, fios de 1px e brilho sutil, com a janela do app em destaque.
 
 ## Comandos
 
@@ -18,11 +18,11 @@ O `site/dist` não vai para o Git.
 
 ## Estrutura
 
-- `index.html` + `src/main.jsx` + `src/App.jsx`: a landing. As seções ficam em `src/sections/`, na ordem de `App.jsx`: Hero (vale da forja), Underground (IAs e a janela do app), Como funciona (campina), Cockpit (ilhas voadoras), Tarefas (bosque), Recursos (salão da guilda), Harness (sala das máquinas), Agentes e equipes (pátio de treino), O ferreiro (forja), Missões (caverna de cristais), Comparação (estrelas), Segurança (castelo), Planos (feira noturna; some com `PLANOS` vazio), Perguntas (montanhas), Chamada final (lua cheia) e Rodapé. Cada seção tem o `id` usado pelo menu.
-- `src/pixel/`: o motor e as cenas, **só do site** (o app é minimalista e não usa cenas). `core.js` (buffer de pixels, pontilhado Bayer, ruído), `paint.js` (paletas e peças: céu com raios, nuvens, montanhas, árvores, pedra, cristais), `player.js` (monta a cena, sempre em escala inteira; pausa fora da tela e vira um quadro parado com movimento reduzido), `PixelScene.jsx` (o componente React) e `scenes/`. Uma cena é `cena(W, H)`, que pinta as camadas paradas e devolve `draw(g, t, props)`. Tudo é determinístico: a mesma semente dá o mesmo desenho.
-- `src/index.css`: tema do Tailwind (índigo, luar e ouro, cantos retos, cores de estado do app), fontes (Jersey 10 nos títulos, Geist no texto) e as molduras: `.pix`, `.panel` (escuro), `.parch` (placa noturna). À noite, `nightfall()` (`src/pixel/paint.js`) escurece o que foi pintado e deixa acesas só as cores de fogo e janela.
+- `index.html` + `src/main.jsx` + `src/App.jsx`: a landing. As seções ficam em `src/sections/`, na ordem de `App.jsx`: Hero (título e a grade de terminais com o Maestro delegando, em `sections/hero/`), Underground (IAs e três motivos), Como funciona, Cockpit, Tarefas, Recursos, Harness, Agentes e equipes, O ferreiro, Missões, Comparação, Segurança, Planos (some com `PLANOS` vazio), Perguntas, Chamada final e Rodapé. Cada seção tem o `id` usado pelo menu.
+- `src/index.css`: tema do Tailwind (tokens `ink-*`, `fg*`, `paper*`, `ember-*`, cores de estado do app) e as classes `.panel`, `.parch` (cartão de destaque), `.pix` (quadro de 1px), `.kicker`, `.glow`, `.skip`. `font-pixel` é o nome histórico da fonte de título (Geist).
+- Pausa global das animações: o botão no menu põe `data-anim="paused"` no `<html>` (guardado em `localStorage`, chave `forge-site-anim`; começa pausado com movimento reduzido). O CSS pausa sozinho; todo loop em JS deve ler `useAnimPaused()` (`components/ui/motion.jsx`) e parar também fora da tela.
 - `src/sections/demos/`: o que alimenta as demonstrações interativas: `panes.js` (o que cada terminal do Cockpit escreve), `teams.js` (papéis e times prontos, copiados do servidor), `ui.jsx` (moldura da janela, pílulas, medidores), `Missions.jsx` (briefing e agenda) e `hall.jsx` (painéis das salas). Tudo simulado no navegador: nada é enviado.
-- `src/components/ui/`: botões, ícones (traço em `src/sprite.svg`, pixel art em `PixelIcon.jsx`), faixa em loop, botões de download e `motion.jsx` (`Chapter` = capítulo com cena ao fundo, `Reveal`, `SectionHeading`).
+- `src/components/ui/`: botões, ícones (traço em `src/sprite.svg` e em `PixelIcon.jsx`, nome histórico), faixa em loop, botões de download e `motion.jsx` (`Chapter` = seção com fio de separação, `Reveal`, `SectionHeading`).
 - `src/components/smith/Smith.jsx`: o ferreiro **do próprio app**. O desenho, a paleta, os níveis e a animação vêm de `client/src/pixel-smith.js`, `smith-gear.js` (roupas e joias), `smith-frames.js`, `smith-player.js` e `smith.js` (alias `@forge` no `vite.config.js`). Mudou o ferreiro no app, o site acompanha.
 - `src/data.js`: downloads, menu, IAs (lidas de `client/src/provider-catalog.js`), planos, perguntas e comparação.
 - `termos.html`, `privacidade.html`, `reembolso.html` + `src/legal.css`: páginas legais em HTML estático (o build as inclui).

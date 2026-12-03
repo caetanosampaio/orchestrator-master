@@ -1,32 +1,35 @@
 import React from 'react';
 
 /**
- * Botões de pixel: contorno em degraus, chanfro claro em cima e escuro embaixo; ao apertar, afundam.
- *  - `molten` / `primary`: a ação principal, ouro;
- *  - `ghost`: índigo com fio claro;
- *  - `paper`: pergaminho (sobre cenas claras).
+ * Botões do site:
+ *  - `molten` / `primary` / `paper`: a ação principal, creme sólido;
+ *  - `ghost`: contorno de 1px;
+ *  - `link`: texto sublinhado.
  * Com `href` vira <a>; sem, <button type="button">. `size`: xs | sm | md | lg.
  */
 const SIZES = {
-  xs: 'h-9 px-3 text-[20px] gap-1.5',
-  sm: 'h-11 px-4 text-[23px] gap-2',
-  md: 'h-13 px-5 text-[26px] gap-2',
-  lg: 'h-15 px-6 text-[29px] gap-3',
+  xs: 'h-8 px-3 text-[13px] gap-1.5 rounded-lg',
+  sm: 'h-10 px-3.5 text-[14px] gap-2 rounded-lg',
+  md: 'h-11 px-5 text-[15px] gap-2 rounded-xl',
+  lg: 'h-12 px-6 text-[15.5px] gap-2.5 rounded-xl',
 };
-const EDGE = '0 -3px 0 0 #140d26, 0 3px 0 0 #140d26, -3px 0 0 0 #140d26, 3px 0 0 0 #140d26';
+const SOLID = 'bg-paper text-paper-ink font-[600] shadow-[0_8px_30px_-12px_rgb(233_211_166/.55)] hover:bg-white';
 const VARIANTS = {
-  molten: ['bg-[#ffb83d] text-[#2a0f2e] hover:bg-[#ffcb63]', 'inset 0 3px 0 0 #fff0ae, inset 0 -5px 0 0 #d96f3a'],
-  ghost: ['bg-[#33246e] text-[#fff6e0] hover:bg-[#43308a]', 'inset 0 3px 0 0 #7a5fc4, inset 0 -5px 0 0 #1f1650'],
-  paper: ['bg-[#fff1d0] text-[#2a0f2e] hover:bg-[#fffaea]', 'inset 0 3px 0 0 #ffffff, inset 0 -5px 0 0 #d9b276'],
+  molten: SOLID,
+  primary: SOLID,
+  paper: SOLID,
+  ghost: 'border border-white/[.14] bg-white/[.03] text-fg font-[550] hover:border-white/30 hover:bg-white/[.07]',
+  link: 'px-1 py-1 text-[13px] text-fg-3 underline underline-offset-4 decoration-white/25 hover:text-fg',
 };
-VARIANTS.primary = VARIANTS.molten;
 
-export default function Button({ href, variant = 'molten', size = 'md', className = '', style, children, ...rest }) {
-  const [look, bevel] = VARIANTS[variant] ?? VARIANTS.molten;
+export default function Button({ href, variant = 'molten', size = 'md', className = '', children, ...rest }) {
   const cls = [
-    'm-[3px] inline-flex select-none items-center justify-center whitespace-nowrap pb-[3px] font-pixel font-[600] no-underline',
-    'active:translate-y-[3px] disabled:cursor-not-allowed disabled:opacity-50', SIZES[size], look, className,
+    'inline-flex select-none items-center justify-center whitespace-nowrap no-underline',
+    'transition-[transform,background-color,border-color,color] duration-200 ease-forge active:translate-y-px',
+    'disabled:cursor-not-allowed disabled:opacity-45',
+    variant === 'link' ? 'gap-1.5' : SIZES[size] ?? SIZES.md,
+    VARIANTS[variant] ?? VARIANTS.molten,
+    className,
   ].join(' ');
-  const props = { className: cls, style: { boxShadow: `${EDGE}, ${bevel}`, ...style }, ...rest };
-  return href ? <a href={href} {...props}>{children}</a> : <button type="button" {...props}>{children}</button>;
+  return href ? <a href={href} className={cls} {...rest}>{children}</a> : <button type="button" className={cls} {...rest}>{children}</button>;
 }
