@@ -16,7 +16,7 @@ export default function Footer() {
         <div className="grid gap-10 md:grid-cols-[2fr_1fr_1fr_1fr]">
           <div className="flex flex-col gap-4">
             <Brand />
-            <p className="max-w-[36ch] text-[14px] text-fg-3">A ADE para trabalhar com agentes de IA, na sua máquina. Para Windows; macOS em breve.</p>
+            <p className="max-w-[36ch] text-[14px] text-fg-3">A ADE para trabalhar com agentes de IA, na sua máquina. Para Windows e macOS.</p>
           </div>
           {COLS.map((c) => (
             <nav key={c.h} aria-label={c.h}>

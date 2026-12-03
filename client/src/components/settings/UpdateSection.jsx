@@ -34,7 +34,7 @@ export function UpdateSection() {
         </Row>
         <Row title="Instalada" hint={installedText(st.running)} />
         {st.running?.dist
-          ? <Row title="Atualizações" hint="O FORGE procura versões novas sozinho e avisa quando uma estiver pronta para instalar. Os seus dados continuam no computador." />
+          ? <Row title="Atualizações" hint={st.supported ? 'O FORGE procura versões novas sozinho e avisa quando uma estiver pronta para instalar. Os seus dados continuam no computador.' : 'Neste sistema a atualização é manual: baixe a versão nova no site e instale por cima. Os seus dados continuam no computador.'} />
           : st.repo?.found
           ? <Row title="Código local" hint={changesText(st.local)}><span className="dim small upd-path" title={st.repo.path}>{st.repo.path}</span></Row>
           : <Row title="Código local" hint={st.repo?.reason ?? 'Repositório local não encontrado.'} />}

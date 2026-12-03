@@ -38,7 +38,8 @@ try {
   if (!ok) stop('o pacote não passou na verificação.');
 } finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* o temporário some depois */ } }
 
-const files = [setup, `${setup}.blockmap`, 'latest.yml'].map((f) => path.join(out, f));
+fs.copyFileSync(path.join(out, setup), path.join(out, 'FORGE-Setup.exe')); // nome fixo: o botão Baixar do site aponta para releases/latest/download/FORGE-Setup.exe
+const files = [setup, 'FORGE-Setup.exe', `${setup}.blockmap`, 'latest.yml'].map((f) => path.join(out, f));
 for (const f of files) if (!fs.existsSync(f)) stop(`faltou ${path.basename(f)} em desktop/release.`);
 if (only) { console.log(`\nPronto: ${path.join(out, setup)} (nada foi publicado).`); process.exit(0); }
 run('gh', ['release', 'create', `v${version}`, ...files, '--repo', REPO, '--title', `FORGE ${version}`, '--notes', `FORGE ${version} para Windows. Baixe ${setup}.`]);
