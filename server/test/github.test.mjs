@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { createGithub, findGh, repoSlug, setupGithub } from '../github.js';
+import { createGithub, findGh, repoSlug, setupGithub, bundledGh } from '../github.js';
 import { createTokenGuard } from '../session-token.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 20));
@@ -37,6 +37,10 @@ test('findGh: usa o PATH e os lugares conhecidos; sem nada, null', () => {
   const pf = path.resolve('/pf');
   assert.equal(findGh({ env: { PATH: '', ProgramFiles: pf }, platform: 'win32', exists: (f) => f.startsWith(pf) }), path.join(pf, 'GitHub CLI', 'gh.exe'));
   assert.equal(findGh({ env: { PATH: '' }, platform: 'linux', exists: () => false }), null);
+  // a cópia embutida só vale quando não há um gh no computador
+  const dentro = path.resolve('/app/gh/bin'), doPc = path.resolve('/pc');
+  assert.equal(findGh({ env: { PATH: '' }, platform: 'win32', bundled: dentro, exists: (f) => f.startsWith(dentro) }), path.join(dentro, 'gh.exe'));
+  assert.equal(findGh({ env: { PATH: doPc }, platform: 'win32', bundled: dentro, exists: () => true }), path.join(doPc, 'gh.exe'));
 });
 
 test('status: conta, repositório sem a chave da URL e o gh incluído no PATH dos terminais', async () => {
@@ -94,4 +98,17 @@ test('projeto: branch, modificados x novos, commits a enviar e os últimos 5 com
     assert.equal(p.branch, 'main'); assert.equal(p.changed, 1); assert.equal(p.added, 1); assert.equal(p.ahead, null);
     assert.deepEqual(p.commits.map((c) => c.subject), ['passo 6', 'passo 5', 'passo 4', 'passo 3', 'passo 2']);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("bundledGh: só em pacote montado, e entrega uma cópia na pasta de dados", () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "orch-gh-"));
+  try {
+    const appRoot = path.join(base, "orchestrator"), dataDir = path.join(base, "dados"), bin = path.join(base, "gh", "bin");
+    fs.mkdirSync(appRoot); fs.mkdirSync(bin, { recursive: true }); fs.writeFileSync(path.join(bin, "gh"), "programa");
+    assert.equal(bundledGh({ appRoot, dataDir, platform: "linux" }), null, "sem build-info.json (código local) não usa nada de fora");
+    fs.writeFileSync(path.join(appRoot, "build-info.json"), "{}");
+    const dir = bundledGh({ appRoot, dataDir, platform: "linux" });
+    assert.equal(dir, path.join(dataDir, "gh"));
+    assert.equal(fs.readFileSync(path.join(dir, "gh"), "utf8"), "programa");
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });

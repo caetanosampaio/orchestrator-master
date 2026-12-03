@@ -15,7 +15,7 @@ exports.default = async function afterPack(context) {
     const pre = path.join(res, 'orchestrator', 'node_modules', 'node-pty', 'prebuilds');
     for (const d of fs.existsSync(pre) ? fs.readdirSync(pre) : []) { const h = path.join(pre, d, 'spawn-helper'); if (fs.existsSync(h)) fs.chmodSync(h, 0o755); }
   }
-  for (const must of [path.join(res, 'orchestrator', 'node_modules', 'express', 'package.json'), path.join(res, ...nodeMods, 'npm', 'bin', 'npm-cli.js'), mac ? path.join(res, 'node', 'bin', 'node') : path.join(res, 'node', 'node.exe'), mac ? path.join(res, 'orchestrator', 'node_modules', 'node-pty', 'prebuilds', `darwin-${context.arch === 3 ? 'arm64' : 'x64'}`, 'pty.node') : path.join(res, 'orchestrator', 'node_modules', 'node-pty', 'prebuilds', 'win32-x64', 'conpty.node'), path.join(res, 'orchestrator', 'node_modules', 'node-pty', 'lib', 'index.js')]) {
+  for (const must of [path.join(res, 'orchestrator', 'node_modules', 'express', 'package.json'), path.join(res, ...nodeMods, 'npm', 'bin', 'npm-cli.js'), mac ? path.join(res, 'node', 'bin', 'node') : path.join(res, 'node', 'node.exe'), ...(context.electronPlatformName === 'linux' ? [] : [path.join(res, 'gh', 'bin', mac ? 'gh' : 'gh.exe')]), mac ? path.join(res, 'orchestrator', 'node_modules', 'node-pty', 'prebuilds', `darwin-${context.arch === 3 ? 'arm64' : 'x64'}`, 'pty.node') : path.join(res, 'orchestrator', 'node_modules', 'node-pty', 'prebuilds', 'win32-x64', 'conpty.node'), path.join(res, 'orchestrator', 'node_modules', 'node-pty', 'lib', 'index.js')]) {
     if (!fs.existsSync(must)) throw new Error(`o pacote ficou sem ${must}`);
   }
 };

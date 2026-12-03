@@ -38,6 +38,10 @@
       "to": "node"
     },
     {
+      "from": "stage/gh",
+      "to": "gh"
+    },
+    {
       "from": "build/tray",
       "to": "tray"
     },

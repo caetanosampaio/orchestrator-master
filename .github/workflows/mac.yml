@@ -34,6 +34,7 @@ jobs:
         run: |
           APP="release/mac-arm64/FORGE.app"
           codesign --verify --deep --strict --verbose=2 "$APP"
+          "$APP/Contents/Resources/gh/bin/gh" --version
           export ORCH_DESKTOP_SMOKE="$RUNNER_TEMP/smoke.json" ORCH_DESKTOP_DATA="$RUNNER_TEMP/forge-smoke/data"
           "$APP/Contents/MacOS/FORGE" &
           PID=$!

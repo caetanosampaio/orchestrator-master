@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../api.js';
+import '../github.css';
 import { useStore } from '../store.jsx';
 import { Icon } from './ui.jsx';
 import { Btn } from './ui.jsx';

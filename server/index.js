@@ -50,7 +50,7 @@ import { strictProjectConfig } from './project-config.js';
 import { configureCodexCatalog } from './providers/codex.js';
 import { codexHomeDir } from './codex-usage.js';
 import { consumeApiTokenFromEnv, createTokenGuard } from './session-token.js';
-import { createGithub, setupGithub } from './github.js';
+import { createGithub, setupGithub, bundledGh } from './github.js';
 import { consumeServerEnv } from './dev-guard.js';
 import { createSelfUpdate, setupSelfUpdate } from './self-update.js';
 
@@ -74,7 +74,7 @@ if (!lock.ok) { console.error(`[forge] ${lock.message}`); process.exit(1); }
 let livePreview = null; // gerenciador do preview do painel Live (criado junto das rotas); o encerramento o fecha
 let githubLink = null; // conexão com o GitHub (criada junto das rotas): o encerramento mata um login em espera
 let flowsManager = null; // Missions v2 (criado junto das rotas): o encerramento para o runner e o agendador das automações antes de matar os terminais
-installShutdown({ lock, children: [{ killActiveSync: () => githubLink?.stop() }, { killActiveSync: () => worktrees.killActiveSync() }, { killActiveSync: () => approvals.closeAll() }, { killActiveSync: () => terminals.killAllSync() }, { killActiveSync: () => logins.killActiveSync() }, { killActiveSync: () => { void livePreview?.close(); } }, { killActiveSync: () => flowsManager?.stop() }], store }); // ao sair: encerra os filhos (preparação de worktrees, terminais, logins, preview), grava o que está pendente e libera a trava
+installShutdown({ lock, children: [{ killActiveSync: () => worktrees.killActiveSync() }, { killActiveSync: () => githubLink?.stop() }, { killActiveSync: () => approvals.closeAll() }, { killActiveSync: () => terminals.killAllSync() }, { killActiveSync: () => logins.killActiveSync() }, { killActiveSync: () => { void livePreview?.close(); } }, { killActiveSync: () => flowsManager?.stop() }], store }); // ao sair: encerra os filhos (preparação de worktrees, terminais, logins, preview), grava o que está pendente e libera a trava
 const db = store.load();
 if (apiToken) applyInstallPrefs({ db, dataDir: store.dataDir }); // agente padrão escolhido no instalador (só no app desktop)
 // Worktrees (modo Git das missões v2 e dos terminais). A recuperação só concilia o registro com o Git: não relança nada nem remove nada.
@@ -312,7 +312,8 @@ setupAccounts(app, { accounts, logins }); // GET/POST/PATCH/DELETE /api/accounts
 // Configurações > Atualização: o mesmo `npm run enviar`, com o repositório local que montou este pacote (self-update.js). Só com o token de sessão do app; nos testes o envio real é injetado (testDeps.selfUpdate).
 setupSelfUpdate(app, { updater: createSelfUpdate({ appRoot: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), dataDir: store.dataDir, enabled: () => !!apiToken, ...(testDeps.selfUpdate ?? (inTest ? { launch: async () => ({ ok: false, error: 'Envio desligado nos testes.' }) } : {})) }) });
 // Git e GitHub (github.js): conta conectada pelo GitHub CLI; os terminais herdam o login e o PATH deste servidor.
-const github = createGithub(testDeps.github ?? (inTest ? { find: () => null } : {}));
+// no pacote, o app fica em resources/orchestrator e o gh embutido em resources/gh (desktop/scripts/gh-cli.mjs); usa-se uma cópia na pasta de dados
+const github = createGithub(testDeps.github ?? (inTest ? { find: () => null } : { bundled: bundledGh({ appRoot: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), dataDir: store.dataDir }) }));
 githubLink = github;
 if (!inTest) github.prime();
 setupGithub(app, { github, enabled: allowBypass, workspacePath: (id) => find(db.workspaces, id)?.path ?? null });

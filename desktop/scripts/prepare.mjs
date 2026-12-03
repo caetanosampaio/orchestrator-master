@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { stageGh, GH_VERSION } from './gh-cli.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DESKTOP = path.resolve(HERE, '..'), ROOT = path.resolve(DESKTOP, '..');
 const STAGE = path.join(DESKTOP, 'stage'), APP = path.join(STAGE, 'orchestrator'), NODE = path.join(STAGE, 'node');
@@ -41,6 +42,9 @@ if (process.platform === 'win32') {
   fs.copyFileSync(process.execPath, path.join(NODE, 'bin', 'node')); fs.chmodSync(path.join(NODE, 'bin', 'node'), 0o755);
   fs.cpSync(path.join(path.dirname(process.execPath), "..", "lib", "node_modules", "npm"), path.join(NODE, "lib", "node_modules", "npm"), { recursive: true, verbatimSymlinks: true });
 }
+
+step(`GitHub CLI ${GH_VERSION} embutido`);
+await stageGh({ dest: path.join(STAGE, 'gh'), cache: path.join(DESKTOP, '.cache') });
 
 // De onde veio este pacote (Configurações > Atualização): versão, commit e o repositório local que o montou, para o app saber se há código novo e onde rodar o `enviar`.
 const gitOut = (args) => { try { return execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
