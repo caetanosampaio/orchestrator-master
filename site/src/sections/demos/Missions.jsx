@@ -8,7 +8,7 @@ const TALK = [['you', 'Quero exportar os pedidos em CSV, com filtro por data.'],
 const STEPS = [['Mapear as rotas de pedidos', 'Batedor', 'claude', 'Haiku'], ['Gerar o CSV com filtro', 'Construtor', 'codex', 'GPT-5 Codex'], ['Escrever os testes', 'Construtor', 'claude', 'Sonnet'], ['Revisar e conferir o CSV', 'Revisor', 'claude', 'Opus']];
 export function Briefing() {
   const ref = useRef(null), inView = useInView(ref, { amount: 0.3 }), reduced = useReducedMotion(), paused = useAnimPaused(), [n, setN] = useState(0), [made, setMade] = useState(false);
-  useEffect(() => { if (reduced || (paused && n === 0)) { setN(TALK.length); return undefined; } if (!inView || paused || n >= TALK.length) return undefined; const t = setTimeout(() => setN((x) => x + 1), n ? 1500 : 500); return () => clearTimeout(t); }, [inView, n, reduced, paused]);
+  useEffect(() => { if (reduced || paused) { setN(TALK.length); return undefined; } if (!inView || paused || n >= TALK.length) return undefined; const t = setTimeout(() => setN((x) => x + 1), n ? 1500 : 500); return () => clearTimeout(t); }, [inView, n, reduced, paused]);
   const ready = n >= TALK.length;
   return (
     <div ref={ref} className="h-full"><Frame label="Briefing de missão de demonstração" className="h-full" title={<><Icon name="chat" className="size-4" />Planejador de missão</>} right={<button type="button" onClick={() => { setN(0); setMade(false); }} className="inline-flex min-h-8 items-center gap-1.5 rounded-md text-fg-2 hover:text-fg"><Icon name="refresh" className="size-3.5" />De novo</button>}>

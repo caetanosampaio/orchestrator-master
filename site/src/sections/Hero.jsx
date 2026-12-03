@@ -12,7 +12,6 @@ export default function Hero() {
   const enter = (delay, y = 14) => (reduced ? {} : { initial: { opacity: 0, y }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.7, delay, ease: EASE } });
   return (
     <section id="topo" aria-labelledby="hero-title" className="relative overflow-x-clip pb-16 pt-[116px] md:pb-24 md:pt-[148px]">
-      <div aria-hidden="true" className="bg-grid pointer-events-none absolute inset-0" />
       <div aria-hidden="true" className="glow" />
       <div className="wrap flex flex-col items-center text-center">
         <motion.p {...enter(0)} className="kicker !self-center text-center !text-[12.5px]"><span className="dot dot-ok" aria-hidden="true" />{VERSION_TAG}</motion.p>

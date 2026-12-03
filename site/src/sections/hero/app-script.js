@@ -10,9 +10,9 @@ export const PANES = [
     id: 'maestro', name: 'Maestro', ai: 'claude', model: 'Opus', where: 'loja-api', start: 0, done: 22, cost: 'US$ 0,42',
     lines: [
       [0, 'cmd', '> Cupom de desconto no checkout, com testes'],
-      [1, 'tool', 'list_panes  4 agentes livres'],
-      [2, 'tool', 'list_routes  16 tipos de tarefa'],
-      [3, 'plain', 'Plano em 4 tarefas, arquivos separados'],
+      [0, 'tool', 'list_panes  4 agentes livres'],
+      [0, 'tool', 'list_routes  16 tipos de tarefa'],
+      [0, 'plain', 'Plano em 4 tarefas, arquivos separados'],
       [4, 'send', 'send_task → batedor'],
       [5, 'send', 'send_task → construtor-a1'],
       [6, 'send', 'send_task → construtor-a2'],

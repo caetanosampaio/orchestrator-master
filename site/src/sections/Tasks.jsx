@@ -1,7 +1,7 @@
 import React, { useEffect, useReducer, useRef, useState } from 'react';
 import { AiLogo, Icon } from '../components/ui/Icon.jsx';
-import { Chapter, Reveal, SectionHeading, motion, useInView, useReducedMotion } from '../components/ui/motion.jsx';
-import { Accent, Btn, Chip, Dot, EASE, Frame, Note, Switch, pill, useAnimPaused } from './demos/ui.jsx';
+import { Reveal, motion, useInView, useReducedMotion } from '../components/ui/motion.jsx';
+import { Btn, Chip, Dot, EASE, Frame, Note, Switch, pill, useAnimPaused } from './demos/ui.jsx';
 
 /** Pedidos prontos: o que o Maestro faria com cada um. [tipo, título, papel, ia, modelo, destino, resumo do report_done] */
 const ASKS = [
@@ -59,8 +59,8 @@ function Card({ t, dispatch, reduced }) {
   );
 }
 
-/** Tarefas: escolha um pedido, veja o Maestro dividir, aprove ou recuse cada parte e acompanhe até a entrega. */
-export default function Tasks() {
+/** O quadro de tarefas (dentro de "Como funciona"): escolha um pedido, veja o Maestro dividir, aprove ou recuse cada parte e acompanhe até a entrega. */
+export default function TaskBoard() {
   const reduced = useReducedMotion(), ref = useRef(null), inView = useInView(ref, { amount: 0.15 }), paused = useAnimPaused();
   // o botão usado some (ou desativa): o foco vai para a próxima tarefa pendente ou, sem nenhuma, para a coluna; do autônomo, para a chave
   const pendRef = useRef(null), autoRef = useRef(null), [refocus, setRefocus] = useState(null);
@@ -75,12 +75,11 @@ export default function Tasks() {
   const answer = (on) => { setConfirm(false); if (on) run({ t: 'auto', on: true }); setRefocus('auto'); };
   const [s, dispatch] = useReducer(reducer, start), [confirm, setConfirm] = useState(false);
   useEffect(() => { if (!inView || paused) return undefined; const id = setInterval(() => dispatch({ t: 'tick' }), 900); return () => clearInterval(id); }, [inView, paused]);
+  // pausar no meio entrega o que já estava a caminho, para nenhum cartão ficar parado em "Entregue"
+  useEffect(() => { if (paused) dispatch({ t: 'settle' }); }, [paused]);
   const pend = s.tasks.filter((t) => t.st === 'pending'), TONE = { you: 'text-ember-300', ok: 'text-st-ok', work: 'text-st-work', err: 'text-st-err', dim: 'text-fg-3' };
   return (
-    <Chapter id="tarefas" labelledBy="tarefas-title">
-      <div className="wrap !max-w-[1300px]">
-        <SectionHeading center kicker="Tarefas" id="tarefas-title" title={<>Um pedido vira <Accent>tarefas claras.</Accent></>}
-          sub="O Maestro divide, escolhe quem faz e propõe. Você aprova, recusa ou deixa no automático. Este quadro é seu: use." />
+    <div className="wrap !max-w-[1300px]">
         <Reveal delay={0.08} className="mt-10">
           <div ref={ref}>
             <Frame label="Quadro de tarefas de demonstração" title={<><Icon name="approve" className="size-4" />Maestro</>} right={<span>{pend.length ? `${pend.length} aguardando você` : 'nada esperando por você'} · {s.tasks.filter((t) => t.st === 'done').length} concluídas</span>}>
@@ -110,7 +109,6 @@ export default function Tasks() {
           </div>
         </Reveal>
         <Note>Uma tarefa que ninguém aprova expira sozinha em 10 minutos. Nada é enviado sem o seu sinal, a menos que você ligue o autônomo.</Note>
-      </div>
-    </Chapter>
+    </div>
   );
 }

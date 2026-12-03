@@ -1,17 +1,14 @@
 import React from 'react';
 import { MotionConfig } from 'motion/react';
 import { Sprite } from './components/ui/Icon.jsx';
+import DotField from './components/ui/DotField.jsx';
 import Nav from './sections/Nav.jsx';
 import Hero from './sections/Hero.jsx';
 import Underground from './sections/Underground.jsx';
 import HowItWorks from './sections/HowItWorks.jsx';
 import Cockpit from './sections/Cockpit.jsx';
-import Tasks from './sections/Tasks.jsx';
+import ChatMode from './sections/ChatMode.jsx';
 import Features from './sections/Features.jsx';
-import Harness from './sections/Harness.jsx';
-import Agents from './sections/Agents.jsx';
-import SmithSection from './sections/SmithSection.jsx';
-import Routing from './sections/Routing.jsx';
 import Compare from './sections/Compare.jsx';
 import Security from './sections/Security.jsx';
 import Pricing from './sections/Pricing.jsx';
@@ -25,6 +22,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <Sprite />
+      <DotField />
       <a className="skip" href="#conteudo">Pular para o conteúdo</a>
       <Nav />
       <main id="conteudo">
@@ -32,12 +30,8 @@ export default function App() {
         <Underground />
         <HowItWorks />
         <Cockpit />
-        <Tasks />
+        <ChatMode />
         <Features />
-        <Harness />
-        <Agents />
-        <SmithSection />
-        <Routing />
         <Compare />
         <Security />
         {PLANOS.length > 0 && <Pricing />}

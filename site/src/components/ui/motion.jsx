@@ -7,13 +7,13 @@ const easeOut = (x) => 1 - (1 - x) ** 3;
 /** Curva de saída suave. O nome (e o parâmetro, ignorado) são os da API anterior, que as seções importam. */
 export const steps = () => easeOut;
 
-/** Entrada ao rolar: sobe um pouco e aparece. Com movimento reduzido, aparece direto. `delay` em segundos. `as` = tag. */
-export function Reveal({ as = 'div', delay = 0, y = 18, className = '', children, ...rest }) {
+/** Entrada ao rolar: sobe um pouco e aparece. Com movimento reduzido, aparece direto. `delay` em segundos. `as` = tag. `early` = começa antes de o bloco entrar na tela. */
+export function Reveal({ as = 'div', delay = 0, y = 18, className = '', early = false, children, ...rest }) {
   const reduced = useReducedMotion();
   const Tag = motion[as] ?? motion.div;
   if (reduced) return React.createElement(as, { className, ...rest }, children);
   return (
-    <Tag className={className} initial={{ opacity: 0, y }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '0px 0px -10% 0px' }}
+    <Tag className={className} initial={{ opacity: 0, y }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: early ? '0px 0px 25% 0px' : '0px 0px -10% 0px' }}
       transition={{ duration: 0.65, delay, ease: EASE }} {...rest}>
       {children}
     </Tag>

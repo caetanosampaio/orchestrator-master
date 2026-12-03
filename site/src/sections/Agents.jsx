@@ -10,15 +10,17 @@ const FIT = { maestro: ['claude', 'codex', 'gemini'], other: ['claude', 'codex',
 const fits = (role) => FIT[role] ?? FIT.other;
 
 /** A ficha de um papel: o que faz, o que pode, o que não pode e as skills. */
-function Sheet({ r }) {
+function Sheet({ r, full }) {
   return (
     <article aria-labelledby={`papel-${r.id}`} className={`${card} flex w-full flex-col overflow-hidden p-5 transition-colors hover:border-white/25`}>
       <span aria-hidden="true" className="h-1 w-10 rounded-[999px]" style={{ background: ROLE_COLOR[r.id] }} />
       <h3 id={`papel-${r.id}`} className="mt-3 text-[19px] font-semibold text-fg">{r.title}</h3>
       <p className="mt-1.5 text-[13.5px] leading-relaxed text-fg-2">{r.what}</p>
+      {full && <>
       <dl className="mt-4 grid gap-1.5 text-[12.5px]">{r.stats.map(([k, v]) => <div key={k} className="flex items-center gap-2"><dt className="w-[58px] text-fg-3">{k}</dt><dd className="flex flex-1 items-center gap-1"><span className="sr-only">{v} de 5</span>{[1, 2, 3, 4, 5].map((i) => <i key={i} aria-hidden="true" className={`h-1.5 flex-1 rounded-[999px] ${i <= v ? 'bg-ember-300' : 'bg-white/10'}`} />)}</dd></div>)}</dl>
       <ul className="mt-4 text-[13px] text-fg-2">{r.can.map((c) => <li key={c} className="flex gap-2"><Icon name="check" className="mt-1 size-3 text-st-ok" />{c}</li>)}<li className="flex gap-2 text-fg-3"><span aria-hidden="true" className="w-3 text-center">×</span><span>não {r.cannot}</span></li></ul>
       <p className="mt-auto flex flex-wrap gap-1 pt-4 font-mono">{r.skills.map((x) => <span key={x} className="min-w-0 max-w-full rounded-md border border-white/10 px-1.5 text-[11px] leading-[18px] text-fg-3 [overflow-wrap:anywhere]">{x}</span>)}</p>
+      </>}
     </article>
   );
 }
@@ -79,21 +81,25 @@ function CustomAgents() {
 }
 
 export default function Agents() {
+  const [full, setFull] = useState(false), [mine, setMine] = useState(false);
   return (
     <Chapter id="agentes" labelledBy="agentes-title">
       <div className="wrap !max-w-[1300px]">
         <SectionHeading center kicker="Agentes e equipes" id="agentes-title" title={<>Cada um com o seu <Accent>ofício.</Accent></>}
           sub="Cinco papéis, com permissões e skills próprias. Escolha a IA de cada um, crie os seus agentes e abra a equipe com um clique." />
-        <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{ROLES.map((r, i) => <Reveal as="li" key={r.id} delay={i * 0.06} className="flex"><Sheet r={r} /></Reveal>)}</ul>
+        <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{ROLES.map((r, i) => <Reveal as="li" key={r.id} delay={i * 0.06} className="flex"><Sheet r={r} full={full} /></Reveal>)}</ul>
+        <div className="mt-4 flex justify-center"><Btn variant="ghost" aria-expanded={full} onClick={() => setFull((v) => !v)}>{full ? 'Esconder os detalhes dos papéis' : 'Ver permissões e skills de cada papel'}</Btn></div>
         <Reveal className="mt-4"><TeamBuilder /></Reveal>
-        <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-[1fr_1.15fr]">
+        <div className="mt-4 flex justify-center"><Btn variant="ghost" aria-expanded={mine} onClick={() => setMine((v) => !v)}>{mine ? 'Esconder os seus agentes' : 'Criar os seus próprios agentes'}</Btn></div>
+        {/* escondido, não desmontado: o que a pessoa criou continua ali ao reabrir */}
+        <div hidden={!mine}><div className="mt-4 grid items-stretch gap-4 lg:grid-cols-[1fr_1.15fr]">
           <Reveal><CustomAgents /></Reveal>
           <Reveal delay={0.06} className={`${card} flex flex-col justify-center gap-5 p-7 sm:p-9`}>
             <h3 className="text-[clamp(26px,3vw,36px)] font-semibold leading-tight text-fg">Uma instrução com nome, usada onde você quiser.</h3>
             <p className="text-[16px] text-fg-2">Escreva como aquele agente deve trabalhar e o que ele nunca deve fazer. Depois é só escolhê-lo numa linha do harness, ou entregá-lo ao Maestro.</p>
             <ul className="flex flex-col gap-3 text-[15px] text-fg-2">{['Até 20 agentes seus, com instrução de até 1.500 caracteres', 'Vão junto quando você compartilha o harness por código', 'Skills e MCPs por papel, sem tocar nos arquivos do seu projeto', '17 skills prontas: de depuração metódica a segurança prática'].map((x) => <li key={x} className="flex gap-2.5"><Icon name="check" className="mt-1 size-4 text-ember-300" />{x}</li>)}</ul>
           </Reveal>
-        </div>
+        </div></div>
         <Note>O que você cria aqui fica só nesta página e some ao recarregar. Os traços das fichas são ilustrativos.</Note>
       </div>
     </Chapter>

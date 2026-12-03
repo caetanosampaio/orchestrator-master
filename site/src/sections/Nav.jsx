@@ -9,7 +9,7 @@ import { announceDownloadPending } from '../components/ui/DownloadButtons.jsx';
 
 const LINKS = NAV.filter((l) => !l.plans || PLANOS.length);
 /** As seções observadas para marcar a atual no menu (as que não têm link também contam, para o destaque sair). */
-const WATCH = ['topo', 'como-funciona', 'cockpit', 'tarefas', 'recursos', 'harness', 'agentes', 'ferreiro', 'missoes', 'comparar', 'seguranca', 'planos', 'perguntas', 'baixar'];
+const WATCH = ['topo', 'como-funciona', 'cockpit', 'chat', 'recursos', 'comparar', 'seguranca', 'planos', 'perguntas', 'baixar'];
 
 /** Menu fixo: transparente no topo, vira uma barra de vidro ao rolar; marca a seção visível; em telas menores abre uma folha. */
 export default function Nav() {
@@ -31,8 +31,8 @@ export default function Nav() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
   return (
-    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3">
-      <div className={`mx-auto flex h-14 max-w-[1200px] items-center gap-4 rounded-2xl border px-3 transition-colors duration-300 md:px-4 ${scrolled || open ? 'border-white/10 bg-ink-900/85 backdrop-blur-xl' : 'border-transparent'}`}>
+    <header className={`fixed inset-x-0 top-0 z-50 border-b px-3 py-1 transition-colors duration-300 ${scrolled || open ? 'border-white/[.08] bg-ink-950/90 backdrop-blur-xl' : 'border-transparent'}`}>
+      <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-4 md:px-5">
         <Brand />
         <nav aria-label="Seções" className="hidden flex-1 justify-center xl:flex">
           <ul className="flex items-center gap-0.5">

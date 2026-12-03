@@ -26,14 +26,14 @@ function Pane({ p, t, hold, className = '' }) {
   const lines = p.lines.filter(([at]) => at <= t).slice(p.id === 'maestro' ? -10 : -5);
   const received = p.id !== 'maestro' && t >= p.start && t <= p.start + 1;
   return (
-    <div className={`flex min-w-0 flex-col overflow-hidden rounded-xl border bg-ink-950 transition-[border-color,box-shadow] duration-500 ${received ? 'border-ember-300/70 shadow-[0_0_28px_-6px_rgb(233_211_166/.45)]' : p.id === 'maestro' ? 'border-ember-300/25' : 'border-white/[.08]'} ${className}`}>
+    <div className={`flex min-w-0 flex-col overflow-hidden rounded-xl border bg-ink-950 transition-[border-color,box-shadow] duration-500 ${received ? 'border-ember-300/70' : p.id === 'maestro' ? 'border-ember-300/25' : 'border-white/[.08]'} ${className}`}>
       <div className="flex items-center gap-2 border-b border-white/[.06] bg-white/[.02] px-2.5 py-1.5">
         <AiLogo id={p.ai} className="size-3.5" />
         <span className="truncate text-[12px] font-[600] text-fg">{p.name}</span>
         <span className="shrink-0 font-mono text-[10px] text-fg-4">{p.model}</span>
         <StateChip state={st} label={LABEL[st]} className="ml-auto" />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col justify-end gap-1 overflow-hidden px-2.5 py-2 font-mono text-[11px] leading-[1.5]">
+      <div className={`flex min-h-0 flex-1 flex-col justify-end gap-1 overflow-hidden px-2.5 py-2 font-mono text-[11px] leading-[1.5] ${p.id === 'maestro' ? 'lg:justify-start' : ''}`}>
         {!lines.length && <p className="text-fg-4">aguardando tarefa</p>}
         {lines.map(([at, kind, text]) => (
           <motion.p key={at + text} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
@@ -56,6 +56,8 @@ export default function AppDemo() {
   const allPaused = useAnimPaused();
   // com as animações já pausadas na chegada, mostra o resultado em vez de terminais vazios
   const [tick, setTick] = useState(() => (document.documentElement.dataset.anim === 'paused' ? END : 0)), [paused, setPaused] = useState(false);
+  // pausar tudo no meio também leva ao resultado, para nenhum terminal ficar parado "aguardando tarefa"
+  useEffect(() => { if (allPaused) setTick(END); }, [allPaused]);
   useEffect(() => {
     if (reduced || paused || allPaused || !inView) return undefined;
     const i = setInterval(() => setTick((x) => (x >= END + HOLD ? 0 : x + 1)), STEP_MS);
@@ -84,7 +86,7 @@ export default function AppDemo() {
               <p key={n} className={`flex items-center gap-2 rounded-lg px-2 py-1.5 ${on ? 'bg-white/[.06] text-fg' : 'text-fg-3'}`}><span className={`dot size-1.5 ${dot}`} />{n}</p>
             ))}
             {/* o ferreiro do app, discreto, no rodapé da barra */}
-            <div className="mt-auto flex justify-center"><Smith stage={4} mood={done ? 'cheer' : working ? 'working' : 'idle'} mini scale={2} still={reduced || paused || !inView} /></div>
+            <div className="-mx-2.5 mt-auto flex justify-center"><Smith stage={4} mood={done ? 'cheer' : working ? 'working' : 'idle'} scale={2} still={reduced || paused || !inView} /></div>
           </div>
           <div className="grid min-w-0 flex-1 gap-2 p-2 sm:grid-cols-2 lg:h-[500px] lg:grid-cols-[1.15fr_1fr_1fr] lg:grid-rows-2">
             <Pane p={maestro} t={t} hold={paused} className="h-[260px] sm:col-span-2 sm:h-[230px] lg:col-span-1 lg:row-span-2 lg:h-auto" />

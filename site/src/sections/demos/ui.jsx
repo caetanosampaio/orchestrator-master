@@ -24,7 +24,7 @@ export function useAnimPaused() {
 }
 
 export const EASE = [0.22, 1, 0.36, 1];
-export const card = 'rounded-2xl border border-white/10 bg-ink-900/70';
+export const card = 'rounded-2xl border border-white/[.08] bg-ink-900';
 export const field = 'rounded-lg border border-white/40 bg-ink-950 px-3 text-fg placeholder:text-fg-4';
 
 /** Estados: o ponto nunca aparece sem o texto ao lado. */
@@ -47,7 +47,7 @@ export const State = ({ state, label, className = '' }) => {
 /** A janela do app. `title` à esquerda, `right` à direita. */
 export function Frame({ title, right, children, className = '', label }) {
   return (
-    <div className={`overflow-hidden rounded-2xl border border-white/10 bg-ink-900 shadow-[0_24px_60px_-30px_rgb(0_0_0/.8)] ${className}`} role={label ? 'group' : undefined} aria-label={label}>
+    <div className={`overflow-hidden rounded-2xl border border-white/10 bg-ink-900 ${className}`} role={label ? 'group' : undefined} aria-label={label}>
       <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b border-white/10 bg-ink-950/70 px-4 py-2">
         <span aria-hidden="true" className="flex gap-1.5">{[0, 1, 2].map((i) => <i key={i} className="size-2.5 rounded-[999px] bg-white/15" />)}</span>
         <span className="flex min-w-0 items-center gap-2 text-[14px] font-semibold text-fg">{title}</span>
@@ -58,10 +58,10 @@ export function Frame({ title, right, children, className = '', label }) {
   );
 }
 
-const BTN = { primary: 'border-transparent bg-paper text-ink-950 hover:brightness-110', ghost: 'border-white/15 bg-white/[.04] text-fg hover:bg-white/10' };
-export const Btn = ({ variant = 'primary', type = 'button', className = '', children, ...rest }) => <button type={type} className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 ${BTN[variant]} ${className}`} {...rest}>{children}</button>;
+const BTN = { primary: 'border-transparent bg-paper text-ink-950 hover:bg-white/85', ghost: 'border-white/10 text-fg hover:bg-white/[.05]' };
+export const Btn = ({ variant = 'primary', type = 'button', className = '', children, ...rest }) => <button type={type} className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 ${BTN[variant]} ${className}`} {...rest}>{children}</button>;
 
-export const pill = (on) => `inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] transition-colors ${on ? 'border-ember-300/60 bg-ember-300/10 text-fg' : 'border-white/10 bg-white/[.02] text-fg-3 hover:border-white/25 hover:text-fg'}`;
+export const pill = (on) => `inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] transition-colors ${on ? 'border-white/20 bg-white/[.08] text-fg' : 'border-white/[.08] text-fg-3 hover:bg-white/[.04] hover:text-fg'}`;
 /** Escolha única em pílulas (botões com aria-pressed). `options` = [{ id, label, ai? }]. */
 export function Pills({ label, value, options, onChange, className = '' }) {
   return (
@@ -96,8 +96,8 @@ export function Highlights({ items, cols = 'sm:grid-cols-2 lg:grid-cols-4', clas
   return (
     <ul className={`grid gap-4 ${cols} ${className}`}>
       {items.map(([icon, title, text], i) => (
-        <Reveal as="li" key={title} delay={i * 0.07} className={`${card} p-5 transition-colors hover:border-ember-300/35`}>
-          <span className="grid size-9 place-items-center rounded-lg border border-ember-300/25 bg-ember-300/10 text-ember-300"><Icon name={icon} className="size-4" /></span>
+        <Reveal as="li" key={title} delay={i * 0.07} className={`${card} p-5`}>
+          <span className="flex text-fg-3"><Icon name={icon} className="size-4" /></span>
           <p className="mt-4 text-[16px] font-semibold text-fg">{title}</p>
           <p className="mt-1.5 text-[14px] leading-relaxed text-fg-2">{text}</p>
         </Reveal>
@@ -107,7 +107,7 @@ export function Highlights({ items, cols = 'sm:grid-cols-2 lg:grid-cols-4', clas
 }
 
 /** O trecho em destaque de um título. */
-export const Accent = ({ children }) => <span className="text-ember-300">{children}</span>;
+export const Accent = ({ children }) => <>{children}</>;
 
 /** Tokens no formato do app: 950, 1,2k, 41,8k. */
 export const fmtTokens = (n) => (n < 1000 ? String(Math.round(n)) : `${(n / 1000).toFixed(1).replace('.', ',')}k`);

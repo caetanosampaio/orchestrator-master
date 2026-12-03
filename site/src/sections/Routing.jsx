@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Chapter, Reveal, SectionHeading } from '../components/ui/motion.jsx';
-import { Accent, Highlights } from './demos/ui.jsx';
+import { Accent, Highlights, Pills } from './demos/ui.jsx';
 import { Briefing, Schedule } from './demos/Missions.jsx';
 import FlowDemo from './flows/FlowDemo.jsx';
 
@@ -14,6 +14,7 @@ const FACTS = [
 
 /** Missões: uma missão em etapas rodando, o briefing com o Planejador e a automação. */
 export default function Routing() {
+  const [tab, setTab] = useState('briefing');
   return (
     <Chapter id="missoes" labelledBy="missoes-title">
       <div className="wrap">
@@ -21,7 +22,12 @@ export default function Routing() {
           title={<>Trabalhos grandes viram <Accent>missões.</Accent></>}
           sub="Etapas com dependências, cada uma com papel, IA, modelo e esforço, rodando em terminais reais. Escolha um exemplo e rode." />
         <Reveal delay={0.08} className="mt-12"><FlowDemo /></Reveal>
-        <div className="mt-4 grid gap-4 lg:grid-cols-2"><Reveal className="min-w-0"><Briefing /></Reveal><Reveal delay={0.06} className="min-w-0"><Schedule /></Reveal></div>
+        <Reveal delay={0.06} className="mx-auto mt-6 max-w-[720px]">
+          <Pills className="justify-center" label="O que mais há numa missão" value={tab} options={[{ id: 'briefing', label: 'Briefing' }, { id: 'auto', label: 'Automação' }]} onChange={setTab} />
+          {/* os dois ficam montados: trocar de aba não perde o que a pessoa já fez */}
+          <div className="mt-3" hidden={tab !== 'briefing'}><Briefing /></div>
+          <div className="mt-3" hidden={tab !== 'auto'}><Schedule /></div>
+        </Reveal>
         <Highlights items={FACTS} className="mt-4" />
       </div>
     </Chapter>

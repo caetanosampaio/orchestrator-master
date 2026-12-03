@@ -40,17 +40,3 @@ export function Spinner({ active, hold = false, className = '' }) {
   }, [run]);
   return <span ref={ref} aria-hidden="true" className={`inline-block w-[1.1ch] ${active ? 'text-st-work' : 'text-fg-4'} ${className}`}>{active ? FRAMES[i] : '●'}</span>;
 }
-
-/** Cartão-moldura de terminal (barra mono no topo) usado nas mini demonstrações. */
-export function TermCard({ title, right, children, className = '' }) {
-  return (
-    <div className={`pix dark-scope bg-ink-950 ${className}`}>
-      <div className="flex items-center gap-2 border-b border-white/[.06] bg-white/[.02] px-3 py-2 font-mono text-[11.5px] text-fg-3">
-        <span className="flex gap-1" aria-hidden="true"><i className="size-2 rounded-full bg-white/15" /><i className="size-2 rounded-full bg-white/10" /><i className="size-2 rounded-full bg-white/[.07]" /></span>
-        <span className="flex min-w-0 items-center gap-1.5 truncate">{title}</span>
-        {right && <span className="ml-auto shrink-0 text-fg-4">{right}</span>}
-      </div>
-      {children}
-    </div>
-  );
-}

@@ -2,13 +2,12 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { AiLogo, Icon } from '../components/ui/Icon.jsx';
 import { Chapter, Reveal, SectionHeading, motion, useReducedMotion } from '../components/ui/motion.jsx';
 import { useLive } from './features/useLive.js';
-import { Accent, Btn, Chip, DrawPath, Dot, EASE, Frame, Highlights, Meter, Note, Pills, ROLE, ROLE_COLOR, STATES, Spinner, Switch, card, fmtTokens, pill } from './demos/ui.jsx';
+import { Accent, Btn, Chip, Dot, EASE, Frame, Meter, Note, Pills, ROLE, STATES, Spinner, Switch, fmtTokens, pill } from './demos/ui.jsx';
 import { WORKSPACES, paneAt } from './demos/panes.js';
 
 const COUNTS = [4, 6, 9, 12];
 const LAYOUTS = [{ id: 'grade', label: 'Grade' }, { id: 'colunas', label: 'Colunas' }, { id: 'foco', label: 'Foco' }];
 const LINE = { cmd: 'text-fg', tool: 'text-fg-2', out: 'text-fg-2', add: 'text-st-ok', del: 'text-st-err', ok: 'text-st-ok', dim: 'text-fg-4', wait: 'text-st-wait', done: 'text-ember-300' };
-const FACTS = [['grid', 'Até 50 terminais', 'PTY de verdade, lado a lado, em quantos projetos quiser.'], ['users', 'IAs misturadas', 'Claude revisa o Codex, o Gemini confere os dois.'], ['live', 'Estado em tempo real', 'Na grade, na barra lateral e no ícone do app.'], ['chart', 'Consumo por terminal', 'Tokens por agente e os limites de cada conta.']];
 
 function Pane({ p, v, big, focus, max, onFocus, onMax, onAllow, dense, lines }) {
   const label = STATES[v.state].label, n = big ? 26 : lines, last = v.lines[v.lines.length - 1], reduced = useReducedMotion();
@@ -20,7 +19,7 @@ function Pane({ p, v, big, focus, max, onFocus, onMax, onAllow, dense, lines }) 
       <header className="flex h-9 shrink-0 items-center gap-1.5 border-b border-white/10 bg-white/[.03] pl-2.5 text-[12px]">
         <Dot state={v.state} /><AiLogo id={p.ai} className="size-3.5" />
         <button ref={nameRef} type="button" onClick={onFocus} aria-pressed={focus} className="min-w-0 truncate rounded font-semibold text-fg outline-offset-[-2px] hover:text-ember-300">{p.name}</button>
-        {p.role && <span className="hidden shrink-0 items-center gap-1 rounded-md border border-white/10 px-1.5 text-[10.5px] leading-4 text-fg-2 sm:inline-flex"><i aria-hidden="true" className="size-1.5 rounded-[999px]" style={{ background: ROLE_COLOR[p.role] }} />{ROLE[p.role]}</span>}
+        {p.role && <span className="hidden shrink-0 items-center gap-1 rounded-md border border-white/10 px-1.5 text-[10.5px] leading-4 text-fg-2 sm:inline-flex">{ROLE[p.role]}</span>}
         <span className={`ml-auto truncate text-[11px] text-fg-4 ${dense ? 'hidden xl:inline' : 'max-sm:hidden'}`}>{p.model}</span>
         <button type="button" onClick={onMax} aria-label={max ? `Restaurar ${p.name}` : `Ampliar ${p.name}`} className="grid size-9 shrink-0 place-items-center text-fg-3 outline-offset-[-3px] hover:bg-white/10 hover:text-fg max-sm:ml-auto"><span aria-hidden="true" className={`block rounded-[3px] border-[1.5px] border-current ${max ? 'size-2' : 'size-3'}`} /></button>
       </header>
@@ -31,22 +30,6 @@ function Pane({ p, v, big, focus, max, onFocus, onMax, onAllow, dense, lines }) 
         {v.state === 'wait' ? <><span className="truncate text-st-wait">aguardando você</span><Btn className="ml-auto !min-h-6 !rounded-md !px-2 !text-[11px]" onFocus={() => { held.current = true; }} onBlur={(e) => { if (e.relatedTarget) held.current = false; }} onClick={onAllow}>Permitir</Btn></> : <><span className="truncate">{label}{p.branch ? <> · <Icon name="branch" className="mr-0.5 inline size-3" />{p.branch}</> : null}</span><span className="ml-auto shrink-0 tabular-nums">{fmtTokens(v.tokens)} tok</span></>}
       </footer>
     </motion.section>
-  );
-}
-
-/** O Maestro ligado aos agentes: as linhas se desenham quando aparecem. */
-function MaestroMap() {
-  const TEAM = [['Batedor', 'claude', 'Haiku', 'mapeia os riscos'], ['Construtor', 'claude', 'Sonnet', 'implementa na própria cópia'], ['Construtor', 'codex', 'GPT-5 Codex', 'escreve os testes'], ['Revisor', 'gemini', 'Pro', 'confere as branches']];
-  return (
-    <Reveal className={`${card} mt-4 p-5 sm:p-7`}>
-      <p className="mx-auto flex w-fit items-center gap-2.5 rounded-xl border border-ember-300/50 bg-ember-300/10 px-4 py-2.5 text-[14px] font-semibold text-fg"><AiLogo id="claude" className="size-4" />Maestro · divide o pedido e envia as tarefas</p>
-      <svg aria-hidden="true" viewBox="0 0 1000 70" preserveAspectRatio="none" className="hidden h-[70px] w-full text-ember-300/60 lg:block">
-        {[125, 375, 625, 875].map((x, i) => <DrawPath key={x} d={`M500 0 C500 40 ${x} 30 ${x} 70`} delay={i * 0.12} stroke="currentColor" strokeWidth="1.5" />)}
-      </svg>
-      <ul className="grid gap-3 max-lg:mt-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
-        {TEAM.map(([role, ai, model, what], i) => <Reveal as="li" key={what} delay={0.2 + i * 0.1} className="rounded-xl border border-white/10 bg-ink-950 px-4 py-3 text-center"><p className="flex items-center justify-center gap-2 text-[14px] font-semibold text-fg"><AiLogo id={ai} className="size-4" />{role}</p><p className="mt-0.5 text-[12px] text-fg-3">{model}</p><p className="mt-1 text-[13px] text-fg-2">{what}</p></Reveal>)}
-      </ul>
-    </Reveal>
   );
 }
 
@@ -107,8 +90,6 @@ export default function Cockpit() {
             </Frame>
           </div>
         </Reveal>
-        <MaestroMap />
-        <Highlights items={FACTS} className="mt-4" />
         <Note>Demonstração simulada. No app real, quem espera por você espera de verdade: nada segue sozinho.</Note>
       </div>
     </Chapter>

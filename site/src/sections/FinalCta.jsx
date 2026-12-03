@@ -1,31 +1,23 @@
 import React from 'react';
 import DownloadButtons from '../components/ui/DownloadButtons.jsx';
-import PixelIcon from '../components/ui/PixelIcon.jsx';
-import { Chapter, Reveal, SectionHeading } from '../components/ui/motion.jsx';
+import Smith from '../components/smith/Smith.jsx';
+import { Chapter, Reveal } from '../components/ui/motion.jsx';
 
-const REQS = [
-  ['Windows 10/11 x64', 'instalador ou portátil'],
-  ['macOS', 'Intel; Apple Silicon em validação'],
-  ['Uma assinatura de IA', 'Claude, ChatGPT ou outra das mais de 8'],
-  ['Git instalado', 'para as cópias isoladas'],
-];
+const REQS = ['Windows 10 e 11', 'macOS (Intel; Apple Silicon em validação)', 'Git instalado', 'Uma assinatura de IA'];
 
-/** Chamada final (#baixar, alvo dos botões de download). */
+/** Chamada final (#baixar, alvo dos botões de download): o ferreiro, o título grande e o calor da forja vindo de baixo. */
 export default function FinalCta() {
   return (
-    <Chapter id="baixar" labelledBy="baixar-title">
-      <div className="wrap">
-        <div className="parch flex flex-col items-center px-5 py-12 sm:px-10 sm:py-16">
-          <SectionHeading center kicker="Comece agora" icon="fire" id="baixar-title"
-            title={<>Acenda a <span className="text-molten">sua forja.</span></>}
-            sub="Baixe o FORGE, conecte a assinatura de IA que você já usa e escolha a pasta do projeto." />
-          <Reveal delay={0.12} className="mt-8"><DownloadButtons align="center" /></Reveal>
-          <Reveal delay={0.16} className="w-full max-w-[820px]">
-            <ul className="mt-10 grid gap-x-8 gap-y-3 border-t border-white/[.08] pt-7 text-[14.5px] text-fg-3 sm:grid-cols-2" aria-label="Requisitos">
-              {REQS.map(([a, b]) => <li key={a} className="flex gap-2.5"><PixelIcon name="check" size={18} className="mt-1" /><span><b className="font-[600] text-fg-2">{a}</b>: {b}</span></li>)}
-            </ul>
-          </Reveal>
-        </div>
+    <Chapter id="baixar" labelledBy="baixar-title" className="!py-28 md:!py-40">
+      <div aria-hidden="true" className="forge-heat" />
+      <div className="wrap flex flex-col items-center text-center">
+        <Reveal><Smith stage={4} mood="working" scale={3} /></Reveal>
+        <Reveal delay={0.05}><h2 id="baixar-title" className="mt-8 text-[clamp(44px,8vw,96px)] font-[650] leading-[1] tracking-[-.05em]">Acenda a sua forja.</h2></Reveal>
+        <Reveal delay={0.1}><p className="lede mx-auto mt-6 max-w-[46ch]">Baixe o FORGE, conecte a assinatura de IA que você já usa e escolha a pasta do projeto.</p></Reveal>
+        <Reveal delay={0.14} className="mt-10"><DownloadButtons align="center" /></Reveal>
+        <ul aria-label="Requisitos" className="mt-10 flex flex-wrap justify-center gap-x-6 gap-y-2 text-[13px] text-fg-4">
+          {REQS.map((r) => <li key={r}>{r}</li>)}
+        </ul>
       </div>
     </Chapter>
   );

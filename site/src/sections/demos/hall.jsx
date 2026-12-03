@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AiLogo, Icon } from '../../components/ui/Icon.jsx';
 import { useLive } from '../features/useLive.js';
-import { Chip, Dot, Meter, Pills, ROLE, ROLE_COLOR } from './ui.jsx';
+import { Chip, Dot, Meter, Pills } from './ui.jsx';
 
 /** Os painéis vivos de cada recurso. */
 const Box = React.forwardRef(function Box({ children, className = '' }, ref) { return <div ref={ref} className={`rounded-xl border border-white/10 bg-ink-950 p-3 text-[13px] ${className}`}>{children}</div>; });
@@ -47,11 +47,4 @@ export function ActivityDemo() {
       <p className="flex items-center gap-2 text-[13px] text-fg-3">menos{TONES.map((c) => <i key={c} className={`size-3 rounded-[3px] ${c}`} />)}mais<span className="ml-auto">dados de exemplo</span></p>
     </div>
   );
-}
-
-/** Squads de fábrica (client/src/team-view.js > PRESETS): um clique abre o que falta, sem encerrar ninguém. */
-const SQ = { Dupla: ['builder', 'reviewer'], Squad: ['maestro', 'builder', 'builder', 'reviewer'], 'Squad de 6': ['maestro', 'scout', 'builder', 'builder', 'builder', 'reviewer'] };
-export function SquadDemo() {
-  const [k, setK] = useState('Squad de 6'), [ref, tick, live] = useLive(900), n = SQ[k].length, on = live ? tick % (n + 4) : n;
-  return <Box ref={ref}><Pills label="Squad" value={k} options={Object.keys(SQ).map((x) => ({ id: x, label: x }))} onChange={setK} /><ul className="mt-3 grid min-h-[132px] content-start gap-1.5 sm:grid-cols-2">{SQ[k].map((r, i) => <li key={i} className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 ${on > i ? 'border-white/15' : 'border-dashed border-white/10'}`}><i aria-hidden="true" className="size-2 rounded-[999px]" style={{ background: ROLE_COLOR[r] }} /><span className="text-fg">{ROLE[r]}</span><span className={`ml-auto text-[12px] ${on > i ? 'text-st-ok' : 'text-fg-4'}`}>{on > i ? 'aberto' : 'vaga'}</span></li>)}</ul></Box>;
 }

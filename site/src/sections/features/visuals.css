@@ -1,0 +1,19 @@
+/* Miniaturas animadas de Recursos (prefixo fv-). Só transform e opacity. O estado base (e o 0%) já mostra tudo,
+   então pausado ou com movimento reduzido nada fica vazio. */
+.fv { --d: 6s; }
+.fv-stage { background-image: radial-gradient(rgb(255 255 255 / .07) 1px, transparent 1px); background-size: 16px 16px; }
+.fv-pick { animation: fv-pick var(--d) cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes fv-pick { 0%, 20%, 100% { transform: translateY(0); } 25%, 45% { transform: translateY(100%); } 50%, 70% { transform: translateY(200%); } 75%, 95% { transform: translateY(300%); } }
+.fv-run { animation: fv-run var(--d) ease-in-out infinite; }
+@keyframes fv-run { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(38px); } }
+.fv-scan { animation: fv-scan var(--d) ease-in-out infinite; }
+@keyframes fv-scan { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(80px); } }
+.fv-lit { animation: fv-lit var(--d) ease-in-out infinite; }
+@keyframes fv-lit { 0%, 40%, 100% { opacity: 1; } 15% { opacity: .55; } }
+.fv-flow { stroke-dasharray: 3 7; animation: fv-flow 1.2s linear infinite; }
+@keyframes fv-flow { to { stroke-dashoffset: -20; } }
+.fv-fill { transform-origin: 0 50%; animation: fv-fill var(--d) ease-in-out infinite; }
+@keyframes fv-fill { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(1.2); } }
+
+.fv-paused * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .fv * { animation: none !important; } }

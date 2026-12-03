@@ -11,10 +11,8 @@ export const VERSION_TAG = 'Versão 0.1 · pré-lançamento · Windows e macOS';
 export const NAV = [
   { id: 'como-funciona', label: 'Como funciona' },
   { id: 'cockpit', label: 'Cockpit' },
-  { id: 'tarefas', label: 'Tarefas' },
-  { id: 'harness', label: 'Harness' },
-  { id: 'agentes', label: 'Agentes' },
-  { id: 'missoes', label: 'Missões' },
+  { id: 'chat', label: 'Chat' },
+  { id: 'recursos', label: 'Recursos' },
   { id: 'seguranca', label: 'Segurança' },
   { id: 'planos', label: 'Planos', plans: true },
   { id: 'perguntas', label: 'Perguntas' },

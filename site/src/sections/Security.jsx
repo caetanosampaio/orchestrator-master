@@ -3,7 +3,6 @@ import { Icon } from '../components/ui/Icon.jsx';
 import { Chapter, Reveal, SectionHeading } from '../components/ui/motion.jsx';
 import { Accent, Highlights, card } from './demos/ui.jsx';
 import Diagram from './security/Diagram.jsx';
-import PendingTask from './security/PendingTask.jsx';
 
 const POINTS = [
   ['desktop', 'Só local.', 'O FORGE escuta apenas em 127.0.0.1 e valida a origem de cada requisição.'],
@@ -12,7 +11,7 @@ const POINTS = [
   ['cloud-off', 'Direto ao provedor.', 'Seu código não passa por servidor do FORGE: cada CLI fala direto com a IA da sua assinatura, sem chave de API.'],
 ];
 
-/** Segurança: os quatro pontos, o caminho dos dados e uma tarefa pendente que você aprova ou recusa. */
+/** Segurança: os quatro pontos e o caminho dos dados. */
 export default function Security() {
   return (
     <Chapter id="seguranca" labelledBy="seguranca-title">
@@ -27,13 +26,6 @@ export default function Security() {
           <Reveal delay={0.1} className={`${card} p-4 sm:p-6`}>
             <p className="mb-3 flex items-center gap-2.5 text-[15px] font-semibold text-fg"><Icon name="shield" className="size-4 text-ember-300" />Para onde vão os seus dados</p>
             <Diagram />
-          </Reveal>
-          <Reveal delay={0.18}><PendingTask /></Reveal>
-          <Reveal>
-            <p className="flex items-start gap-3 rounded-2xl border border-st-wait/40 bg-st-wait/10 px-5 py-4 text-[14.5px] text-fg">
-              <Icon name="shield" className="mt-1 size-4 text-st-wait" />
-              <span><b className="font-semibold">Atenção:</b> os agentes executam comandos com as suas permissões. Abra no FORGE só projetos em que você confia.</span>
-            </p>
           </Reveal>
         </div>
       </div>

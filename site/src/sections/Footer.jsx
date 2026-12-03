@@ -3,7 +3,7 @@ import { Brand } from '../components/ui/Icon.jsx';
 import { PLANOS } from '../data.js';
 
 const COLS = [
-  { h: 'Produto', links: [['#como-funciona', 'Como funciona'], ['#cockpit', 'Cockpit'], ['#tarefas', 'Tarefas'], ['#harness', 'Harness'], ['#agentes', 'Agentes e equipes'], ['#recursos', 'Recursos'], ['#ferreiro', 'O ferreiro'], ['#missoes', 'Missões'], ...(PLANOS.length ? [['#planos', 'Planos']] : []), ['#baixar', 'Baixar']] },
+  { h: 'Produto', links: [['#como-funciona', 'Como funciona'], ['#cockpit', 'Cockpit'], ['#chat', 'Modo chat'], ['#recursos', 'Recursos'], ...(PLANOS.length ? [['#planos', 'Planos']] : []), ['#baixar', 'Baixar']] },
   { h: 'Saiba mais', links: [['#seguranca', 'Segurança'], ['#comparar', 'Comparação'], ['#perguntas', 'Perguntas frequentes']] },
   { h: 'Legal', links: [['termos.html', 'Termos de Uso'], ['privacidade.html', 'Privacidade'], ['reembolso.html', 'Reembolso']] },
 ];
@@ -11,7 +11,7 @@ const COLS = [
 /** Rodapé: marca, mapa da página, avisos e a palavra FORGE como assinatura. */
 export default function Footer() {
   return (
-    <footer className="relative overflow-clip border-t border-white/[.07] bg-ink-950 pt-16">
+    <footer className="relative overflow-clip border-t border-white/[.07] pt-16">
       <div className="wrap">
         <div className="grid gap-10 md:grid-cols-[2fr_1fr_1fr_1fr]">
           <div className="flex flex-col gap-4">

@@ -1,4 +1,4 @@
-/* Site do FORGE: apresentação de produto, escura e neutra, com um único acento creme/âmbar. Cantos suaves, fios de 1px e brilho sutil.
+/* Site do FORGE: minimalista, quase preto, só branco e cinza (cor apenas nos estados e logotipos). Cantos pequenos, fios de 1px, sem brilho nem sombra.
    Os NOMES dos tokens (ink-*, fg*, paper*, parch*, edge, ember-*, st-*) e das classes (.panel, .parch, .pix, .skip) são contrato entre as seções.
    `font-pixel` é só o nome histórico da fonte de TÍTULO (hoje Geist). As cores de ESTADO são as do app e sempre vêm com texto. */
 @import "tailwindcss";
@@ -14,30 +14,30 @@
   --font-pixel: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 
   /* grafite neutro (do mais fundo ao mais claro) */
-  --color-ink-950: #0a0a09;
-  --color-ink-900: #0f0f0e;
-  --color-ink-850: #141413;
-  --color-ink-800: #1a1a18;
-  --color-ink-700: #22211f;
-  --color-ink-600: #2c2b28;
-  --color-ink-500: #3a3834;
-  --color-fg: #f5f3ee;
-  --color-fg-2: #d4d1ca;
-  --color-fg-3: #a5a199;
-  --color-fg-4: #8f8b83;       /* notas: >= 4,5:1 até sobre ink-800 */
-  --color-paper: #efe8d8;      /* a ação principal: creme */
-  --color-paper-ink: #17150f;
-  --color-parch: #141413;
-  --color-parch-2: #2a2825;
-  --color-edge: #272623;       /* o fio de 1px */
+  --color-ink-950: #08090a;
+  --color-ink-900: #0e0f11;
+  --color-ink-850: #101113;
+  --color-ink-800: #17181b;
+  --color-ink-700: #1f2023;
+  --color-ink-600: #292a2e;
+  --color-ink-500: #37383d;
+  --color-fg: #f7f8f8;
+  --color-fg-2: #c9cbcf;
+  --color-fg-3: #96999f;
+  --color-fg-4: #83868d;       /* notas: >= 4,5:1 até sobre ink-800 */
+  --color-paper: #f7f8f8;      /* a ação principal: creme */
+  --color-paper-ink: #08090a;
+  --color-parch: #0e0f11;
+  --color-parch-2: #222326;
+  --color-edge: #212225;       /* o fio de 1px */
 
-  /* acento: creme -> âmbar discreto */
-  --color-ember-200: #f6ecd6;
-  --color-ember-300: #e9d3a6;
-  --color-ember-400: #d8b676;
-  --color-ember-500: #bf9755;
-  --color-ember-600: #93743f;
-  --color-ember-700: #5a4829;
+  /* "ember" é o nome histórico do acento; hoje é neutro */
+  --color-ember-200: #ffffff;
+  --color-ember-300: #e4e5e8;
+  --color-ember-400: #b4b6bc;
+  --color-ember-500: #8a8d94;
+  --color-ember-600: #5f6268;
+  --color-ember-700: #3a3c41;
 
   /* estado (iguais ao app) */
   --color-st-work: #e3b341;
@@ -49,6 +49,10 @@
   /* marcas, só nos logotipos */
   --color-claude: #d97757;
   --color-codex: #3fe0bd;
+
+  --radius-lg: 7px;
+  --radius-xl: 8px;
+  --radius-2xl: 10px;
 
   --ease-forge: cubic-bezier(.2, .8, .2, 1);
 
@@ -65,7 +69,7 @@
   body { @apply bg-ink-950 text-fg-2 font-sans antialiased; font-size: 16px; line-height: 1.55; letter-spacing: -.005em; overflow-x: hidden; }
   h1, h2, h3, h4 { @apply text-fg; line-height: 1.12; font-weight: 600; letter-spacing: -.028em; text-wrap: balance; }
   p { text-wrap: pretty; }
-  ::selection { background: rgb(233 211 166 / .28); color: var(--color-fg); }
+  ::selection { background: rgb(255 255 255 / .22); color: var(--color-fg); }
   :focus-visible { outline: 2px solid var(--color-ember-300); outline-offset: 2px; }
   button { cursor: pointer; }
 }
@@ -74,7 +78,7 @@
   .wrap { @apply relative mx-auto w-full max-w-[1200px] px-4 md:px-8; }
   .section { @apply relative py-20 md:py-28; }
   .lede { @apply text-[17px] leading-relaxed text-fg-3 md:text-[18px]; }
-  .text-molten { color: var(--color-ember-300); }
+  .text-molten { color: inherit; }
 
   /* ---------- superfícies ---------- */
   /* quadro de 1px com canto suave; --e troca a cor do fio */
@@ -82,24 +86,25 @@
   .pix > :first-child { border-top-left-radius: inherit; border-top-right-radius: inherit; }
   .pix > :last-child { border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
   .pix-sm { border-radius: var(--radius-md); }
-  .wood { --e: rgb(233 211 166 / .16); box-shadow: 0 0 0 1px var(--e), 0 40px 100px -40px rgb(0 0 0 / .85); }
+  .wood { --e: rgb(255 255 255 / .12); }
   /* cartão escuro */
-  .panel { position: relative; color: var(--color-fg-2); border: 1px solid rgb(255 255 255 / .08); border-radius: var(--radius-2xl); background: var(--color-ink-850);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / .04), 0 30px 70px -40px rgb(0 0 0 / .8); }
-  /* cartão de destaque: o mesmo, com um brilho creme vindo de cima */
-  .parch { position: relative; border: 1px solid rgb(255 255 255 / .09); border-radius: var(--radius-2xl);
-    background: radial-gradient(120% 70% at 50% 0%, rgb(233 211 166 / .06), transparent 70%), var(--color-parch);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / .05), 0 30px 70px -40px rgb(0 0 0 / .8); }
+  .panel { position: relative; color: var(--color-fg-2); border: 1px solid rgb(255 255 255 / .08); border-radius: var(--radius-2xl); background: var(--color-ink-900); }
+  /* cartão de destaque: o mesmo, plano */
+  .parch { position: relative; border: 1px solid rgb(255 255 255 / .08); border-radius: var(--radius-2xl); background: var(--color-parch); }
   /* escopos de cor mantidos por contrato: a página é toda escura */
   .light, .dark-scope { color: var(--color-fg-2); }
 
-  .kicker { @apply inline-flex items-center gap-2 self-start rounded-full border border-white/10 bg-white/[.03] px-3 py-1 text-[13px] font-[500] text-fg-2; }
+  .kicker { @apply inline-flex items-center gap-2 self-start text-[13px] font-[500] text-fg-3; }
 
   /* fio de luz entre um capítulo e outro */
   .beam-line { position: absolute; inset: 0 0 auto; z-index: 2; height: 1px; pointer-events: none;
-    background: linear-gradient(90deg, transparent, rgb(255 255 255 / .09) 25%, rgb(233 211 166 / .3) 50%, rgb(255 255 255 / .09) 75%, transparent); }
+    background: linear-gradient(90deg, transparent 8%, rgb(255 255 255 / .09) 30%, rgb(255 255 255 / .28) 50%, rgb(255 255 255 / .09) 70%, transparent 92%); }
   /* brilho de topo, atrás do conteúdo */
-  .glow { position: absolute; inset: 0 0 auto; height: 520px; pointer-events: none; background: radial-gradient(55% 60% at 50% 0%, rgb(216 182 118 / .11), transparent 70%); }
+  /* uma luz suave no topo, sobre os pontos do fundo (components/ui/DotField.jsx) */
+  .glow { position: absolute; inset: 0 0 auto; height: 700px; z-index: -1; pointer-events: none;
+    background: radial-gradient(70% 55% at 50% -4%, rgb(120 140 200 / .10), transparent 75%); }
+  /* o único brilho da página: o calor da forja na chamada final */
+  .forge-heat { position: absolute; inset: auto 0 0; height: 70%; pointer-events: none; background: radial-gradient(48% 100% at 50% 100%, rgb(120 140 200 / .12), transparent 75%); }
 
   /* pontos de estado */
   .dot { @apply inline-block size-2 shrink-0 rounded-full bg-st-idle; }
