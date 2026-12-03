@@ -15,7 +15,7 @@ import ProviderLogo, { AiIcon } from './ProviderLogo.jsx';
 import { aiShortName } from '../provider-catalog.js';
 import StatusGlyph from './StatusGlyph.jsx';
 import { elapsed, shortPath as shortCwd, dropText } from '../forge-shell.js';
-import { paneState, pendingByPane, paneName, shapeFor, focusPlacement, evenTracks, dragTracks, dividerAt } from '../env-view.js';
+import { paneState, pendingByPane, paneName, shortId, leads, shapeFor, focusPlacement, evenTracks, dragTracks, dividerAt } from '../env-view.js';
 import MaestroPopover from './MaestroPopover.jsx';
 import SquadGallery from './SquadGallery.jsx';
 import { useSquads } from '../use-squads.js';
@@ -168,16 +168,20 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
   const shown = boot ? 'boot' : state;
   const label = boot ? STATE_LABEL.boot : state === 'exited' ? (session.exitCode === null || session.exitCode === undefined ? 'encerrado' : `encerrado (${session.exitCode})`) : state === 'failed' ? (Number.isInteger(session.exitCode) ? `falhou (${session.exitCode})` : 'erro do agente') : STATE_LABEL[state];
   const nm = paneName(session, role), hasUse = !!session.usage && Number.isFinite(session.usage.total);
+  const sid = shortId(id), isLead = leads(session, maestro); // o ID curto é o que se diz ao Maestro ("manda para o 5e03")
   const wait = waiting?.[0], waitText = wait ? String(wait.text ?? wait.note ?? '').replace(/\s+/g, ' ').trim() : '';
   const waitTitle = waiting?.length ? `Aguardando a sua decisão: ${waiting.map((t) => t.text || t.note || t.id).join(' | ')}\nAprove ou recuse no painel do Maestro.` : '';
   return (
     <section className={`oc-pane fx-pane st-${state}${waiting?.length ? ' has-wait' : ''}${maximized ? ' max' : ''}`} aria-label={`${asChat ? 'Conversa' : 'Terminal'} ${session.title}, ${label}${waiting?.length ? ', aguardando a sua decisão' : ''}`} onMouseDownCapture={() => noteInteraction(id)} onFocusCapture={() => noteInteraction(id)} onBlurCapture={() => noteInteraction(id)} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
       {dropping && <div className="fx-drop" aria-hidden="true"><span>Solte para enviar a {session.title}</span></div>}
-      {!(asChat && bare) && <header className="oc-ph fx-ph" onContextMenu={onMenu ? (e) => { e.preventDefault(); onMenu(e); } : undefined} onDoubleClick={(e) => { if (!e.target.closest('button')) onMaximize(); }} title={asChat ? session.title : `${session.title}\n${session.cwd}${session.branch ? `\nBranch ${session.branch}` : ''}\npid ${session.pid}`}>
+      {!(asChat && bare) && <header className="oc-ph fx-ph" onContextMenu={onMenu ? (e) => { e.preventDefault(); onMenu(e); } : undefined} onDoubleClick={(e) => { if (!e.target.closest('button')) onMaximize(); }} title={asChat ? session.title : `${session.title}\n${session.cwd}${session.branch ? `\nBranch ${session.branch}` : ''}\nProcesso ${session.pid}`}>
         <span className={`fx-pstate st-${shown}`} role="status" aria-label={label}><StatusGlyph state={shown} size={13} /></span>
         <ProviderLogo id={session.provider || 'claude'} size={13} title={session.providerLabel || 'Claude Code'} />
         <b className="fx-ptitle">{nm.name}</b>
-        {nm.role && <span className="fx-chip">{nm.role}</span>}
+        {nm.role && !(isLead && nm.role === 'Maestro') && <span className="fx-chip">{nm.role}</span>}
+        {isLead && <span className="fx-chip fx-lead" title="Este terminal é o Maestro: ele distribui tarefas aos outros">Maestro</span>}
+        <button type="button" className="fx-chip fx-tid" title={`ID do terminal: ${id}
+Clique para copiar`} aria-label={`Copiar o ID do terminal ${sid}`} onClick={() => navigator.clipboard?.writeText(id).then(() => notify(`ID ${id} copiado.`), () => notify('Não foi possível copiar o ID.', 'error'))}>{sid}</button>
         <span className="fx-pmeta">{(asChat ? [label] : [label, session.model, elapsed(session.startedAt)]).filter(Boolean).join(' · ')}</span>
         {waiting?.length > 0 && <span className="fx-chip warn fx-pwait" role="status" title={waitTitle}>{waiting.length > 1 ? `${waiting.length} tarefas aguardando você` : waitText ? `Aguardando você: ${waitText}` : 'Aguardando você'}</span>}
         <span className="oc-pgrow" />

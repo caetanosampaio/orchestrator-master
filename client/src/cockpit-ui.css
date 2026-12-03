@@ -105,3 +105,6 @@ html:not([data-motion="reduced"]) .oc-app .tb-work { animation: tb-work-bob 1s e
 /* rodapé da barra lateral: Arquivos e, logo abaixo, Sessões (um em cima do outro) */
 .oc-app .oc-side-foot { display: flex; flex-direction: column; gap: 2px; }
 .oc-app .oc-side-files:disabled { opacity: .5; cursor: default; }
+
+.oc-app .oc-ph .fx-tid { font-family: var(--mono); cursor: pointer; }
+.oc-app .oc-ph .fx-lead { font-weight: 600; border-color: currentColor; }

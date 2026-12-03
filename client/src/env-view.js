@@ -175,3 +175,11 @@ export function dividerAt(tracks, i) {
   const total = tracks.reduce((s, x) => s + x, 0);
   return (tracks.slice(0, i + 1).reduce((s, x) => s + x, 0) / total) * 100;
 }
+
+/** ID curto do terminal, como aparece no cabeçalho: "term_5e03a16f" -> "5e03". */
+export const shortId = (id) => String(id ?? '').replace(/^term_/, '').slice(0, 4);
+/** Este terminal é o Maestro? Pela função (piloto de um time) ou porque já distribuiu tarefa ou pediu para abrir terminais (terminal livre agindo como maestro). */
+export function leads(session, maestro) {
+  const by = (l) => Array.isArray(l) && l.some((x) => x?.from === session?.id);
+  return session?.role === 'maestro' || by(maestro?.tasks) || by(maestro?.openings);
+}

@@ -125,3 +125,13 @@ test('workingCount: "!" do forge-app conta terminais executando em qualquer work
   assert.equal(workingCount([s('a', 'w1', 'waiting')], new Set(['a'])), 0, 'aguardando você não é "executando"');
   assert.equal(workingCount(undefined), 0); assert.equal(workingCount(null, new Set(), null), 0);
 });
+
+test('cabeçalho: ID curto do terminal e marca de Maestro (por função ou por quem distribui tarefas)', async () => {
+  const { shortId, leads } = await import('../../client/src/env-view.js');
+  assert.equal(shortId('term_5e03a16f'), '5e03');
+  const s = { id: 'term_1', role: 'assistant' };
+  assert.equal(leads({ ...s, role: 'maestro' }, null), true);
+  assert.equal(leads(s, { tasks: [{ from: 'term_1' }] }), true);
+  assert.equal(leads(s, { openings: [{ from: 'term_1' }] }), true);
+  assert.equal(leads(s, { tasks: [{ from: 'term_2', to: 'term_1' }] }), false);
+});
