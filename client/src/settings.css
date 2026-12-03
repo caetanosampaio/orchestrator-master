@@ -157,3 +157,9 @@
 .upd-job { display: flex; flex-direction: column; gap: var(--sp-2); }
 .upd-job.run > .oc-note { color: var(--text); }
 .upd-log { margin: 0; padding: 10px 12px; max-height: 180px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface); color: var(--dim); font: 400 11.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }
+
+/* painel do GitHub (barra lateral) */
+.gh { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: min(360px, 80vw); }
+.gh p { margin: 0; }
+.gh-ok { display: flex; align-items: center; gap: 8px; }
+.gh-code { font-family: var(--mono, monospace); font-size: 26px; letter-spacing: .12em; user-select: all; }

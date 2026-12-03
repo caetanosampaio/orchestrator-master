@@ -21,6 +21,7 @@ export const NAV = Object.freeze([
     item('visualizacao', 'Visualização', 'grid', 'Como os terminais do workspace aberto são organizados na tela.', ['grade', 'colunas', 'linhas', 'foco', 'layout']),
     item('aparencia', 'Aparência', 'sun', 'Tema, animações e a fonte dos terminais.', ['tema', 'animações', 'fonte', 'movimento', 'claro', 'escuro', 'preto', 'branco', 'anoitecer', 'bigorna', 'obsidiana', 'marfim', 'crepúsculo', 'brasa', 'musgo', 'pergaminho']),
     item('arquivos', 'Arquivos', 'folderOpen', 'Os workspaces: as pastas de projeto onde os agentes trabalham.', ['pasta', 'projeto', 'workspace']),
+    item('git', 'Git', 'branch', 'O Git deste computador e o nome e e-mail que assinam os commits.', ['git', 'github', 'commit', 'email', 'instalar']),
     item('atualizacao', 'Atualização', 'refresh', 'A versão em uso e o botão que monta o código desta máquina e instala no FORGE normal e no FORGE DEV.', ['versão', 'atualizar', 'enviar', 'instalar', 'commit', 'update']),
   ]),
 ]);

@@ -1,3 +1,4 @@
+import GitHubButton from './GitHubButton.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './ui.jsx';
 import StatusGlyph from './StatusGlyph.jsx';
@@ -146,6 +147,7 @@ export default function FlowSidebar({ flows, workspaces, selectedId, onPick, onN
         <div className="fx-side-foot">
           <button type="button" className="fx-ibtn" onClick={() => side.onOpenSettings?.()} aria-label="Configurações" title="Configurações"><Icon name="gear" size={15} /></button>
           <button type="button" className="fx-ibtn" onClick={() => side.onOpenWorkspaces?.()} aria-label="Arquivos: abrir, trocar ou adicionar workspace" title="Arquivos: abrir, trocar ou adicionar workspace"><Icon name="folderOpen" size={15} /></button>
+          <GitHubButton onOpenSettings={side.onOpenSettings} />
           <span className="grow" />
           <button type="button" className="fx-ibtn" onClick={() => side.onOpenSessions?.()} aria-label="Sessões: histórico de sessões do workspace aberto" title="Sessões: histórico, para retomar"><Icon name="clock" size={15} /></button>
         </div>

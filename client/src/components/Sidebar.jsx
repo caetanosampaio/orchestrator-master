@@ -1,3 +1,4 @@
+import GitHubButton from './GitHubButton.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { nav } from '../api.js';
 import { useStore } from '../store.jsx';
@@ -237,6 +238,7 @@ export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOp
       <div className="fx-side-foot">
         <button type="button" className={`fx-ibtn${view === 'settings' ? ' on' : ''}`} onClick={() => onOpenSettings?.()} aria-label="Configurações" title="Configurações"><Icon name="gear" size={15} /></button>
         <button type="button" className="fx-ibtn" onClick={onOpenWorkspaces} aria-label="Arquivos: abrir, trocar ou adicionar workspace" title="Arquivos: abrir, trocar ou adicionar workspace"><Icon name="folderOpen" size={15} /></button>
+        <GitHubButton onOpenSettings={onOpenSettings} />
         <span className="grow" />
         <button type="button" className="fx-ibtn" onClick={() => onOpenSessions?.()} aria-label="Sessões: histórico de sessões do workspace aberto" title="Sessões: histórico, para retomar"><Icon name="clock" size={15} /></button>
       </div>
