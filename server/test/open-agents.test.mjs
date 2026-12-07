@@ -83,7 +83,7 @@ test('configuração do projeto não revisada: nada abre, o pedido continua na t
 });
 
 test('Maestro autônomo: abre na hora, com limite; acima dele volta a esperar o usuário; desligar no meio segura as tarefas', async () => {
-  const w = world({ autonomous: true, room: 50 }); for (let i = 0; i < 2; i++) { assert.match(w.ask(Array(3).fill(A())).text, /abrindo 3/); await new Promise((x) => setImmediate(x)); } assert.equal(w.calls.length, 2); assert.equal(w.calls[0].by, 'auto'); assert.equal(w.calls[0].acknowledgeProjectConfig, false, 'o autônomo nunca confirma configuração do projeto'); assert.match(w.ask([A()]).text, /AGUARDANDO/, `limite de ${O.AUTO_OPEN_PER_10MIN}`); assert.equal(w.calls.length, 2);
+  const w = world({ autonomous: true, room: 50 }); for (let i = 0; i < 2; i++) { assert.match(w.ask(Array(3).fill(A())).text, /abrindo 3/); await new Promise((x) => setImmediate(x)); for (const p of w.panes.values()) if (p.role !== 'assistant') { p.agent = { state: 'running', at: 'x' }; p.lastOutputAt = new Date().toISOString(); } /* ocupados: sem pane parado para reaproveitar */ } assert.equal(w.calls.length, 2); assert.equal(w.calls[0].by, 'auto'); assert.equal(w.calls[0].acknowledgeProjectConfig, false, 'o autônomo nunca confirma configuração do projeto'); assert.match(w.ask([A()]).text, /AGUARDANDO/, `limite de ${O.AUTO_OPEN_PER_10MIN}`); assert.equal(w.calls.length, 2);
   { const v = world({ autonomous: true, room: 50 }); let hold; v.m.setOpener({ providers: () => [{ id: 'claude', label: 'Claude Code', available: true, coordinates: true }], defaultProvider: () => 'claude', room: () => 50, open: () => new Promise((r) => { hold = r; }) }); assert.match(v.ask([A()]).text, /abrindo 1/); assert.match(v.ask([A()]).text, /AGUARDANDO/, 'um pedido automático por vez'); hold([]); }
   w.m.setAutonomous(false); w.tick(); const t = w.m.snapshot().tasks; assert.ok(t.every((x) => x.status === 'pending' && !x.authorized)); assert.ok(!w.writes.some(([, d]) => /Tarefa/.test(d)));
 });
@@ -359,4 +359,12 @@ test('time (revisão): a IA pedida escolhe a vaga dela; IA fora da vaga é avisa
   const w2 = await tableWorld({ team: mixed }); w2.ask([A({ task_type: 'security', provider: 'copilot' })]); const [c] = w2.agents(); assert.equal(c.teamSlot, undefined); assert.match(c.teamNote, /sem as skills e a instrução do time/);
   const w3 = await tableWorld({ team: mixed }); assert.match(w3.ask([A({ task_type: 'security', team_slot: 2 }), A({ task_type: 'security', team_slot: 2 })]).text, /já foi usada/);
   const idx = fs.readFileSync(new URL('../index.js', import.meta.url), 'utf8'); assert.match(idx, /squadId: teamKey/);
+});
+
+test('reaproveitar antes de abrir: pane parado da mesma IA e função recebe a tarefa por send_task; ocupado ou de outro tipo não bloqueia', async () => {
+  const w = world(); w.pane(ID('b'), { role: 'builder', provider: 'claude', title: 'Construtor 1' });
+  let r = w.ask([A({ provider: 'claude', role: 'builder' })]); assert.equal(r.err, true); assert.match(r.text, /term_bbbbbbbb/); assert.match(r.text, /send_task/); assert.equal(w.open().length, 0, 'nada foi pedido ao usuário');
+  r = w.ask([A({ provider: 'claude', role: 'reviewer' })]); assert.equal(r.err, false, 'outra função: abre');
+  w.panes.get(ID('b')).agent = { state: 'running', at: 'x' }; w.panes.get(ID('b')).lastOutputAt = new Date().toISOString();
+  r = w.ask([A({ provider: 'claude', role: 'builder' })]); assert.equal(r.err, false, 'ocupado: pode abrir outro');
 });

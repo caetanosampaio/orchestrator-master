@@ -761,7 +761,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     }
   }
   if (tasks.some((t) => t.status === 'delivered')) watch();
-  return { setRole, announceTeam, dropTasks, serverName, issue, revoke, authenticate, connected: (id) => seen.has(id), rpc, snapshot, setAutonomous, decide, isAutonomous: () => autonomous, dispatch, taskState, setPlanner, setOpener: openings.setPort, decideOpening: openings.decide, busyReason, typeUser };
+  return { setRole, announceTeam, dropTasks, serverName, issue, revoke, authenticate, connected: (id) => seen.has(id), rpc, snapshot, setAutonomous, decide, isAutonomous: () => autonomous, dispatch, taskState, setPlanner, setOpener: (p) => openings.setPort(p && { ...p, idle: ({ workspaceId, provider, role, from }) => (terms().list?.() ?? []).filter((s) => s.status === 'running' && s.id !== from && s.workspaceId === workspaceId && s.provider === provider && s.role === role && (() => { const pane = paneOf(s.id); return !!pane && !busyReason(s.id, pane); })()).map((s) => ({ id: s.id, title: s.title })) }), decideOpening: openings.decide, busyReason, typeUser };
 }
 
 export function setupMaestro(app, { maestro, onAutonomy = null }) {

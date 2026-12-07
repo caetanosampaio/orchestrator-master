@@ -118,6 +118,12 @@ export function createOpenings({ paneOf, workspaceOf, isCoordinator, isAutonomou
     const workspaceId = workspaceOf(caller.terminalId); if (!port || !workspaceId) return { error: 'Abrir terminais ainda não está disponível neste servidor.' };
     if (list.filter((o) => o.from === caller.terminalId && (o.status === 'pending' || o.status === 'opening')).length >= MAX_PENDING_PER_CALLER) return { error: 'Já há pedidos seus esperando o usuário; aguarde a decisão.' };
     const r = parse(args, workspaceId, caller.terminalId); if (r.error) return r;
+    // reaproveitar antes de abrir: pane parado, da mesma IA e função, neste workspace, recebe a tarefa por send_task (abrir outro duplica o contexto e gasta vaga e tokens). Vaga de time fica de fora: ela tem as próprias regras.
+    if (typeof port.idle === 'function') {
+      const taken = new Set(), reuse = [];
+      for (const a of r.agents) { if (a.templateId) continue; const hit = (port.idle({ workspaceId, provider: a.provider, role: a.role, from: caller.terminalId }) ?? []).find((x) => !taken.has(x.id)); if (hit) { taken.add(hit.id); reuse.push(`${hit.id} (${hit.title || a.role})`); } }
+      if (reuse.length) return { error: `Já existe terminal parado da mesma IA e função neste workspace: ${reuse.join(', ')}. Envie a tarefa a ele com send_task em vez de abrir outro. Use open_agents só para o que não tiver pane parado do mesmo tipo.` };
+    }
     const o = { id: uid('open'), from: caller.terminalId, workspaceId, agents: r.agents, status: 'pending', at: clock(), createdAt: now(), decidedAt: null, decidedBy: null, note: null, code: null, opened: [] };
     list.push(o);
     const cut = clock() - 10 * 60_000; while (autoStamps.length && autoStamps[0] < cut) autoStamps.shift();

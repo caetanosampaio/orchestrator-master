@@ -404,7 +404,7 @@ test('PKCE completo: URL de início, nonce errado recusado sem derrubar o fluxo,
   // callback legítimo
   fake.codes.set('codigo-ok-1', { challenge, user: fake.addUser({ email: newEmail(), name: 'Gil Google', provider: 'google', avatar: 'https://img.exemplo.com/a.png' }) });
   const ok = await get(`${redirect.href}&code=codigo-ok-1`);
-  assert.equal(ok.status, 200); assert.match(ok.text, /Pronto, volte ao FORGE/); assert.ok(!ok.text.includes('codigo-ok-1'));
+  assert.equal(ok.status, 200); assert.match(ok.text, /Conta conectada/); assert.ok(!ok.text.includes('codigo-ok-1'));
   const s = auth.status();
   assert.equal(s.signedIn, true); assert.equal(s.pending, null); assert.equal(s.user.provider, 'google'); assert.equal(s.user.name, 'Gil Google'); assert.equal(s.user.avatar, 'https://img.exemplo.com/a.png');
   assert.ok(await until(() => spy.closed === 1)); assert.ok(await portClosed(spy.ports[0]), 'listener fechado');

@@ -249,8 +249,8 @@ export default function Login({ unavailable = null, onRetry, retrying = false, o
           <>
             <div className="lg-or" role="separator"><span>ou</span></div>
             <div className="lg-oauth">
-              <button type="button" className="lg-btn" onClick={() => startOAuth('google')} disabled={busy}><GoogleIcon /><span>Continuar com Google</span></button>
-              <button type="button" className="lg-btn" onClick={() => startOAuth('github')} disabled={busy}><GitHubIcon /><span>Continuar com GitHub</span></button>
+              <button type="button" className="lg-btn" onClick={() => startOAuth('google')} disabled={busy} aria-label="Continuar com Google"><GoogleIcon /><span>Google</span></button>
+              <button type="button" className="lg-btn" onClick={() => startOAuth('github')} disabled={busy} aria-label="Continuar com GitHub"><GitHubIcon /><span>GitHub</span></button>
             </div>
           </>
         )}
@@ -267,13 +267,28 @@ export default function Login({ unavailable = null, onRetry, retrying = false, o
     <div className="lg">
       <Embers />
       {mac && <div className="lg-drag" aria-hidden="true" />}
-      <div className="lg-wrap">
-        <main className="lg-card">
-          <div className="lg-brand"><span className="lg-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LOGO }} /><span className="lg-word">FORGE</span></div>
-          {body}
-          <p className="lg-sr" role="status" aria-live="polite">{live}</p>
-          {!unavailable && <Legal />}
-        </main>
+      <div className="lg-shell">
+        <aside className="lg-hero" aria-label="Sobre o FORGE">
+          <div className="lg-hero-brand"><span className="lg-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LOGO }} /><span className="lg-word">FORGE</span></div>
+          <div className="lg-hero-copy">
+            <p className="lg-kicker">Central de agentes de IA</p>
+            <h2 className="lg-hero-title">Uma forja para o seu time de IAs.</h2>
+            <p className="lg-hero-text">Ponha vários agentes para trabalhar em paralelo, cada um com o modelo certo para a tarefa, e acompanhe tudo em um só lugar.</p>
+            <ul className="lg-points">
+              <li><b>Terminais lado a lado</b><span>Cada agente no seu pane, com um maestro coordenando.</span></li>
+              <li><b>Modelo e esforço certos</b><span>A tabela do FORGE escolhe, para gastar menos sem perder qualidade.</span></li>
+              <li><b>Missões com revisão</b><span>Nada conclui sem passar pela sua decisão.</span></li>
+            </ul>
+          </div>
+        </aside>
+        <div className="lg-wrap">
+          <main className="lg-card">
+            <div className="lg-brand"><span className="lg-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LOGO }} /><span className="lg-word">FORGE</span></div>
+            {body}
+            <p className="lg-sr" role="status" aria-live="polite">{live}</p>
+            {!unavailable && <Legal />}
+          </main>
+        </div>
       </div>
     </div>
   );
