@@ -12,6 +12,7 @@
     "mac-env.cjs",
     "migrate-userdata.cjs",
     "lock-cleanup.cjs",
+    "vault-key.cjs",
     "log-rotate.cjs",
     "restart-policy.cjs",
     "menu.cjs",

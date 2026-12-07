@@ -53,8 +53,10 @@ import { consumeApiTokenFromEnv, createTokenGuard } from './session-token.js';
 import { createGithub, setupGithub, bundledGh } from './github.js';
 import { consumeServerEnv } from './dev-guard.js';
 import { createSelfUpdate, setupSelfUpdate } from './self-update.js';
+import { createAuth, setupAuth, consumeVaultKeyFromEnv } from './auth.js';
 
 const apiToken = consumeApiTokenFromEnv(); // M2: lido e REMOVIDO de process.env antes de qualquer processo filho existir (ver session-token.js)
+const authVaultKey = consumeVaultKeyFromEnv(); // cofre da sessão do login do FORGE: também removido do ambiente antes de qualquer filho (ver auth.js)
 
 // Costura de teste: só código em processo (nunca env, rede ou requisição) pode injetar sondas e CLIs simuladas.
 const testDeps = globalThis.__ORCH_TEST_DEPS__ ?? {};
@@ -310,6 +312,10 @@ app.get('/api/provider-activity', (req, res) => {
   try { res.set('Cache-Control', 'no-store').json(providerActivity.view({ days })); } catch { bad(res, 'Não foi possível ler a atividade de tokens.', 500); }
 });
 setupAccounts(app, { accounts, logins }); // GET/POST/PATCH/DELETE /api/accounts[/:id[/login...]]: leituras com token de sessão quando configurado
+// Login do FORGE (Supabase Auth, auth.js): sessão em <dados>/auth.json; o status (tem o e-mail) exige o token de sessão do app quando ele existe. Renova a sessão salva no boot.
+const forgeAuth = createAuth({ dataDir: store.dataDir, vaultKey: authVaultKey });
+setupAuth(app, { auth: forgeAuth, token: apiToken });
+void forgeAuth.boot();
 // Configurações > Atualização: o mesmo `npm run enviar`, com o repositório local que montou este pacote (self-update.js). Só com o token de sessão do app; nos testes o envio real é injetado (testDeps.selfUpdate).
 setupSelfUpdate(app, { updater: createSelfUpdate({ appRoot: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), dataDir: store.dataDir, enabled: () => !!apiToken, ...(testDeps.selfUpdate ?? (inTest ? { launch: async () => ({ ok: false, error: 'Envio desligado nos testes.' }) } : {})) }) });
 // Git e GitHub (github.js): conta conectada pelo GitHub CLI; os terminais herdam o login e o PATH deste servidor.

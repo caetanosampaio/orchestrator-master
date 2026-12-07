@@ -28,3 +28,14 @@ export const nav = {
   activateGeneral: (workspaceId) => api.post(`/api/workspaces/${workspaceId}/topic/general`),
   activateTopic: (id) => api.post(`/api/topics/${id}/activate`),
 };
+
+/** Login do FORGE (Supabase Auth no servidor). Erros chegam como Error com .message (PT-BR) e .status. */
+export const auth = {
+  status: () => api.get('/api/auth/status'),
+  signUp: ({ email, password, name }) => api.post('/api/auth/sign-up', { email, password, name }),
+  signIn: ({ email, password }) => api.post('/api/auth/sign-in', { email, password }),
+  oauthStart: (provider) => api.post('/api/auth/oauth/start', { provider }),
+  oauthCancel: () => api.post('/api/auth/oauth/cancel'),
+  reset: (email) => api.post('/api/auth/reset', { email }),
+  signOut: () => api.post('/api/auth/sign-out'),
+};

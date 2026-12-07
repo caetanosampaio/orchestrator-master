@@ -48,3 +48,7 @@ data/history/
 CLAUDE.md
 data/loadouts/
 /*.png
+
+# Sessao do login do FORGE (refresh token): nunca vai ao Git
+data/auth.json
+data/auth.json.*

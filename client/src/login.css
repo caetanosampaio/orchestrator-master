@@ -1,0 +1,128 @@
+/* Tela de login do FORGE (pages/Login.jsx): cartão central sobre a forja à noite (canvas de brasas, login-embers.js) com vinheta.
+   Tudo por token do tema (forge.css + themes.css); as --lg-* abaixo são só apelidos que o canvas lê. Minimalista como o app: Inter no texto, mono só na marca.
+   Animações param com "Animações reduzidas" (html[data-motion="reduced"]) e prefers-reduced-motion; o canvas cuida do próprio quadro estático. */
+
+.lg, .lg-boot {
+  --lg-bg: var(--surface, #1c1c1c);
+  --lg-ember: var(--st-wait, #f08c3a);      /* brasa: o laranja de "aguardando" de cada tema */
+  --lg-ember-hot: var(--st-work, #e3b341);  /* miolo quente da brasa recém-nascida */
+  --lg-glow: var(--st-wait, #f08c3a);       /* a boca da fornalha */
+  --lg-vignette: rgb(0 0 0 / .62);
+  --lg-card: var(--card, #222222);
+  --lg-field-line: rgb(var(--tint, 255 255 255) / .36); /* contorno dos campos com ≥ 3:1 sobre o cartão */
+}
+/* temas claros: vinheta na tinta do tema (preto sobre papel ficaria sujo) e contorno mais forte para manter 3:1 */
+:root:is([data-theme="marfim"], [data-theme="pergaminho"]) :is(.lg, .lg-boot) { --lg-vignette: rgb(var(--tint) / .2); --lg-field-line: rgb(var(--tint) / .52); }
+
+/* enquanto o portão consulta /api/auth/status: só o fundo do tema, sem piscar o app */
+.lg-boot { position: fixed; inset: 0; background: var(--lg-bg); }
+
+.lg { position: fixed; inset: 0; z-index: 80; overflow-x: hidden; overflow-y: auto; background: var(--lg-bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+.lg-scene { position: fixed; inset: 0; z-index: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.lg::before { content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse 120% 95% at 50% 42%, transparent 42%, var(--lg-vignette) 100%); }
+.lg-drag { position: fixed; top: 0; left: 0; right: 0; z-index: 3; height: 28px; -webkit-app-region: drag; } /* macOS: a janela não tem barra nativa */
+.lg-wrap { position: relative; z-index: 2; display: flex; flex-direction: column; box-sizing: border-box; min-height: 100%; padding: 40px 16px; }
+
+/* o cartão: margin auto centra e, em janela baixa, deixa rolar a partir do topo (sem cortar) */
+.lg-card {
+  position: relative; box-sizing: border-box; width: 100%; max-width: 400px; margin: auto; padding: 30px 28px 20px;
+  border-radius: 14px; background: var(--lg-card); background: color-mix(in srgb, var(--lg-card) 94%, transparent);
+  box-shadow: var(--shadow-pop, 0 24px 60px -10px rgb(0 0 0 / .75)), 0 0 0 1px var(--line-strong, rgb(255 255 255 / .12));
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  animation: lg-in var(--dur-scene, .48s) var(--ease, ease) both;
+}
+@keyframes lg-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.lg-brand { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 18px; color: var(--strong); }
+.lg-logo { display: grid; width: 52px; height: 52px; }
+.lg-logo svg { width: 100%; height: 100%; }
+.lg-word { padding-left: .32em; color: var(--dim); font: 600 11px/1 var(--mono); letter-spacing: .32em; }
+
+.lg-title { margin: 0; color: var(--strong); font: 600 20px/1.3 var(--sans); letter-spacing: -.012em; text-align: center; }
+.lg-title:focus:not(:focus-visible) { outline: none; } /* recebe o foco por código (painéis): só o teclado mostra o contorno */
+.lg-lead { margin: 6px 0 0; color: var(--dim); font-size: 13.5px; line-height: 1.55; text-align: center; overflow-wrap: anywhere; }
+.lg-em { color: var(--strong); font-weight: 600; overflow-wrap: anywhere; }
+.lg-note { margin: 10px 0 0; color: var(--dim); font-size: 12.5px; text-align: center; }
+.lg-note a, .lg-legal a { color: var(--strong); text-decoration: underline; text-decoration-color: rgb(var(--tint) / .45); text-underline-offset: 3px; }
+
+.lg-alert { display: flex; align-items: flex-start; gap: 8px; box-sizing: border-box; width: 100%; margin: 16px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--err-bg, rgb(239 95 95 / .12)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger-text, #f27b7b) 38%, transparent); color: var(--danger-text, #f27b7b); font-size: 13px; line-height: 1.45; text-align: left; overflow-wrap: anywhere; }
+.lg-alert svg { flex: none; margin-top: 1px; }
+.lg-alert b { font-weight: 650; }
+
+/* formulário */
+.lg-form { display: flex; flex-direction: column; gap: 14px; margin-top: 20px; }
+.lg-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lg-field label { color: var(--strong); font: 500 13px/1.3 var(--sans); }
+.lg .lg-input {
+  display: block; box-sizing: border-box; width: 100%; height: 42px; margin: 0; padding: 0 12px;
+  border: 1px solid var(--lg-field-line); border-radius: 8px; background: var(--field, #181818); box-shadow: none;
+  color: var(--strong); font: 400 14px/1.2 var(--sans); letter-spacing: 0; transition: border-color var(--dur-1, .12s) ease;
+}
+.lg .lg-input::placeholder { color: var(--dim); opacity: 1; }
+.lg .lg-input:hover { border-color: rgb(var(--tint) / .55); }
+.lg .lg-input:focus { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--lg-field-line); box-shadow: none; }
+.lg .lg-input[aria-invalid="true"] { border-color: var(--danger-text, #f27b7b); }
+.lg .lg-input:-webkit-autofill { -webkit-text-fill-color: var(--strong); caret-color: var(--strong); box-shadow: inset 0 0 0 40px var(--field, #181818); } /* o autopreenchimento não pinta o campo de amarelo/azul */
+.lg-pw { position: relative; }
+.lg .lg-pw .lg-input { padding-right: 46px; }
+.lg-eye { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--dim); cursor: pointer; transition: var(--t-color); }
+.lg-eye:hover { background: rgb(var(--tint) / .08); color: var(--strong); }
+.lg-eye:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.lg-ferr { margin: 0; color: var(--danger-text, #f27b7b); font-size: 12.5px; line-height: 1.4; }
+.lg-rules { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; color: var(--dim); font-size: 12.5px; line-height: 1.45; }
+.lg-rules li { display: flex; gap: 6px; }
+.lg-rules li > span[aria-hidden] { flex: none; width: 12px; text-align: center; }
+.lg-rules li.ok { color: var(--ok-text, #6fd29b); }
+
+/* botões */
+.lg-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 42px; margin: 0; padding: 0 16px;
+  border: 1px solid var(--line-strong, rgb(255 255 255 / .12)); border-radius: 8px; background: var(--btn, var(--raise)); color: var(--strong);
+  font: 550 14px/1.2 var(--sans); letter-spacing: 0; text-align: center; cursor: pointer; transition: var(--t-color);
+}
+.lg-btn:hover:not(:disabled, [aria-disabled="true"]) { background: var(--btn-hover, var(--raise2)); }
+.lg-btn:active:not(:disabled, [aria-disabled="true"]) { transform: translateY(1px); }
+.lg-btn.primary { border-color: transparent; background: var(--bone); color: var(--ink); }
+.lg-btn.primary:hover:not(:disabled, [aria-disabled="true"]) { background: var(--bone-hover); }
+.lg-btn:is(:disabled, [aria-disabled="true"]) { cursor: default; opacity: .72; }
+.lg-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.lg-btn svg { flex: none; }
+.lg-card > .lg-btn { margin-top: 18px; } /* "Tentar de novo" do aviso de indisponível: respiro abaixo do texto */
+
+.lg-or { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: var(--dim); font: 500 11.5px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+.lg-or::before, .lg-or::after { content: ''; flex: 1; height: 1px; background: var(--line-strong, rgb(255 255 255 / .12)); }
+.lg-oauth { display: flex; flex-direction: column; gap: 10px; }
+
+.lg-switch { margin: 20px 0 0; color: var(--dim); font-size: 13.5px; text-align: center; }
+.lg-link { display: inline; margin: 0; padding: 2px; border: 0; border-radius: 4px; background: none; color: var(--strong); font: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: rgb(var(--tint) / .45); text-underline-offset: 3px; cursor: pointer; }
+.lg-link:hover:not(:disabled) { text-decoration-color: currentColor; }
+.lg-link:disabled { cursor: default; opacity: .72; }
+.lg-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.lg-forgot { align-self: flex-end; font-size: 13px; font-weight: 500; } /* depois de .lg-link: vence sem !important */
+
+.lg-legal { margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line, rgb(255 255 255 / .07)); color: var(--dim); font-size: 12px; line-height: 1.5; text-align: center; }
+
+/* painéis: confirmação, aguardando o navegador, falha */
+.lg-panel { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.lg-panel-ico { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 14px; border-radius: 50%; background: rgb(var(--tint) / .07); color: var(--strong); }
+.lg-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 20px; }
+.lg-spin { display: block; box-sizing: border-box; width: 22px; height: 22px; border: 2px solid rgb(var(--tint) / .18); border-top-color: var(--lg-ember-hot); border-radius: 50%; animation: lg-spin .9s linear infinite; }
+@keyframes lg-spin { to { transform: rotate(360deg); } }
+
+.lg-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* telas estreitas (≈ 320–390 px) e janelas baixas */
+@media (max-width: 400px) {
+  .lg-wrap { padding: 20px 10px; }
+  .lg-card { padding: 24px 18px 16px; border-radius: 12px; }
+  .lg-title { font-size: 19px; }
+}
+@media (max-height: 640px) {
+  .lg-wrap { padding-top: 16px; padding-bottom: 16px; }
+  .lg-brand { margin-bottom: 12px; }
+  .lg-logo { width: 40px; height: 40px; }
+}
+
+/* menos movimento: nada se mexe (o canvas já desenha um quadro fixo) */
+html[data-motion="reduced"] :is(.lg-card, .lg-spin), html[data-motion="reduced"] .lg-btn:active { animation: none !important; transform: none !important; }
+@media (prefers-reduced-motion: reduce) { .lg-card, .lg-spin { animation: none !important; } .lg-btn:active { transform: none !important; } }

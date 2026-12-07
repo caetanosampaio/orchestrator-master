@@ -7,13 +7,22 @@ import { FONT_RANGE } from '../../prefs.js';
 import { THEMES } from '../../themes.js';
 import { Btn, Icon } from '../ui.jsx';
 import { Row, Switch, Card, Segmented } from './SettingsUi.jsx';
+import { useAuth, displayName } from '../../auth-view.js';
 
 // Seções do grupo "App e computador" (o histórico de sessões saiu daqui: abre pelo botão Sessões, na barra lateral do Cockpit): preferências locais da interface. Só opções que existem de verdade.
 
 export function ProfileSection() {
   const [prefs, setPref] = usePrefs();
+  const { user, signOut } = useAuth();
+  const [leaving, setLeaving] = React.useState(false), [leaveError, setLeaveError] = React.useState('');
+  const leave = async () => { setLeaving(true); setLeaveError(''); try { await signOut(); } catch (e) { setLeaveError(e?.message || 'Não foi possível sair agora. Tente de novo.'); setLeaving(false); } }; // saindo com sucesso, o portão troca a tela e este componente desmonta
   return (
     <Card>
+      {user && (
+        <Row title="Conta do FORGE" hint={leaveError || `Conectado como ${user.email || displayName(user)}. Sair leva de volta à tela de entrada; seus workspaces e as contas das IAs continuam neste computador.`}>
+          <button type="button" className="btn" onClick={leave} disabled={leaving}>{leaving ? 'Saindo...' : 'Sair da conta'}</button>
+        </Row>
+      )}
       <Row title="Nome exibido" hint="Aparece no rodapé da barra lateral e no cartão de perfil.">
         <input value={prefs.name} onChange={(e) => setPref('name', e.target.value)} maxLength={40} placeholder="Seu nome" data-autofocus="" aria-label="Nome exibido" />
       </Row>

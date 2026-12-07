@@ -11,7 +11,9 @@ import WorkspaceDialog from './components/WorkspaceDialog.jsx';
 import SessionsDialog from './components/SessionsDialog.jsx';
 import { useStore } from './store.jsx';
 import { startSmith, useSmithLive } from './use-smith.js';
-import { nav } from './api.js';
+import { nav, auth } from './api.js';
+import Login from './pages/Login.jsx';
+import { AuthContext, SESSION_CHECK_MS, gateView, nextGateState, normalizeStatus } from './auth-view.js';
 import { useFlows } from './use-flows.js';
 import { createTerminalStream } from './terminal-stream.js';
 import { flowTerminalIds } from './flow-terminals.js';
@@ -37,7 +39,64 @@ function useNarrow() {
   return v;
 }
 
+/**
+ * Portão do login: consulta GET /api/auth/status ao montar. `refresh()` relê e devolve o status normalizado (ou null se falhou).
+ * Logado, confere de novo de tempos em tempos e ao voltar à janela: um `signedIn:false` do servidor (sessão revogada) volta ao login;
+ * falha de rede momentânea não derruba quem já está dentro (nextGateState).
+ */
+function useAuthGate() {
+  const [g, setG] = useState({ status: null, failed: false, loading: true });
+  const seq = useRef(0);
+  const refresh = useCallback(async (opts) => {
+    const n = ++seq.current; // só a resposta da consulta mais recente vale
+    if (opts?.quiet !== true) setG((p) => (p.loading ? p : { ...p, loading: true })); // a consulta em segundo plano (30 s, foco) não re-renderiza o app só para marcar 'carregando'
+    try {
+      const s = await auth.status();
+      if (n === seq.current) setG((p) => ({ ...nextGateState(p, { status: s }), loading: false }));
+      return normalizeStatus(s);
+    } catch (error) {
+      if (n === seq.current) setG((p) => ({ ...nextGateState(p, { error }), loading: false }));
+      return null;
+    }
+  }, []);
+  useEffect(() => { refresh(); }, [refresh]);
+  const view = gateView(g);
+  useEffect(() => {
+    if (view !== 'signedIn') return undefined;
+    const check = () => { if (!document.hidden) refresh({ quiet: true }); };
+    const t = setInterval(check, SESSION_CHECK_MS);
+    document.addEventListener('visibilitychange', check); window.addEventListener('focus', check);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', check); window.removeEventListener('focus', check); };
+  }, [view, refresh]);
+  return { ...g, view, refresh };
+}
+
+/**
+ * O app EXIGE login: sem sessão só a tela de login aparece, e o resto do app (polling de missões, terminais, ferreiro) nem monta.
+ * Login indisponível (não configurado ou servidor fora) = a mesma tela com o aviso e "Tentar de novo"; o app continua bloqueado.
+ */
 export default function App() {
+  const gate = useAuthGate();
+  const [prefs] = usePrefs();
+  // "Animações reduzidas" também vale na tela de login (o app logado repete isto, sem mudança de comportamento)
+  useEffect(() => { document.documentElement.dataset.motion = prefs.motion; }, [prefs.motion]);
+  const { refresh } = gate;
+  const signOut = useCallback(async () => { try { await auth.signOut(); } finally { await refresh(); } }, [refresh]); // o erro do "sair" sobe para quem chamou, depois de reler o status
+  const user = gate.view === 'signedIn' ? normalizeStatus(gate.status).user : null;
+  const ctx = useMemo(() => ({ user, signOut, refresh }), [user?.id, user?.email, user?.name, user?.avatar, user?.provider, signOut, refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const app = useMemo(() => <ForgeApp />, []); // o app logado não tem props: as consultas do portão (a cada 30 s e no foco) não o re-renderizam
+  if (gate.view === 'loading') return <div className="lg-boot" role="status" aria-label="Carregando o FORGE" />;
+  if (gate.view === 'unavailable') {
+    const s = gate.status ? normalizeStatus(gate.status) : null;
+    const detail = s && !s.configured ? 'O serviço de contas ainda não está configurado nesta instalação.' : 'Não foi possível falar com o serviço de login.';
+    return <Login unavailable={{ detail }} onRetry={refresh} retrying={gate.loading} />;
+  }
+  if (gate.view === 'signedOut') return <Login onSignedIn={refresh} />;
+  return <AuthContext.Provider value={ctx}>{app}</AuthContext.Provider>;
+}
+
+function ForgeApp() {
   const [navOpen, setNavOpen] = useState(false);
   // conveniências por navegador (o servidor não precisa saber): painel Live aberto e barra lateral recolhida
   const [liveOpen, setLiveOpen] = useState(() => { try { return localStorage.getItem('forge.live.open') !== '0'; } catch { return true; } });

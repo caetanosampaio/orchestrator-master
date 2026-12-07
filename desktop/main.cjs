@@ -3,7 +3,7 @@
 //   - o banco fica em %APPDATA%\FORGE\data (ORCH_DATA_DIR; na primeira execução os dados de %APPDATA%\AI Dev Orchestrator\data são COPIADOS para cá, ver migrate-userdata.cjs); nunca em uma pasta de código e nunca no `data\` do repositório;
 //   - o Node é o do pacote (resources\node\node.exe, com o npm ao lado: as verificações reais procuram o npm junto do node.exe);
 //   - o Claude Code continua sendo exigido no PATH da máquina (o orquestrador o executa, não o inclui).
-const { app, BrowserWindow, Menu, dialog, shell, session, clipboard, Tray, nativeImage, ipcMain, desktopCapturer, screen, globalShortcut, systemPreferences } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, session, clipboard, Tray, nativeImage, ipcMain, desktopCapturer, screen, globalShortcut, systemPreferences, safeStorage } = require('electron');
 const { randomBytes } = require('node:crypto');
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -12,6 +12,7 @@ const path = require('node:path');
 const { buildMacPath, macMenuTemplate } = require('./mac-env.cjs');
 const { migrateUserData } = require('./migrate-userdata.cjs');
 const { removeLockIfOwned } = require('./lock-cleanup.cjs');
+const { loadOrCreateVaultKey } = require('./vault-key.cjs');
 const { createLogWriter } = require('./log-rotate.cjs');
 const { createRestartPolicy, shouldFailRestart } = require('./restart-policy.cjs');
 const { buildMenuTemplate } = require('./menu.cjs');
@@ -110,6 +111,9 @@ function startServer() {
   fs.mkdirSync(DATA_DIR, { recursive: true }); fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true });
   if (!fs.existsSync(NODE_EXE)) throw new Error(`Node embutido não encontrado: ${NODE_EXE}`);
   const env = { ...process.env, PORT: String(port), ORCH_DATA_DIR: DATA_DIR, ORCH_API_TOKEN: API_TOKEN };
+  delete env.FORGE_VAULT_KEY; // nunca herdada de fora: só a chave do cofre do sistema (abaixo) vale
+  const vaultKey = loadOrCreateVaultKey({ dir: app.getPath('userData'), safeStorage }); // cifra a sessão do login em disco; sem cofre do sistema, null (o servidor grava em claro com 0600)
+  if (vaultKey) env.FORGE_VAULT_KEY = vaultKey;
   if (!IS_WIN) env.PATH = buildMacPath({ home: require('node:os').homedir(), pathEnv: env.PATH }); // app aberto pelo Finder não herda o PATH do shell (git do usuário na frente; claude/node do usuário no fim)
   delete env.ELECTRON_RUN_AS_NODE; delete env.NODE_OPTIONS; // o servidor roda no Node do pacote, nunca como Electron
   { // aberto de um terminal de outro FORGE (o DEV abre o normal, ou o contrário): nada que aponte para as pastas de dados dos outros (contas, arquivos de pane) nem credenciais de pane segue adiante
