@@ -138,11 +138,50 @@ const BACKGROUND_TAIL = 600;
 export const STATELESS_QUIET_MS = 4000; // IA sem estado do agente (Copilot, Cursor): silêncio exigido antes da 1ª tarefa de um terminal recém-aberto
 export const REPORT_RETRIES = Math.ceil(REPORT_MAX_WAIT_MS / REPORT_RETRY_MS);
 const READY_STATES = new Set(['idle', 'completed', 'error']);
+// Tarefas sobrevivem ao reinício do FORGE (db.maestroTasks): o terminal volta pela restauração do workspace com OUTRO id (o registro da sessão, ses_, é o mesmo), então a tarefa guarda os dois e é religada ao terminal
+// que voltar. Espera o terminal por RESTORE_GRACE_MS; tarefa entregue que não anda depois do reinício (o agente voltou parado) falha depois de INTERRUPTED_TTL_MS. Tarefa de missão (source) não entra: a missão tem a retomada própria.
+export const RESTORE_GRACE_MS = 15 * 60_000, INTERRUPTED_TTL_MS = 12 * 60 * 60_000;
+const TASK_STATUSES = new Set(['pending', 'delivered', 'done', 'failed', 'rejected', 'expired']), REC_ID_RE = /^ses_[0-9a-f]{8}$/, TASK_TYPE_RE = /^[A-Za-z0-9_-]{1,40}$/;
+export const RESTART_NOTE = 'O FORGE reiniciou com esta tarefa em andamento. O terminal voltou com a mesma conversa, mas o agente não continua sozinho: peça a ele que siga ou conclua (report_done), ou reenvie a tarefa.';
+export const RESTART_PENDING_NOTE = 'O FORGE reiniciou; a tarefa segue aguardando a sua aprovação (o envio automático, se havia, não será refeito).';
+export const RESTART_LOST_NOTE = 'O FORGE reiniciou e o terminal desta tarefa não voltou a tempo; reenvie a tarefa se ainda for necessária.';
+export const RESTART_IDLE_NOTE = 'A tarefa ficou sem andamento depois do reinício do FORGE; reenvie se ainda for necessária.';
+/** Tarefas gravadas no banco -> lista confiável: formato, ids e tamanhos conferidos, texto limpo de novo (o banco pode ter sido editado). O que não passa é descartado em silêncio. */
+export function restoreTasks(saved, { nowIso = new Date().toISOString() } = {}) {
+  if (!Array.isArray(saved)) return [];
+  const str = (v, n) => (typeof v === 'string' ? cleanLine(v.slice(0, n * 4), n) : ''); // só texto: um objeto no banco não pode derrubar o boot (String(obj) lança)
+  const out = [], iso = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null), tid = (v) => (typeof v === 'string' && TERM_ID_RE.test(v) ? v : null), rid = (v) => (typeof v === 'string' && REC_ID_RE.test(v) ? v : null);
+  for (const x of saved.slice(-MAX_TASKS)) {
+    try {
+    if (!x || typeof x !== 'object' || Array.isArray(x) || x.source || typeof x.id !== 'string' || !TASK_ID_RE.test(x.id) || !TASK_STATUSES.has(x.status) || !tid(x.to)) continue;
+    if (out.some((o) => o.id === x.id)) continue;
+    const text = str(x.text, MAX_TASK_TEXT); if (!text) continue;
+    const hint = str(x.hint, 1500), summary = str(x.summary, MAX_SUMMARY + 40), note = str(x.note, 600);
+    const t = {
+      id: x.id, from: tid(x.from), to: x.to, workspaceId: typeof x.workspaceId === 'string' ? x.workspaceId.slice(0, 80) : null, fromRecordId: rid(x.fromRecordId), toRecordId: rid(x.toRecordId),
+      toRole: str(x.toRole, 30), toTitle: str(x.toTitle, 80), text, taskType: typeof x.taskType === 'string' && TASK_TYPE_RE.test(x.taskType) ? x.taskType : null, hint: hint ? ` ${hint}` : '',
+      status: x.status, createdAt: iso(x.createdAt) ?? nowIso, decidedAt: iso(x.decidedAt), decidedBy: str(x.decidedBy, 20) || null, doneAt: iso(x.doneAt), summary: summary || null, note: note || null,
+    };
+    if (JOIN_ROLE_IDS.includes(x.join)) t.join = x.join;
+    if (x.auto === true) t.auto = true;
+    if (typeof x.noticePending === 'boolean') t.noticePending = false; // o aviso ao Maestro não é refeito: o resultado segue em list_tasks
+    // pendente (inclusive a aberta por open_agents, cujo envio automático dependia de um temporizador que se perdeu): segue esperando a aprovação do usuário
+    if (t.status === 'pending') t.note = RESTART_PENDING_NOTE;
+    out.push(t);
+    } catch { /* item ilegível: descartado */ }
+  }
+  return out;
+}
 
-export function createMaestro({ getTerminals, harness = null, mcpDir, url, serverName = SERVER_NAME, lockDir = restrictDir, now = store.now, uid = store.uid, setTimer = setTimeout, autonomous: initialAutonomous = false, autoPerMinute = AUTO_PER_MINUTE, watchTimer = setTimeout, watchMs = WATCH_MS, submitDelayMs = null, confirmMs = CONFIRM_MS, reportRetryMs = REPORT_RETRY_MS } = {}) {
+export function createMaestro({ getTerminals, harness = null, mcpDir, url, serverName = SERVER_NAME, lockDir = restrictDir, now = store.now, uid = store.uid, setTimer = setTimeout, autonomous: initialAutonomous = false, autoPerMinute = AUTO_PER_MINUTE, watchTimer = setTimeout, watchMs = WATCH_MS, submitDelayMs = null, confirmMs = CONFIRM_MS, reportRetryMs = REPORT_RETRY_MS, saved = null, persistTasks = null, restoreGraceMs = RESTORE_GRACE_MS, interruptedTtlMs = INTERRUPTED_TTL_MS } = {}) {
   const byHash = new Map();   // sha256(token) -> { terminalId, role }
   const byTerminal = new Map(); // terminalId -> { hash, file }
-  const tasks = [];           // mais antigas primeiro
+  const tasks = restoreTasks(saved, { nowIso: now() }); // mais antigas primeiro; as de antes de um reinício voltam daqui (ver RESTORE_GRACE_MS)
+  const restoreDeadline = Date.now() + restoreGraceMs;
+  for (const t of tasks) { // religadas ao terminal que voltar (remapRestored); a entregue fica "interrompida": o agente não segue sozinho
+    t.restored = true; t.restoredAt = Date.now();
+    if (t.status === 'delivered') { t.interrupted = true; t.sawRunning = false; t.watchSince = now(); t.note = RESTART_NOTE; }
+  }
   const sending = new Set();  // panes com uma entrega em curso (texto já digitado, Enter ainda não enviado): evita duas tarefas coladas na mesma linha
   const maxReportTries = Math.ceil(REPORT_MAX_WAIT_MS / Math.max(1, reportRetryMs));
   let dirLocked = false, autonomous = initialAutonomous === true, watching = false;
@@ -182,15 +221,50 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
   const taskById = (id) => (typeof id === 'string' && TASK_ID_RE.test(id) ? tasks.find((t) => t.id === id) ?? null : null);
 
   /** Mantém a lista coerente sem temporizadores: pendentes velhos expiram; pendentes cujo destino acabou falham; só as últimas MAX_TASKS ficam. */
-  function sweep() {
-    const t0 = Date.parse(now()) || Date.now();
+  /** Tarefa de antes do reinício: acha o terminal que voltou com o mesmo registro de sessão e passa a apontar para ele (destino e remetente). Sem ninguém para religar, nada muda. */
+  function remapRestored() {
+    let list = null;
     for (const t of tasks) {
-      if (t.status === 'delivered' && paneOf(t.to)?.status !== 'running') { t.status = 'failed'; t.note = 'O terminal acabou antes de concluir a tarefa.'; t.noticePending = true; continue; }
+      if (t.restored !== true) continue;
+      let both = true;
+      for (const [k, rk] of [['to', 'toRecordId'], ['from', 'fromRecordId']]) {
+        const live = t[k] ? paneOf(t[k]) : null;
+        if (live?.status === 'running') { if (k === 'to') { t.toTitle = cleanLine(live.title, 80) || t.toTitle; t.toRole = live.role ?? t.toRole; t.workspaceId = wsOf(t.to) ?? t.workspaceId; } continue; } // já é um terminal vivo: o que a tela mostra vem dele, não do banco
+        if (!t[k]) continue;
+        if (!t[rk]) { both = both && k !== 'to'; continue; }
+        list ??= (() => { try { return terms().list?.() ?? []; } catch { return []; } })();
+        const p = list.find((x) => x?.recordId === t[rk] && x.status === 'running');
+        if (!p) { both = false; continue; }
+        t[k] = p.id;
+        if (k === 'to') { t.toTitle = cleanLine(p.title, 80) || t.toTitle; t.toRole = p.role ?? t.toRole; t.workspaceId = p.workspaceId ?? t.workspaceId; }
+      }
+      if (both) delete t.restored; // religada: acabou a espera
+    }
+  }
+  /** Grava as tarefas no banco (só se mudaram). Tarefa de missão não entra; os campos só de memória ficam de fora. Falha de gravação não derruba nada: vale o que está em memória. */
+  let savedJson = Array.isArray(saved) ? JSON.stringify(saved) : '[]'; // o que já está no banco: boot sem mudança não o regrava
+  function persist() {
+    if (typeof persistTasks !== 'function') return;
+    try {
+      const out = tasks.filter((t) => !t.source).slice(-MAX_TASKS).map(({ restored: _r, restoredAt: _a, ...t }) => t), json = JSON.stringify(out);
+      if (json === savedJson) return;
+      savedJson = json; persistTasks(out);
+    } catch { /* melhor esforço */ }
+  }
+  function sweep() {
+    remapRestored();
+    const t0 = Date.parse(now()) || Date.now(), waitingBack = Date.now() < restoreDeadline;
+    for (const t of tasks) {
+      if (t.restored === true && !waitingBack) delete t.restored; // acabou a espera do terminal voltar
+      const back = t.restored === true && paneOf(t.to)?.status !== 'running'; // ainda esperando o terminal voltar depois do reinício: não falha agora
+      if (t.status === 'delivered' && t.interrupted === true && t.sawRunning !== true && !back && Date.now() - (t.restoredAt ?? Date.now()) > interruptedTtlMs) { t.status = 'failed'; t.note = RESTART_IDLE_NOTE; t.noticePending = true; continue; }
+      if (t.status === 'delivered' && paneOf(t.to)?.status !== 'running') { if (back) continue; t.status = 'failed'; t.note = t.interrupted === true ? RESTART_LOST_NOTE : 'O terminal acabou antes de concluir a tarefa.'; t.noticePending = true; continue; }
       if (t.status !== 'pending') continue;
       if (t0 - Date.parse(t.createdAt) > PENDING_TTL_MS) { t.status = 'expired'; t.decidedAt = now(); t.note = t.note ? `Sem entrega em 10 minutos. Último motivo: ${t.note}` : 'Sem decisão em 10 minutos.'; } // o autônomo deixa o motivo da espera em `note` (ex.: terminal trabalhando): não diz que faltou decisão
-      else if (paneOf(t.to)?.status !== 'running') { t.status = 'failed'; t.decidedAt = now(); t.note = 'O terminal de destino foi encerrado.'; }
+      else if (paneOf(t.to)?.status !== 'running') { if (back) continue; t.status = 'failed'; t.decidedAt = now(); t.note = 'O terminal de destino foi encerrado.'; }
     }
     while (tasks.length > MAX_TASKS) { const i = tasks.findIndex((t) => t.status !== 'pending' && t.status !== 'delivered'); tasks.splice(i < 0 ? 0 : i, 1); }
+    persist();
   }
 
   /** Depois do Enter: sem reação do agente (estado pronto e sem mudança desde o Enter), repete o Enter. Sem sinal de estado (agent nulo) ou com o agente ocupado, não há como confirmar e nada é repetido. */
@@ -308,7 +382,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
       if (t.noticePending) { t.noticePending = false; try { notifyMaestro(t); } catch { /* o resultado segue em list_tasks */ } continue; }
       if (t.status !== 'delivered') continue;
       const pane = paneOf(t.to); if (!pane || pane.status !== 'running') continue;
-      const since = Date.parse(t.decidedAt), st = pane.agent, outAt = Date.parse(pane.lastOutputAt);
+      const since = Date.parse(t.watchSince ?? t.decidedAt), st = pane.agent, outAt = Date.parse(pane.lastOutputAt);
       let finished = false;
       if (st?.state) {
         const at = Date.parse(st.at);
@@ -322,7 +396,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
         finished = t.sawRunning === true && idle && at >= since && t0 - at >= AUTO_REPORT_GRACE_MS && !(t0 - outAt < QUIET_MS);
       } else {
         if (t.askedAt && outAt > t.askedAt) { t.note = null; t.askedAt = null; } // voltou a imprimir depois da pergunta: já não está parado esperando
-        finished = outAt >= since && t0 - outAt >= AUTO_REPORT_QUIET_MS; // sem sinal de estado: só o silêncio longo depois de ter trabalhado...
+        finished = !(t.interrupted === true && t.sawRunning !== true) && outAt >= since && t0 - outAt >= AUTO_REPORT_QUIET_MS; // interrompida pelo reinício: o banner da retomada e o silêncio depois dele não são trabalho // sem sinal de estado: só o silêncio longo depois de ter trabalhado...
         if (finished) { // ...e nunca parado numa pergunta ao usuário (permissão, menu): aí ele não acabou, está esperando você
           let out = ''; try { out = terms().readOutput?.(t.to, TRUST_TAIL * 2) ?? ''; } catch { /* sem a tela: vale o silêncio */ }
           if (askingUser(out)) { t.note = 'O agente parou esperando você responder a uma pergunta no terminal dele (por exemplo, uma permissão).'; t.askedAt = outAt; continue; }
@@ -338,7 +412,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
   function watch() {
     if (watching) return; watching = true;
     const step = () => {
-      try { sweep(); checkDelivered(); } catch { /* o vigia nunca derruba o servidor */ }
+      try { sweep(); checkDelivered(); persist(); } catch { /* o vigia nunca derruba o servidor */ }
       if (tasks.some((t) => t.status === 'delivered' || t.noticePending)) watchTimer(step, watchMs).unref?.(); else watching = false;
     };
     watchTimer(step, watchMs).unref?.();
@@ -404,6 +478,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
   const CONNECT_GRACE_MS = 90_000; // missão: pane recém-aberto ainda conectando conta como "não pronto" (tenta de novo); passou disso, falha com a explicação
   /** O Assistente só alcança o próprio workspace; o Maestro segue como sempre. */
   const wsOf = (id) => terms().get?.(id)?.workspaceId ?? null; // o peek (leve) não traz o workspace
+  const recOf = (id) => (typeof id === 'string' ? terms().get?.(id)?.recordId ?? null : null); // o registro da sessão (ses_) sobrevive ao reinício; o id do terminal não
   // Maestro e Assistente só alcançam o PRÓPRIO workspace: panes de outro projeto (outro cliente) não aparecem em list_panes, não têm a saída lida e não recebem tarefa. Sem workspace conhecido (terminal
   // do chamador já encerrado) não se alcança nada: falha fechada.
   const inReach = (c, p) => { const w = wsOf(c.terminalId); return !!w && wsOf(p.id) === w; };
@@ -429,7 +504,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     // Cortar em silêncio entregaria uma instrução incompleta ao agente e o maestro acharia que foi tudo: acima do limite a tarefa é RECUSADA, com a saída explicada.
     if (text.length > MAX_TASK_TEXT) return err(`A tarefa passa de ${MAX_TASK_TEXT} caracteres e NÃO foi enviada (seria cortada). Resuma em até ${MAX_TASK_TEXT} caracteres; para detalhes longos, grave-os num arquivo do workspace e cite o caminho na tarefa.`);
     if (tasks.filter((t) => t.status === 'pending' && t.from === caller.terminalId).length >= MAX_PENDING) return err(`Há ${MAX_PENDING} tarefas esperando aprovação; aguarde o usuário decidir.`);
-    const task = { id: uid('task'), from: caller.terminalId, to: to.id, workspaceId: wsOf(to.id), toRole: to.role, toTitle: to.title, text, taskType: route?.id ?? null, hint: route ? harness.hint(route, to) : '' /* `to`: o hint só cita /squad: das skills que o pane de destino tem */, status: 'pending', createdAt: now(), decidedAt: null, decidedBy: null, doneAt: null, summary: null, note: null };
+    const task = { id: uid('task'), from: caller.terminalId, to: to.id, workspaceId: wsOf(to.id), fromRecordId: recOf(caller.terminalId), toRecordId: recOf(to.id), toRole: to.role, toTitle: to.title, text, taskType: route?.id ?? null, hint: route ? harness.hint(route, to) : '' /* `to`: o hint só cita /squad: das skills que o pane de destino tem */, status: 'pending', createdAt: now(), decidedAt: null, decidedBy: null, doneAt: null, summary: null, note: null };
     if (join) task.join = join;
     tasks.push(task);
     // entrar no time SEMPRE espera o usuário, mesmo no autônomo: é o terminal dele, com a conversa e as permissões dele
@@ -500,8 +575,8 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     open_agents: (c, a) => { const r = coordinatesRole(c.role) ? openings.request(c, a) : { error: 'Só um terminal livre, a conversa do chat ou o Maestro pode abrir terminais. Este terminal tem uma função de time: diga ao usuário para pedir a um terminal livre, ao Maestro, ou abrir pelo menu do workspace.' }; return r.error ? err(r.error) : ok(r.text); },
     report_done: (c, a) => {
       sweep(); const t = taskById(a?.task_id);
-      // mesma resposta para "não existe" e "é de outro pane" (não revela ids). As tarefas só vivem em memória: um reinício do FORGE as apaga, e o agente precisa saber o que fazer em vez de insistir.
-      if (!t || t.to !== c.terminalId) return err('Tarefa não encontrada para este pane. Se o FORGE foi reiniciado, as tarefas em andamento foram perdidas: não repita o report_done; escreva o resultado aqui no terminal para o usuário.');
+      // mesma resposta para "não existe" e "é de outro pane" (não revela ids). A tarefa sobrevive ao reinício (db.maestroTasks), mas pode ter falhado se o terminal voltou fora do prazo ou ter saído da lista; o agente precisa saber o que fazer em vez de insistir.
+      if (!t || t.to !== c.terminalId) return err('Tarefa não encontrada para este pane. Se ela não está em list_tasks, o terminal pode ter voltado de um reinício depois do prazo ou a tarefa já saiu da lista: não repita o report_done; escreva o resultado aqui no terminal para o usuário.');
       const replaceAuto = t.status === 'done' && t.auto === true; // o agente lembrou depois do relatório automático: o resumo dele vale mais
       if (t.status !== 'delivered' && !replaceAuto) return err(`A tarefa está em "${t.status}"; só tarefas entregues podem ser concluídas.`);
       const full = cleanLine(a?.summary, MAX_SUMMARY + 1); if (!full) return err('Informe um resumo curto.');
@@ -555,8 +630,8 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
   // Tarefa de um terminal aberto por open_agents: já autorizada (o usuário aprovou o pedido com o texto dela, ou ligou o autônomo); espera o agente abrir e ficar livre, pelas mesmas regras de digitação de sempre.
   function addOpenedTask({ from, to, text, by, taskType = null }) {
     const route = taskType ? harness?.route?.(taskType) ?? null : null; // a linha da tabela: o tipo, as skills e o agente vão junto da tarefa, como no send_task
-    const task = { id: uid('task'), from, to: to.id, workspaceId: wsOf(to.id), toRole: to.role, toTitle: to.title, text, taskType: route?.id ?? null, hint: route ? harness.hint(route, to) : '', status: 'pending', createdAt: now(), decidedAt: null, decidedBy: null, doneAt: null, summary: null, note: 'O terminal está abrindo; a tarefa vai sozinha.', authorized: true };
-    tasks.push(task);
+    const task = { id: uid('task'), from, to: to.id, workspaceId: wsOf(to.id), fromRecordId: recOf(from), toRecordId: recOf(to.id), toRole: to.role, toTitle: to.title, text, taskType: route?.id ?? null, hint: route ? harness.hint(route, to) : '', status: 'pending', createdAt: now(), decidedAt: null, decidedBy: null, doneAt: null, summary: null, note: 'O terminal está abrindo; a tarefa vai sozinha.', authorized: true };
+    tasks.push(task); persist();
     let tries = 0;
     const step = () => {
       try {
@@ -569,6 +644,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
         task.note = `A tarefa vai sozinha quando o terminal estiver pronto (agora: ${why ?? 'ocupado'}).`; // o painel mostra por que ainda não foi
         if (++tries >= DELIVER_TRIES) { task.authorized = false; task.note = `A tarefa não foi entregue sozinha (${why ?? 'terminal ocupado'}): confira o terminal e aprove o envio.`; return; }
       } catch { if (++tries >= DELIVER_TRIES) return; }
+      persist();
       setTimer(step, reportRetryMs).unref?.();
     };
     setTimer(step, reportRetryMs).unref?.();
@@ -599,7 +675,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
         // papel errado entre planejador e os demais: erro da ferramenta (como as do maestro chamadas por outro pane, que respondem nos próprios handlers)
         if (caller.role === 'planner' && !PLANNER_ONLY.includes(name)) return reply(err('O planejador de missões só usa mission_options e propose_mission.'));
         if (caller.role !== 'planner' && PLANNER_ONLY.includes(name)) return reply(err('Só o planejador de missões usa esta ferramenta.'));
-        try { return reply(h(caller, msg.params?.arguments && typeof msg.params.arguments === 'object' ? msg.params.arguments : {})); } catch { return reply(err('Erro interno ao executar a ferramenta.')); }
+        try { return reply(h(caller, msg.params?.arguments && typeof msg.params.arguments === 'object' ? msg.params.arguments : {})); } catch { return reply(err('Erro interno ao executar a ferramenta.')); } finally { persist(); }
       }
       default: return fault(-32601, 'Método não suportado.');
     }
@@ -611,7 +687,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
   function decide(id, approve) {
     sweep(); const t = taskById(id); if (!t) return { ok: false, status: 404, error: 'Tarefa não encontrada.' };
     if (t.status !== 'pending') return { ok: false, status: 409, error: `A tarefa já está em "${t.status}".` };
-    if (!approve) { t.status = 'rejected'; t.decidedAt = now(); t.decidedBy = 'user'; return { ok: true, status: 200 }; }
+    if (!approve) { t.status = 'rejected'; t.decidedAt = now(); t.decidedBy = 'user'; persist(); return { ok: true, status: 200 }; }
     let joinedNow = false;
     if (t.join) {
       const target = paneOf(t.to);
@@ -620,7 +696,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
       if (target?.role === 'assistant') { const j = terms().setTeamRole(t.to, t.join); if (!j.ok) return { ok: false, status: 409, error: j.error }; joinedNow = true; }
       t.toRole = paneOf(t.to)?.role ?? t.join;
     }
-    const r = deliver(t, 'user');
+    const r = deliver(t, 'user'); persist();
     if (!r.ok && joinedNow) { try { terms().setTeamRole(t.to, null); } catch { /* segue no time; o usuário pode tentar de novo */ } } // a entrada só vale junto com a tarefa: sem entrega, volta a ser terminal livre
     return r.ok ? { ok: true, status: 200 } : { ok: false, status: 409, error: r.error };
   }
@@ -672,6 +748,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
       t.status = 'failed'; t.decidedAt = now(); t.note = 'O terminal saiu do time antes de concluir.';
     }
     if (tasks.some((t) => t.noticePending)) watch();
+    persist();
   }
   /** Entrada ou saída pelo botão: o(s) Maestro(s) do workspace ficam sabendo, se estiverem livres (senão veem em list_panes). */
   function announceTeam(terminalId) {
@@ -683,6 +760,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
       typeLine(s.id, m, `[FORGE, não é o usuário] O terminal ${cleanLine(pane.title, 60).replace(/[[]«»]/g, ' ')} (${terminalId}) ${what}. Não precisa responder.`);
     }
   }
+  if (tasks.some((t) => t.status === 'delivered')) watch();
   return { setRole, announceTeam, dropTasks, serverName, issue, revoke, authenticate, connected: (id) => seen.has(id), rpc, snapshot, setAutonomous, decide, isAutonomous: () => autonomous, dispatch, taskState, setPlanner, setOpener: openings.setPort, decideOpening: openings.decide, busyReason, typeUser };
 }
 

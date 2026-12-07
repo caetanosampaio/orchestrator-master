@@ -720,7 +720,7 @@ test('o Maestro só alcança o PRÓPRIO workspace: list_panes, read_pane_output,
 test('report_done de tarefa que não existe (ex.: o FORGE reiniciou) explica o que fazer, e a resposta é a mesma para tarefa de outro pane', () => {
   const w = world(); w.call(maestroOf(w), 'send_task', { pane_id: B2, task: 'de B2' }); const other = w.m.snapshot().tasks[0].id;
   const a = w.call(builderOf(w), 'report_done', { task_id: 'task_00000099', summary: 'ok' }), b = w.call(builderOf(w), 'report_done', { task_id: other, summary: 'ok' });
-  assert.equal(a.isError, true); assert.match(w.text(a), /reiniciado/); assert.equal(w.text(a), w.text(b), 'não revela se o id existe');
+  assert.equal(a.isError, true); assert.match(w.text(a), /reinício/); assert.equal(w.text(a), w.text(b), 'não revela se o id existe');
 });
 
 test('confirmação do envio: com uma pergunta ao usuário na tela (hook lento) o Enter NÃO é repetido', () => {
@@ -790,4 +790,95 @@ test('busyReason: terminal que ainda não imprimiu nada (lastOutputAt null) est�
   const w = world(); const ma = w.ft.panes.get(MA); ma.agent = IDLE;
   ma.lastOutputAt = null; assert.match(w.m.busyReason(MA, ma), /iniciando/);
   ma.lastOutputAt = '2026-11-03T11:00:00.000Z'; assert.equal(w.m.busyReason(MA, ma), null);
+});
+
+// ---- tarefas sobrevivem ao reinício do FORGE (db.maestroTasks) ----
+const NEWM = 'term_11111111', NEWB = 'term_22222222';
+/** "Reinício": o banco volta do disco (JSON), o Maestro é recriado e os terminais voltam com OUTROS ids e os mesmos registros de sessão. */
+function reboot(saved, over = {}, { comeBack = true } = {}) {
+  const w = world({ saved: JSON.parse(JSON.stringify(saved)), ...over }); w.ft.panes.clear();
+  if (comeBack) for (const [id, role, rec] of [[NEWM, 'maestro', 'ses_00000001'], [NEWB, 'builder', 'ses_00000002']]) w.ft.panes.set(id, { id, role, title: `${role}-novo`, status: 'running', workspaceId: 'ws_1', recordId: rec, usage: { total: 1 } });
+  return w;
+}
+function inFlight() { // uma tarefa entregue ao B1, gravada
+  const disk = []; const w = world({ persistTasks: (l) => { disk.length = 0; disk.push(...l); } });
+  w.ft.panes.get(MA).recordId = 'ses_00000001'; w.ft.panes.get(B1).recordId = 'ses_00000002';
+  w.call(maestroOf(w), 'send_task', { pane_id: B1, task: 'implemente x' }); const id = w.m.snapshot().tasks[0].id; assert.equal(w.m.decide(id, true).ok, true);
+  return { w, disk, id };
+}
+
+test('reinício: a tarefa em andamento é gravada e religada ao terminal que volta (mesmo registro de sessão, outro id); report_done funciona e o Maestro a vê', () => {
+  const { disk, id } = inFlight();
+  assert.equal(disk.length, 1); assert.deepEqual([disk[0].status, disk[0].toRecordId, disk[0].fromRecordId], ['delivered', 'ses_00000002', 'ses_00000001']); assert.ok(!('restored' in disk[0]) && !('restoredAt' in disk[0]), 'campos só de memória não vão ao banco');
+  const w2 = reboot(disk);
+  const t = w2.m.snapshot().tasks[0]; assert.equal(t.id, id); assert.equal(t.status, 'delivered', 'não foi apagada nem falhou'); assert.equal(t.to, NEWB, 'religada ao terminal novo'); assert.equal(t.from, NEWM); assert.equal(t.note, M.RESTART_NOTE);
+  assert.match(w2.text(w2.call(w2.as(NEWM, 'maestro'), 'list_tasks')), /implemente x/, 'o Maestro novo a enxerga');
+  assert.equal(w2.call(w2.as(NEWB, 'builder'), 'report_done', { task_id: id, summary: 'feito depois do reinício' }).isError, undefined);
+  assert.deepEqual([w2.m.taskState(id).status, w2.m.taskState(id).summary], ['done', 'feito depois do reinício']);
+  assert.equal(w2.watchers.length, 1, 'o vigia volta a rodar para a tarefa entregue');
+});
+
+test('reinício: terminal que ainda não voltou NÃO derruba a tarefa (espera o prazo, a pendente segue aguardando a decisão); passado o prazo a entregue falha com o motivo', () => {
+  const disk = [], w = world({ persistTasks: (l) => { disk.length = 0; disk.push(...l); } }); w.ft.panes.get(MA).recordId = 'ses_00000001'; w.ft.panes.get(B1).recordId = 'ses_00000002'; w.ft.panes.get(B2).recordId = 'ses_00000003';
+  w.call(maestroOf(w), 'send_task', { pane_id: B1, task: 'entregue' }); w.call(maestroOf(w), 'send_task', { pane_id: B2, task: 'ainda sem aprovar' });
+  assert.equal(w.m.decide(w.m.snapshot().tasks.find((x) => x.text === 'entregue').id, true).ok, true);
+  const wait = reboot(disk, {}, { comeBack: false }); assert.deepEqual(wait.m.snapshot().tasks.map((x) => x.status).sort(), ['delivered', 'pending'], 'sem os terminais: espera, não falha');
+  const late = reboot(disk, { restoreGraceMs: 0 }, { comeBack: false }), st = late.m.snapshot().tasks.map((x) => [x.status, x.note]).sort();
+  assert.deepEqual(st.map((x) => x[0]), ['failed', 'failed']); assert.ok(st.some((x) => x[1] === M.RESTART_LOST_NOTE), 'a entregue diz que o terminal não voltou a tempo');
+});
+
+test('reinício: entregue que o agente nunca retomou falha depois do prazo; a atividade conta só DEPOIS do reinício (e o relatório automático segue valendo)', () => {
+  const { disk, id } = inFlight();
+  const stuck = reboot(disk, { interruptedTtlMs: -1 }); assert.deepEqual([stuck.m.snapshot().tasks[0].status, stuck.m.snapshot().tasks[0].note], ['failed', 'A tarefa ficou sem andamento depois do reinício do FORGE; reenvie se ainda for necessária.']);
+  const w = reboot(disk); const b = w.ft.panes.get(NEWB); w.m.snapshot();
+  b.agent = { state: 'completed', at: '2020-01-01T00:00:00.000Z', event: 'Stop' }; w.tick(10_000); w.watchers.shift()?.(); assert.equal(w.m.snapshot().tasks[0].status, 'delivered', 'Stop antigo não conclui');
+  b.agent = { state: 'running', at: NEWER, event: 'UserPromptSubmit' }; b.lastOutputAt = NEWER; w.tick(1000); w.watchers.shift()(); // o agente VOLTOU a trabalhar depois do reinício
+  b.agent = { state: 'completed', at: '2026-11-03T12:00:03.000Z', event: 'Stop' }; b.lastOutputAt = '2026-11-03T12:00:03.000Z'; w.tick(10_000); w.watchers.shift()();
+  assert.equal(w.m.taskState(id).status, 'done'); assert.equal(w.m.taskState(id).auto, true, 'relatório automático, não conclusão confirmada');
+});
+
+test('tarefas de missão (source) não são gravadas; tarefa concluída e recusada voltam como estavam', () => {
+  const disk = []; const w = world({ persistTasks: (l) => { disk.length = 0; disk.push(...l); } }); const b = w.ft.panes.get(B1); Object.assign(b, { agent: IDLE, lastOutputAt: OLD });
+  assert.equal(w.m.dispatch({ to: B1, text: 'etapa da missão' }).ok, true); w.m.snapshot(); assert.equal(disk.length, 0, 'a missão tem a retomada própria');
+  const x = inFlight(); const done = x.w.call(builderOf(x.w), 'report_done', { task_id: x.id, summary: 'ok' }); assert.equal(done.isError, undefined);
+  x.w.call(maestroOf(x.w), 'send_task', { pane_id: B2, task: 'recusada' }); x.w.m.decide(x.w.m.snapshot().tasks.find((t) => t.text === 'recusada').id, false);
+  const w2 = reboot(x.disk); const s = w2.m.snapshot().tasks;
+  assert.deepEqual(s.map((t) => [t.text, t.status, t.status === 'done' ? t.summary : null]).sort(), [['implemente x', 'done', 'ok'], ['recusada', 'rejected', null]]);
+});
+
+test('restoreTasks: o que vem do banco é conferido (formato, ids, status, tamanho) e o texto é limpo de novo; entrada inválida some sem derrubar', () => {
+  const ok = { id: 'task_00000007', from: 'term_aaaaaaaa', to: 'term_bbbbbbbb', toRecordId: 'ses_00000002', status: 'pending', text: '\u001b[31mfaça\u0007 x', hint: ' [tipo: Teste]', createdAt: '2026-11-03T12:00:00.000Z' };
+  const r = M.restoreTasks([ok, { ...ok }, { ...ok, id: 'task_00000008', status: 'inventado' }, { ...ok, id: 'task_00000009', to: '../x' }, { ...ok, id: 'task_0000000a', text: '' }, { ...ok, id: 'task_0000000b', source: 'flow' }, { ...ok, id: 'x' }, null, 'x', [], { ...ok, id: 'task_0000000c', toRecordId: 'ses_zz', join: 'maestro', summary: 'r'.repeat(5000) }]);
+  assert.deepEqual(r.map((t) => t.id), ['task_00000007', 'task_0000000c']); assert.ok(!/[\u0000-\u001f]/.test(r[0].text)); assert.equal(r[0].text, 'faça x'); assert.equal(r[0].hint, ' [tipo: Teste]');
+  assert.equal(r[1].toRecordId, null); assert.equal(r[1].join, undefined); assert.ok(r[1].summary.length <= M.MAX_SUMMARY + 40);
+  for (const bad of [undefined, null, 'x', {}, 7]) assert.deepEqual(M.restoreTasks(bad), []);
+  assert.equal(M.restoreTasks(Array.from({ length: 300 }, (_, i) => ({ ...ok, id: `task_${String(i).padStart(8, '0')}` }))).length, M.MAX_TASKS, 'no máximo MAX_TASKS');
+});
+
+test('banco real: db.maestroTasks é gravado pelo store, relido do disco e o banco continua válido', async () => {
+  const st = await import('../store.js'); const db = st.load();
+  const disk = []; const w1 = world({ persistTasks: (l) => { disk.length = 0; disk.push(...l); db.maestroTasks = l; st.save(); } });
+  w1.ft.panes.get(MA).recordId = 'ses_00000001'; w1.ft.panes.get(B1).recordId = 'ses_00000002';
+  w1.call(maestroOf(w1), 'send_task', { pane_id: B1, task: 'gravada de verdade' }); assert.equal(w1.m.decide(w1.m.snapshot().tasks[0].id, true).ok, true);
+  assert.equal(st.validateDb(db), null, 'o campo novo não invalida o banco');
+  const again = JSON.parse(fs.readFileSync(path.join(process.env.ORCH_DATA_DIR, 'db.json'), 'utf8'));
+  assert.equal(again.maestroTasks.length, 1); assert.equal(again.maestroTasks[0].status, 'delivered');
+  const w2 = reboot(again.maestroTasks); assert.deepEqual([w2.m.snapshot().tasks[0].text, w2.m.snapshot().tasks[0].to], ['gravada de verdade', NEWB]);
+});
+
+test('reinício (revisão): banco malformado não derruba o boot; pendente restaurada avisa que segue esperando a aprovação; boot sem mudança não regrava o banco', () => {
+  const ok = { id: 'task_00000007', from: 'term_aaaaaaaa', to: 'term_bbbbbbbb', toRecordId: 'ses_00000002', status: 'pending', text: 'faça x', note: 'O terminal está abrindo; a tarefa vai sozinha.', authorized: true, createdAt: '2026-11-03T12:00:00.000Z' };
+  const r = M.restoreTasks([{ ...ok, id: 'task_00000001', text: { toString: 1 } }, { ...ok, id: 'task_00000002', summary: { toString: 1 }, note: 7, toTitle: [] }, ok]);
+  assert.deepEqual(r.map((t) => t.id), ['task_00000002', 'task_00000007'], 'o item com objeto no lugar de texto é descartado; os outros campos viram vazio');
+  assert.equal(r[1].note, M.RESTART_PENDING_NOTE); assert.equal(r[1].authorized, undefined, 'o envio automático não é refeito');
+  const writes = []; const w = world({ saved: [], persistTasks: (l) => writes.push(l) }); w.m.snapshot(); w.m.snapshot(); assert.equal(writes.length, 0, 'sem tarefas e sem mudança: nada gravado');
+  const disk = []; const x = inFlight(); disk.push(...x.disk); const w2 = reboot(disk, { persistTasks: (l) => writes.push(l) }); w2.m.snapshot(); w2.m.snapshot(); assert.equal(writes.length, 1, 'a restauração muda a tarefa (interrompida): grava uma vez, não a cada consulta');
+});
+
+test('reinício (revisão): IA sem sinal de estado — a tarefa interrompida NUNCA vira concluída só pelo silêncio (o banner da retomada não é trabalho); título e função vêm do terminal vivo, não do banco', () => {
+  const { disk, id } = inFlight(); disk[0].toTitle = 'TÍTULO FORJADO'; disk[0].toRole = 'reviewer';
+  const w = reboot(disk); const b = w.ft.panes.get(NEWB); b.provider = 'codex'; b.agent = undefined; w.m.snapshot();
+  assert.deepEqual([w.m.snapshot().tasks[0].toTitle, w.m.snapshot().tasks[0].toRole], ['builder-novo', 'builder'], 'o cartão mostra o terminal real');
+  b.lastOutputAt = NEWER; w.tick(60_000); w.watchers.shift()?.(); w.tick(60_000); w.watchers.shift()?.();
+  assert.equal(w.m.taskState(id).status, 'delivered', 'sem trabalho observado depois do reinício nada é concluído');
 });
