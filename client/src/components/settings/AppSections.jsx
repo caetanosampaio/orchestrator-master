@@ -38,6 +38,9 @@ export function GeneralSection() {
       <Row title="Abrir o painel Live sozinho" hint="Quando uma missão ou a equipe do workspace começa a trabalhar, o painel Live abre sozinho (com o preview e os arquivos em construção). Não abre se você o fechou durante o mesmo trabalho.">
         <Switch checked={prefs.liveAutoOpen !== false} onChange={(v) => setPref('liveAutoOpen', v)} label="Abrir o painel Live quando a equipe começar a trabalhar" />
       </Row>
+      <Row title="Delegar pelos terminais do FORGE" hint="Ligado: nos times e tarefas, a IA divide o trabalho abrindo terminais do FORGE (cada um com o modelo e o esforço da tabela Quem faz cada tarefa) e não usa subagentes dentro da própria conversa. Desligado: vale o que o seu CLAUDE.md e a IA decidirem. O terminal Livre nunca é limitado.">
+        <Switch checked={prefs.forgeDelegation !== false} onChange={(v) => setPref('forgeDelegation', v)} label="Delegar pelos terminais do FORGE" />
+      </Row>
       <Row title="Setup do primeiro uso" hint="Mostra de novo a forja animada com os passos de ferramentas, conta e primeiro workspace.">
         <button type="button" className="btn" onClick={() => setPref('setupDone', false)} disabled={!prefs.setupDone}>{prefs.setupDone ? 'Refazer o setup' : 'Setup aberto'}</button>
       </Row>

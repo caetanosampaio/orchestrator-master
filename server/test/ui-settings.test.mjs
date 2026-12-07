@@ -66,7 +66,7 @@ test('PUT grava (parcial) e GET devolve; o disco tem settings.ui', async () => {
   r = await put({ expandedWorkspaces: { ws_aaaaaaaa: true } }); assert.equal(r.status, 200);
   r = await put({ expandedWorkspaces: { ws_bbbbbbbb: false } }); assert.equal(r.status, 200);
   const g = await (await call('/api/ui')).json();
-  assert.deepEqual(g, { ui: { name: 'Ana', isolate: true, role: 'reviewer', provider: 'claude', providerChosen: false, view: null, autoRestore: true, liveAutoOpen: true, fontSize: 16, motion: 'reduced', theme: 'marfim', setupDone: true, sidebarCollapsed: true, expandedWorkspaces: { ws_aaaaaaaa: true, ws_bbbbbbbb: false } }, persisted: true }, 'campos não enviados ficam; expandidos são mesclados por chave');
+  assert.deepEqual(g, { ui: { name: 'Ana', isolate: true, role: 'reviewer', provider: 'claude', providerChosen: false, view: null, autoRestore: true, liveAutoOpen: true, forgeDelegation: true, fontSize: 16, motion: 'reduced', theme: 'marfim', setupDone: true, sidebarCollapsed: true, expandedWorkspaces: { ws_aaaaaaaa: true, ws_bbbbbbbb: false } }, persisted: true }, 'campos não enviados ficam; expandidos são mesclados por chave');
   assert.deepEqual(disk().settings.ui, g.ui);
 });
 
@@ -307,4 +307,13 @@ test('cliente (prefs): provider e autoRestore existem nas preferências sincroni
   assert.equal(P.DEFAULT_PREFS.provider, 'claude'); assert.equal(P.DEFAULT_PREFS.autoRestore, true);
   assert.deepEqual(Object.keys(P.DEFAULT_PREFS).sort(), Object.keys(U.DEFAULT_UI).filter((k) => !['sidebarCollapsed', 'expandedWorkspaces'].includes(k)).sort(), 'cliente e servidor falam dos mesmos campos');
   assert.equal(P.sanitizePrefs({ autoRestore: false }).autoRestore, false); assert.equal(P.sanitizePrefs({ autoRestore: 'x' }).autoRestore, true); assert.equal(P.sanitizePrefs({ provider: 'Codex' }).provider, 'claude'); assert.equal(P.sanitizePrefs({ provider: 'codex' }).provider, 'codex');
+});
+
+test('forgeDelegation (delegar pelos terminais do FORGE): padrão LIGADO, só booleano, só false explícito desliga, e o banco editado à mão não derruba a leitura', async () => {
+  assert.equal(U.DEFAULT_UI.forgeDelegation, true);
+  assert.equal(U.readUi({ settings: {}, workspaces: [] }).forgeDelegation, true);
+  for (const v of ['lixo', 0, null, 'false']) assert.equal(U.readUi({ settings: { ui: { forgeDelegation: v } }, workspaces: [] }).forgeDelegation, true, 'só um false explícito desliga: ' + String(v));
+  assert.equal(U.readUi({ settings: { ui: { forgeDelegation: false } }, workspaces: [] }).forgeDelegation, false);
+  assert.deepEqual(U.validateUiPatch({ forgeDelegation: false }), { patch: { forgeDelegation: false } });
+  assert.match(U.validateUiPatch({ forgeDelegation: 'não' }).error, /forgeDelegation deve ser verdadeiro ou falso/);
 });

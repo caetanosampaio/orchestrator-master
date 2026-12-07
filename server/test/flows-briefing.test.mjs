@@ -318,7 +318,8 @@ test('terminals.create: planner com fullAccess interno true continua SEM acesso 
   const a = spawned.at(-1).args; assert.ok(!a.includes('--dangerously-skip-permissions'));
   const i = a.indexOf('--disallowedTools'); assert.ok(i > 0); assert.deepEqual(a.slice(i, i + 4), ['--disallowedTools', 'Edit', 'Write', 'NotebookEdit']);
   assert.equal(a[i + 4], '--mcp-config', 'logo depois vem outra flag: nada é engolido pela lista variádica'); assert.deepEqual(a.slice(-2), ['--allowedTools', 'mcp__forge_abc123']);
-  for (const role of ['builder', 'reviewer', 'scout', 'maestro']) { const x = await mgr.create({ workspaceId: 'w1', role }); assert.equal(x.ok, true, x.error); assert.ok(!spawned.at(-1).args.includes('--disallowedTools'), role); }
+  for (const role of ['builder', 'reviewer', 'scout', 'maestro']) { const x = await mgr.create({ workspaceId: 'w1', role }); assert.equal(x.ok, true, x.error); const a2 = spawned.at(-1).args, i2 = a2.indexOf('--disallowedTools'); assert.deepEqual(a2.slice(i2, i2 + 3), ['--disallowedTools', 'Agent', 'Task'], role); assert.ok(!a2.includes('Edit') && !a2.includes('Write'), role); } // papéis de time só perdem os subagentes da sessão; a edição segue livre
+  { const x = await mgr.create({ workspaceId: 'w1', role: 'assistant' }); assert.equal(x.ok, true, x.error); assert.ok(!spawned.at(-1).args.includes('--disallowedTools'), 'o terminal Livre não perde nada'); }
   assert.deepEqual(mgr.roles().map((x) => [x.id, x.team]), [['maestro', true], ['builder', true], ['reviewer', true], ['scout', true], ['assistant', false], ['planner', false]], 'o planejador e a conversa não entram em times nem no seletor do Cockpit');
 });
 

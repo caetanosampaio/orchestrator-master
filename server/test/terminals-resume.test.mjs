@@ -82,7 +82,7 @@ test('retomada normal: --resume com o cwd original, MCP com credencial NOVA e se
   const w = world(); const { rec, session: old } = await exited(w);
   const r = await w.mgr.resume({ recordId: rec.id }); assert.equal(r.ok, true, r.error); assert.equal(r.status, 201);
   const p = w.f.spawned.at(-1), cfg = path.join(tmp, `${r.session.id}.json`);
-  assert.deepEqual(p.args, ['--resume', uuid(1), '--mcp-config', cfg, '--allowedTools', 'mcp__orch_x']);
+  assert.deepEqual(p.args, ['--resume', uuid(1), '--disallowedTools', 'Agent', 'Task', '--mcp-config', cfg, '--allowedTools', 'mcp__orch_x']);
   for (const a of ['--session-id', '--append-system-prompt', '--name', '--permission-mode', '--fork-session']) assert.ok(!p.args.includes(a), `sem ${a}`);
   assert.equal(p.opts.cwd, wsDir);
   assert.notEqual(r.session.id, old.id); assert.equal(w.issued.at(-1), r.session.id, 'credencial emitida para o terminal NOVO'); assert.ok(!w.revoked.includes(r.session.id));
@@ -92,10 +92,18 @@ test('retomada normal: --resume com o cwd original, MCP com credencial NOVA e se
   w.f.spawned.at(-1).exit(0); assert.equal(rec.state, 'exited', 'terminar de novo atualiza o mesmo registro');
 });
 
+test('retomada: Livre com a marca de time (teamRole) volta COM o bloqueio dos subagentes; Livre sem marca, ou com a opção desligada, volta sem ele', async () => {
+  const has = (w) => w.f.spawned.at(-1).args.includes('--disallowedTools');
+  let w = world(); let { rec } = await exited(w, { role: 'assistant' }); rec.teamRole = 'builder';
+  let r = await w.mgr.resume({ recordId: rec.id }); assert.equal(r.ok, true, r.error); assert.ok(has(w), 'marca de time: bloqueado');
+  w = world(); ({ rec } = await exited(w, { role: 'assistant' })); r = await w.mgr.resume({ recordId: rec.id }); assert.equal(r.ok, true, r.error); assert.ok(!has(w), 'Livre sem marca: livre');
+  w = world(); w.db.settings.ui = { forgeDelegation: false }; ({ rec } = await exited(w, { role: 'assistant' })); rec.teamRole = 'builder'; r = await w.mgr.resume({ recordId: rec.id }); assert.equal(r.ok, true, r.error); assert.ok(!has(w), 'opção desligada: nada bloqueado');
+});
+
 test('retomada sem MCP: sessão que não dependia dele não recebe argumentos de MCP nem credencial', async () => {
   const w = world({ noMcp: true }); const { rec } = await exited(w);
   assert.equal(rec.usesMcp, false); const r = await w.mgr.resume({ recordId: rec.id }); assert.equal(r.ok, true, r.error);
-  assert.deepEqual(w.f.spawned.at(-1).args, ['--resume', uuid(1)]); assert.equal(w.issued.length, 0);
+  assert.deepEqual(w.f.spawned.at(-1).args, ['--resume', uuid(1), '--disallowedTools', 'Agent', 'Task']); assert.equal(w.issued.length, 0);
 });
 
 test('ambiente do filho: só CLAUDE_CODE_CHILD_SESSION é removida (na criação e na retomada); as demais CLAUDE_CODE_* ficam', async () => {
@@ -157,7 +165,7 @@ test('fork: UUID novo persistido como a nova sessão; registro e transcrição o
   const w = world(); const { rec, session: old } = await exited(w); const snapshot = JSON.parse(JSON.stringify(rec));
   const r = await w.mgr.resume({ recordId: rec.id, fork: true }); assert.equal(r.ok, true, r.error);
   const cfg = path.join(tmp, `${r.session.id}.json`), p = w.f.spawned.at(-1);
-  assert.deepEqual(p.args, ['--resume', uuid(1), '--fork-session', '--session-id', uuid(2), '--mcp-config', cfg, '--allowedTools', 'mcp__orch_x']);
+  assert.deepEqual(p.args, ['--resume', uuid(1), '--fork-session', '--session-id', uuid(2), '--disallowedTools', 'Agent', 'Task', '--mcp-config', cfg, '--allowedTools', 'mcp__orch_x']);
   assert.deepEqual(rec, snapshot, 'o registro original não muda'); assert.equal(w.db.terminalSessions.length, 2);
   const f = w.db.terminalSessions[1]; assert.deepEqual([f.claudeSessionId, f.forkedFrom, f.state, f.terminalId, f.role, f.title, f.cwd], [uuid(2), rec.id, 'running', r.session.id, 'builder', old.title, wsDir]); assert.notEqual(f.id, rec.id);
   assert.ok(!p.args.includes('--append-system-prompt'));

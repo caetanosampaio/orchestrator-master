@@ -49,10 +49,21 @@ test('criar: comando e argumentos FIXOS por papel (o cliente só escolhe o papel
   const w = world(); let r; try { r = await w.mgr.create({ role: 'reviewer', title: 'Rev; rm -rf /', cols: 100, rows: 30 }); } finally { delete process.env.ELECTRON_RUN_AS_NODE; }
   assert.equal(r.ok, true, r.error); assert.equal(r.status, 201); const s = r.session, p = w.f.spawned[0];
   assert.match(s.id, /^term_[0-9a-f]{8}$/); assert.deepEqual([s.role, s.roleLabel, s.status, s.cols, s.rows], ['reviewer', 'Revisor', 'running', 100, 30]); assert.equal(s.title, 'Rev rm -rf'.replace(/ /g, ' ')); assert.ok(!/[;&|<>^%"]/.test(s.title), 'título só com letras, números e _.-');
-  assert.equal(p.file, 'C:/fake/claude.exe'); assert.deepEqual(p.args, ['--append-system-prompt', T.ROLES.reviewer.prompt, '--name', s.title, '--session-id', '00000000-0000-4000-8000-000000000001']); assert.equal(s.usage, null, 'sem leitor de uso: null'); assert.equal(p.opts.cwd, wsDir); assert.equal(p.opts.useConpty, true);
+  assert.equal(p.file, 'C:/fake/claude.exe'); assert.deepEqual(p.args, ['--append-system-prompt', T.ROLES.reviewer.prompt, '--name', s.title, '--session-id', '00000000-0000-4000-8000-000000000001', '--disallowedTools', 'Agent', 'Task']); assert.equal(s.usage, null, 'sem leitor de uso: null'); assert.equal(p.opts.cwd, wsDir); assert.equal(p.opts.useConpty, true);
   assert.equal(p.opts.env.ELECTRON_RUN_AS_NODE, undefined); assert.equal(p.opts.env.TERM, 'xterm-256color'); assert.equal(s.pid, p.pid);
   const reg = store.get()[CHILD_KEY].filter((x) => x.kind === 'terminal'); assert.equal(reg.length, 1); assert.deepEqual([reg[0].pid, reg[0].terminalId], [p.pid, s.id]);
   for (const k of T.roleIds()) assert.ok(!/[&|<>^%"]/.test(T.ROLES[k].prompt), `prompt de ${k} sem caracteres de shell (wrapper .cmd)`);
+});
+
+test('delegação pelo FORGE (preferência forgeDelegation): ligada por padrão bloqueia subagentes e leva a precedência; só um false explícito devolve o prompt e os argumentos de antes; o terminal Livre nunca é limitado', async () => {
+  const withPrec = (k) => T.ROLES[k].prompt, bare = (k) => T.ROLES[k].prompt.slice(0, -(T.HARNESS_PRECEDENCE.length + 1));
+  let w = world(); await w.mgr.create({ role: 'builder' }); let a = w.f.spawned.at(-1).args;
+  assert.equal(a[1], withPrec('builder')); assert.deepEqual(a.slice(a.indexOf('--disallowedTools')), ['--disallowedTools', 'Agent', 'Task']);
+  for (const v of [true, 'false', 0, null, undefined]) { w = world(); w.db.settings.ui = { forgeDelegation: v }; await w.mgr.create({ role: 'reviewer' }); a = w.f.spawned.at(-1).args; assert.ok(a.includes('--disallowedTools'), 'só false explícito desliga: ' + String(v)); assert.equal(a[1], withPrec('reviewer')); }
+  w = world(); w.db.settings.ui = { forgeDelegation: false };
+  for (const role of ['maestro', 'builder', 'reviewer', 'scout']) { await w.mgr.create({ role }); a = w.f.spawned.at(-1).args; assert.ok(!a.includes('--disallowedTools'), role); assert.equal(a[1], bare(role), role); assert.ok(!a[1].includes(T.HARNESS_PRECEDENCE), role); }
+  w = world(); await w.mgr.create({ role: 'assistant' }); assert.ok(!w.f.spawned.at(-1).args.includes('--disallowedTools'), 'Livre: nada bloqueado nem com a opção ligada');
+  w = world(); w.db.settings.ui = { forgeDelegation: false }; await w.mgr.create({ role: 'planner' }); a = w.f.spawned.at(-1).args; assert.deepEqual(a.slice(a.indexOf('--disallowedTools'), a.indexOf('--disallowedTools') + 4), ['--disallowedTools', 'Edit', 'Write', 'NotebookEdit']); assert.ok(!a.includes('Agent'), 'planejador: somente leitura segue valendo com a opção desligada');
 });
 
 test('criar: recusas claras (papel inválido, sem espaço de trabalho, workspace inválido, sem Claude Code, sem módulo, limite de sessões) e spawn que falha', async () => {

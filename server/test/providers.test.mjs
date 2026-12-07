@@ -36,6 +36,14 @@ test('claude.paneArgs: new, resume e fork geram os MESMOS argumentos de antes (c
   assert.deepEqual(claudeProvider.paneArgs({ mode: 'new', prompt: 'P', label: 'L', sessionId: SID, mcp: { configPath: '/c.json' } }).slice(-1), ['mcp__forge'], 'sem serverName vale o nome padrão');
 });
 
+test('claude.paneArgs noSubagents: Agent e Task bloqueados num só grupo, antes do MCP; junta com o somente leitura; só o booleano true liga; vale na retomada', () => {
+  const S = ['--disallowedTools', 'Agent', 'Task'];
+  assert.deepEqual(claudeProvider.paneArgs({ mode: 'new', prompt: 'P', label: 'L', sessionId: SID, mcp, noSubagents: true }), ['--append-system-prompt', 'P', '--name', 'L', '--session-id', SID, ...S, '--mcp-config', '/tmp/x/mcp.json', '--allowedTools', 'mcp__orchestrator_abc123']);
+  assert.deepEqual(claudeProvider.paneArgs({ mode: 'new', prompt: 'P', label: 'L', sessionId: SID, readOnly: true, noSubagents: true }), ['--append-system-prompt', 'P', '--name', 'L', '--session-id', SID, '--disallowedTools', 'Edit', 'Write', 'NotebookEdit', 'Agent', 'Task']);
+  assert.deepEqual(claudeProvider.paneArgs({ mode: 'resume', sessionId: SID, resumeSessionId: OLD, noSubagents: true }), ['--resume', OLD, ...S]);
+  for (const v of [false, undefined, 'true', 1]) assert.ok(!claudeProvider.paneArgs({ mode: 'new', prompt: 'P', label: 'L', sessionId: SID, noSubagents: v }).includes('--disallowedTools'), String(v));
+});
+
 test('claude.paneArgs readOnly (planejador): --disallowedTools Edit Write NotebookEdit no grupo final, antes do MCP; nunca --dangerously-skip-permissions; sem readOnly nada muda', () => {
   const D = ['--disallowedTools', 'Edit', 'Write', 'NotebookEdit'];
   assert.deepEqual(claudeProvider.paneArgs({ mode: 'new', prompt: 'P', label: 'L', sessionId: SID, readOnly: true }), ['--append-system-prompt', 'P', '--name', 'L', '--session-id', SID, ...D]);

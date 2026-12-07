@@ -99,6 +99,15 @@ test('auto: com squadId explícito o servidor não decide nada (vale o squad ped
   assert.equal(r.status, 409); assert.equal(r.code, 'squad_not_found'); assert.equal(w.created.length, 0);
 });
 
+test('os papéis de time terminam com a precedência do harness (CLAUDE.md do usuário segue valendo; só modelo, esforço e delegação são do FORGE)', () => {
+  assert.match(T.HARNESS_PRECEDENCE, /CLAUDE\.md/); assert.match(T.HARNESS_PRECEDENCE, /modelo, esforco/); assert.match(T.HARNESS_PRECEDENCE, /seguranca, permissoes e segredos do usuario sempre prevalecem/);
+  for (const [k, r] of Object.entries(T.ROLES)) {
+    if (['maestro', 'builder', 'reviewer', 'scout'].includes(k)) { assert.ok(r.prompt.endsWith(T.HARNESS_PRECEDENCE), `${k} sem a precedência`); assert.equal(r.prompt.split(T.HARNESS_PRECEDENCE).length, 2, `${k} com a precedência repetida`); }
+    else assert.ok(!r.prompt.includes(T.HARNESS_PRECEDENCE), `${k} (Livre e Planejador) não leva a precedência`);
+  }
+  assert.ok(Object.isFrozen(T.ROLES) && Object.isFrozen(T.ROLES.builder));
+});
+
 test('prompts dos papéis orientam sobre branches sem caracteres especiais de shell (wrapper .cmd)', () => {
   for (const [k, r] of Object.entries(T.ROLES)) assert.ok(!/[&|<>^%"]/.test(r.prompt), `${k} tem metacaractere de shell`);
   assert.match(T.ROLES.maestro.prompt, /branch/); assert.match(T.ROLES.builder.prompt, /branch propria/); assert.match(T.ROLES.reviewer.prompt, /branch ou um caminho de worktree/);

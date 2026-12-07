@@ -6,7 +6,7 @@ import { now } from './store.js';
 export const FONT_RANGE = Object.freeze({ min: 11, max: 18 });
 export const MAX_NAME = 40;
 export const MAX_EXPANDED = 200;
-export const DEFAULT_UI = Object.freeze({ name: '', isolate: false, role: 'builder', provider: 'claude', providerChosen: false, view: null, autoRestore: true, liveAutoOpen: true, fontSize: 13, motion: 'auto', theme: 'bigorna', setupDone: false, sidebarCollapsed: false, expandedWorkspaces: {} });
+export const DEFAULT_UI = Object.freeze({ name: '', isolate: false, role: 'builder', provider: 'claude', providerChosen: false, view: null, autoRestore: true, liveAutoOpen: true, forgeDelegation: true, fontSize: 13, motion: 'auto', theme: 'bigorna', setupDone: false, sidebarCollapsed: false, expandedWorkspaces: {} });
 export const UI_VIEWS = Object.freeze(['chat', 'terminal', 'ask']); // modo em que os workspaces abrem; `ask` = perguntar em cada um; null = ainda não escolheu (a tela inicial pergunta)
 export const THEME_IDS = Object.freeze(['bigorna', 'obsidiana', 'marfim', 'crepusculo', 'brasa', 'musgo', 'pergaminho']); // os mesmos de client/src/themes.js (há teste de paridade)
 const KEYS = Object.keys(DEFAULT_UI);
@@ -36,6 +36,7 @@ export function readUi(db) {
     view: UI_VIEWS.includes(r.view) ? r.view : null,
     autoRestore: r.autoRestore === false ? false : true, // padrão LIGADO: só um valor explícito `false` desliga
     liveAutoOpen: r.liveAutoOpen === false ? false : true, // abrir o painel Live quando a equipe começa a trabalhar: padrão LIGADO, só `false` explícito desliga
+    forgeDelegation: r.forgeDelegation === false ? false : true, // delegação nos times e tarefas pelos panes do FORGE (bloqueia subagentes da sessão): padrão LIGADO, só `false` explícito desliga
     fontSize: Number.isFinite(fs) ? Math.min(FONT_RANGE.max, Math.max(FONT_RANGE.min, Math.round(fs))) : DEFAULT_UI.fontSize,
     motion: r.motion === 'reduced' ? 'reduced' : 'auto',
     theme: THEME_IDS.includes(r.theme) ? r.theme : DEFAULT_UI.theme,
@@ -52,7 +53,7 @@ export function validateUiPatch(b) {
   if (extra.length) return { error: `Propriedades não permitidas: ${extra.join(', ')}.` };
   const p = {};
   if (b.name !== undefined) { if (typeof b.name !== 'string' || cleanName(b.name).length > MAX_NAME) return { error: `name deve ser um texto de até ${MAX_NAME} caracteres.` }; p.name = cleanName(b.name); }
-  for (const k of ['isolate', 'sidebarCollapsed', 'autoRestore', 'liveAutoOpen', 'setupDone', 'providerChosen']) if (b[k] !== undefined) { if (typeof b[k] !== 'boolean') return { error: `${k} deve ser verdadeiro ou falso.` }; p[k] = b[k]; }
+  for (const k of ['isolate', 'sidebarCollapsed', 'autoRestore', 'liveAutoOpen', 'forgeDelegation', 'setupDone', 'providerChosen']) if (b[k] !== undefined) { if (typeof b[k] !== 'boolean') return { error: `${k} deve ser verdadeiro ou falso.` }; p[k] = b[k]; }
   if (b.role !== undefined) { if (typeof b.role !== 'string' || !/^[a-z]{1,20}$/.test(b.role)) return { error: 'role deve ter de 1 a 20 letras minúsculas.' }; p.role = b.role; }
   if (b.provider !== undefined) { if (typeof b.provider !== 'string' || !/^[a-z]{1,20}$/.test(b.provider)) return { error: 'provider deve ter de 1 a 20 letras minúsculas.' }; p.provider = b.provider; }
   if (b.view !== undefined) { if (b.view !== null && !UI_VIEWS.includes(b.view)) return { error: `view deve ser um destes: ${UI_VIEWS.join(', ')}.` }; p.view = b.view; }
