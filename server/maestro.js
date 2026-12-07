@@ -187,21 +187,23 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     for (const t of tasks) {
       if (t.status === 'delivered' && paneOf(t.to)?.status !== 'running') { t.status = 'failed'; t.note = 'O terminal acabou antes de concluir a tarefa.'; t.noticePending = true; continue; }
       if (t.status !== 'pending') continue;
-      if (t0 - Date.parse(t.createdAt) > PENDING_TTL_MS) { t.status = 'expired'; t.decidedAt = now(); t.note = 'Sem decisão em 10 minutos.'; }
+      if (t0 - Date.parse(t.createdAt) > PENDING_TTL_MS) { t.status = 'expired'; t.decidedAt = now(); t.note = t.note ? `Sem entrega em 10 minutos. Último motivo: ${t.note}` : 'Sem decisão em 10 minutos.'; } // o autônomo deixa o motivo da espera em `note` (ex.: terminal trabalhando): não diz que faltou decisão
       else if (paneOf(t.to)?.status !== 'running') { t.status = 'failed'; t.decidedAt = now(); t.note = 'O terminal de destino foi encerrado.'; }
     }
     while (tasks.length > MAX_TASKS) { const i = tasks.findIndex((t) => t.status !== 'pending' && t.status !== 'delivered'); tasks.splice(i < 0 ? 0 : i, 1); }
   }
 
   /** Depois do Enter: sem reação do agente (estado pronto e sem mudança desde o Enter), repete o Enter. Sem sinal de estado (agent nulo) ou com o agente ocupado, não há como confirmar e nada é repetido. */
-  function confirmSubmit(paneId, enterAt, tries) {
+  function confirmSubmit(paneId, enterAt, tries, line = '') {
     if (tries >= ENTER_RETRIES) return;
     setTimer(() => {
       const cur = paneOf(paneId), st = cur?.agent;
       if (!cur || cur.status !== 'running' || !st || !READY_STATES.has(st.state) || !(Date.parse(st.at) < enterAt)) return;
       if (sending.has(paneId) || Date.now() - Date.parse(cur.lastOutputAt) < 1000) return;
+      // um hook lento (Windows sob carga) faz o agente parecer "sem reação"; se a tela já mostra uma pergunta ao usuário, um segundo Enter responderia a ela
+      try { if (screenAsking(paneId, line)) return; } catch { /* sem a tela: vale a regra de estado */ }
       try { terms().write(paneId, '\r'); } catch { return; }
-      confirmSubmit(paneId, enterAt, tries + 1);
+      confirmSubmit(paneId, enterAt, tries + 1, line);
     }, confirmMs).unref?.();
   }
 
@@ -216,7 +218,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     sending.add(paneId);
     setTimer(() => {
       sending.delete(paneId); try { terms().write(paneId, '\r'); } catch { /* o terminal pode ter acabado */ }
-      confirmSubmit(paneId, Date.parse(now()), 0);
+      confirmSubmit(paneId, Date.parse(now()), 0, line);
     }, submitDelayMs ?? sub.delayMs ?? 200).unref?.();
     return { ok: true };
   }
@@ -238,6 +240,18 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     return { ok: true };
   }
 
+  /** Há uma pergunta ao usuário no fim da tela do pane AGORA? Sem a tela, não há como saber: false. */
+  // `own`: o texto que o próprio FORGE acabou de digitar (a tarefa) sai da tela antes de olhar, senão um "(y/n)" escrito nela passaria por pergunta do agente. Se a TUI quebrou a linha, o texto não casa e vale a leitura inteira.
+  const screenAsking = (paneId, own = '') => {
+    try {
+      let out = terms().readOutput?.(paneId, TRUST_TAIL * 2 + own.length) ?? '';
+      if (own) { const flat = String(out).replace(ANSI_RE, ' ').replace(/s+/g, ' '), mine = own.replace(/s+/g, ' ').trim(); if (mine) out = flat.split(mine).join(' '); }
+      return askingUser(out);
+    } catch { return false; }
+  };
+  /** Agente em `running` de verdade: estado `running` E saída recente (sem saída há STALE_RUNNING_MS é estado velho, não trabalho). */
+  const agentWorking = (pane) => pane?.agent?.state === 'running' && !(Date.now() - Date.parse(pane.lastOutputAt) >= STALE_RUNNING_MS);
+
   /**
    * Regra ÚNICA para digitar no terminal do Maestro (hoje o relatório das tarefas): null = pode digitar agora; senão, o motivo da espera. Não digita com outra entrega em curso, com o estado
    * desconhecido (o Enter poderia responder a uma permissão), aguardando permissão, trabalhando (salvo `running` velho, sem saída há STALE_RUNNING_MS) ou com saída recente.
@@ -246,8 +260,9 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     if (sending.has(paneId)) return 'ele estava recebendo outra mensagem';
     if (!pane.agent?.state) return 'o estado dele é desconhecido';
     if (pane.agent.state === 'waiting') return 'ele estava aguardando uma permissão';
+    if (pane.lastOutputAt === null) return 'ele ainda está iniciando'; // sem nenhum byte impresso ainda: a CLI nem assumiu a entrada (antes virava NaN e contava como quieto)
     const quietFor = Date.now() - Date.parse(pane.lastOutputAt);
-    if (pane.agent.state === 'running' && !(quietFor >= STALE_RUNNING_MS)) return 'ele estava trabalhando'; // espera o fim da vez dele: entra quando ele ficar livre
+    if (agentWorking(pane)) return 'ele estava trabalhando'; // espera o fim da vez dele: entra quando ele ficar livre
     if (quietFor < QUIET_MS) return 'ele estava ocupado ou com digitação em curso';
     return null;
   }
@@ -298,7 +313,13 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
       if (st?.state) {
         const at = Date.parse(st.at);
         if (st.state === 'running' && at >= since) t.sawRunning = true;
-        finished = t.sawRunning === true && READY_STATES.has(st.state) && at >= since && t0 - at >= AUTO_REPORT_GRACE_MS && !(t0 - outAt < QUIET_MS);
+        // tarefa curta: o `running` pode ter vindo e passado entre dois ciclos do vigia; um Stop do hook DEPOIS da entrega prova que a vez da tarefa rodou (o pane estava livre ao receber)
+        if (READY_STATES.has(st.state) && at >= since && (st.event === 'Stop' || st.event === 'StopFailure')) t.sawRunning = true;
+        // `running` sem nenhuma saída há STALE_RUNNING_MS é estado velho (Esc não dispara o hook Stop): vale como pronto, senão a tarefa (e a etapa da missão) ficaria `delivered` para sempre
+        const stale = st.state === 'running' && t0 - outAt >= STALE_RUNNING_MS;
+        if (stale && screenAsking(t.to)) { t.note = 'O agente parou esperando você responder a uma pergunta no terminal dele (por exemplo, uma permissão).'; continue; } // parado numa pergunta: não acabou
+        const idle = READY_STATES.has(st.state) || stale;
+        finished = t.sawRunning === true && idle && at >= since && t0 - at >= AUTO_REPORT_GRACE_MS && !(t0 - outAt < QUIET_MS);
       } else {
         if (t.askedAt && outAt > t.askedAt) { t.note = null; t.askedAt = null; } // voltou a imprimir depois da pergunta: já não está parado esperando
         finished = outAt >= since && t0 - outAt >= AUTO_REPORT_QUIET_MS; // sem sinal de estado: só o silêncio longo depois de ter trabalhado...
@@ -330,6 +351,11 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     if (NO_TASK_ROLES.has(target.role)) { task.status = 'failed'; task.decidedAt = now(); task.note = 'O terminal de destino não recebe mais tarefas (saiu do time).'; return { ok: false, error: task.note }; }
     // Pane esperando permissão: o Enter responderia ao pedido (aprovaria algo) em vez de enviar a tarefa. A tarefa continua pendente; entregue depois de responder à permissão.
     if (target.agent?.state === 'waiting') return { ok: false, transient: true, error: 'O terminal de destino está aguardando uma permissão; responda a ela primeiro e tente de novo.' };
+    // Trabalhando (`running` com saída recente): a notificação de permissão do Claude chega ~6 s depois de o diálogo abrir, então nesse intervalo o estado ainda é `running` e o Enter da tarefa aprovaria a
+    // ferramenta pedida. Terminal ocupado espera (nada fica em fila no destino); `running` velho (Esc não dispara o hook Stop) não bloqueia, como em busyReason.
+    if (agentWorking(target)) return { ok: false, transient: true, error: 'O terminal de destino está trabalhando; a tarefa vai quando ele terminar a vez.' };
+    // `running` velho com uma pergunta ao usuário parada na tela (a notificação de permissão não chegou): o Enter responderia a ela
+    if (target.agent?.state === 'running' && screenAsking(task.to)) return { ok: false, transient: true, error: 'O terminal de destino parece esperar uma resposta sua (permissão ou pergunta); responda a ela primeiro.' };
     const joined = task.join ? '(Você entrou no time deste workspace a pedido do usuário: faça só o que a tarefa pede e não envie tarefas nem abra terminais enquanto estiver no time.) ' : '';
     const line = `[Tarefa ${task.id} do maestro] ${joined}${task.text}${task.hint ?? ''} (Ao terminar, chame a ferramenta report_done com task_id ${task.id} e um resumo curto com: o que foi feito, arquivos alterados e pendências.)`;
     const w = typeLine(task.to, target, line); if (!w.ok) { task.status = 'failed'; task.decidedAt = now(); task.note = w.error; return { ok: false, error: w.error }; }
@@ -378,7 +404,11 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
   const CONNECT_GRACE_MS = 90_000; // missão: pane recém-aberto ainda conectando conta como "não pronto" (tenta de novo); passou disso, falha com a explicação
   /** O Assistente só alcança o próprio workspace; o Maestro segue como sempre. */
   const wsOf = (id) => terms().get?.(id)?.workspaceId ?? null; // o peek (leve) não traz o workspace
-  const inReach = (c, p) => { if (c.role !== 'assistant') return true; const w = wsOf(c.terminalId); return !!w && wsOf(p.id) === w; };
+  // Maestro e Assistente só alcançam o PRÓPRIO workspace: panes de outro projeto (outro cliente) não aparecem em list_panes, não têm a saída lida e não recebem tarefa. Sem workspace conhecido (terminal
+  // do chamador já encerrado) não se alcança nada: falha fechada.
+  const inReach = (c, p) => { const w = wsOf(c.terminalId); return !!w && wsOf(p.id) === w; };
+  /** list_tasks do Maestro: só as do workspace dele (a tarefa guarda o workspace do destino ao nascer; tarefa sem workspace não aparece para ninguém além do destino). */
+  const taskInReach = (c, t) => { const w = wsOf(c.terminalId); return !!w && t.workspaceId === w; };
   /** Terminal livre que o Maestro pode PEDIR para pôr no time: mesma pasta de trabalho (workspace), IA que avisa o fim. Quem decide é o usuário. */
   const canJoin = (c, p) => c.role === 'maestro' && p.role === 'assistant' && !free(p) && terms().get?.(p.id)?.view !== 'chat' && terms().get?.(p.id)?.maestro !== null && terms().get?.(p.id)?.maestro !== 'waiting' && typeof terms().setTeamRole === 'function' && !!wsOf(c.terminalId) && wsOf(p.id) === wsOf(c.terminalId);
   function sendTask(caller, args) {
@@ -398,8 +428,8 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     const text = cleanLine(args?.task, MAX_TASK_TEXT + 1); if (!text) return err('A tarefa está vazia.');
     // Cortar em silêncio entregaria uma instrução incompleta ao agente e o maestro acharia que foi tudo: acima do limite a tarefa é RECUSADA, com a saída explicada.
     if (text.length > MAX_TASK_TEXT) return err(`A tarefa passa de ${MAX_TASK_TEXT} caracteres e NÃO foi enviada (seria cortada). Resuma em até ${MAX_TASK_TEXT} caracteres; para detalhes longos, grave-os num arquivo do workspace e cite o caminho na tarefa.`);
-    if (tasks.filter((t) => t.status === 'pending').length >= MAX_PENDING) return err(`Há ${MAX_PENDING} tarefas esperando aprovação; aguarde o usuário decidir.`);
-    const task = { id: uid('task'), from: caller.terminalId, to: to.id, toRole: to.role, toTitle: to.title, text, taskType: route?.id ?? null, hint: route ? harness.hint(route, to) : '' /* `to`: o hint só cita /squad: das skills que o pane de destino tem */, status: 'pending', createdAt: now(), decidedAt: null, decidedBy: null, doneAt: null, summary: null, note: null };
+    if (tasks.filter((t) => t.status === 'pending' && t.from === caller.terminalId).length >= MAX_PENDING) return err(`Há ${MAX_PENDING} tarefas esperando aprovação; aguarde o usuário decidir.`);
+    const task = { id: uid('task'), from: caller.terminalId, to: to.id, workspaceId: wsOf(to.id), toRole: to.role, toTitle: to.title, text, taskType: route?.id ?? null, hint: route ? harness.hint(route, to) : '' /* `to`: o hint só cita /squad: das skills que o pane de destino tem */, status: 'pending', createdAt: now(), decidedAt: null, decidedBy: null, doneAt: null, summary: null, note: null };
     if (join) task.join = join;
     tasks.push(task);
     // entrar no time SEMPRE espera o usuário, mesmo no autônomo: é o terminal dele, com a conversa e as permissões dele
@@ -431,7 +461,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
   };
   const listTasks = (c, a) => {
     sweep();
-    const mine = tasks.filter((t) => c.role === 'maestro' || t.to === c.terminalId || (c.role === 'assistant' && t.from === c.terminalId));
+    const mine = tasks.filter((t) => (c.role === 'maestro' && taskInReach(c, t)) || t.to === c.terminalId || (c.role === 'assistant' && t.from === c.terminalId));
     if (a?.task_id !== undefined) {
       const t = typeof a.task_id === 'string' && TASK_ID_RE.test(a.task_id) ? mine.find((x) => x.id === a.task_id) : null;
       return t ? ok(`${UNTRUSTED_NOTE}\n${JSON.stringify([mcpView(t, true)])}`) : err('task_id inválido ou tarefa não encontrada.');
@@ -470,7 +500,8 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     open_agents: (c, a) => { const r = coordinatesRole(c.role) ? openings.request(c, a) : { error: 'Só um terminal livre, a conversa do chat ou o Maestro pode abrir terminais. Este terminal tem uma função de time: diga ao usuário para pedir a um terminal livre, ao Maestro, ou abrir pelo menu do workspace.' }; return r.error ? err(r.error) : ok(r.text); },
     report_done: (c, a) => {
       sweep(); const t = taskById(a?.task_id);
-      if (!t || t.to !== c.terminalId) return err('Tarefa não encontrada para este pane.');
+      // mesma resposta para "não existe" e "é de outro pane" (não revela ids). As tarefas só vivem em memória: um reinício do FORGE as apaga, e o agente precisa saber o que fazer em vez de insistir.
+      if (!t || t.to !== c.terminalId) return err('Tarefa não encontrada para este pane. Se o FORGE foi reiniciado, as tarefas em andamento foram perdidas: não repita o report_done; escreva o resultado aqui no terminal para o usuário.');
       const replaceAuto = t.status === 'done' && t.auto === true; // o agente lembrou depois do relatório automático: o resumo dele vale mais
       if (t.status !== 'delivered' && !replaceAuto) return err(`A tarefa está em "${t.status}"; só tarefas entregues podem ser concluídas.`);
       const full = cleanLine(a?.summary, MAX_SUMMARY + 1); if (!full) return err('Informe um resumo curto.');
@@ -524,7 +555,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
   // Tarefa de um terminal aberto por open_agents: já autorizada (o usuário aprovou o pedido com o texto dela, ou ligou o autônomo); espera o agente abrir e ficar livre, pelas mesmas regras de digitação de sempre.
   function addOpenedTask({ from, to, text, by, taskType = null }) {
     const route = taskType ? harness?.route?.(taskType) ?? null : null; // a linha da tabela: o tipo, as skills e o agente vão junto da tarefa, como no send_task
-    const task = { id: uid('task'), from, to: to.id, toRole: to.role, toTitle: to.title, text, taskType: route?.id ?? null, hint: route ? harness.hint(route, to) : '', status: 'pending', createdAt: now(), decidedAt: null, decidedBy: null, doneAt: null, summary: null, note: 'O terminal está abrindo; a tarefa vai sozinha.', authorized: true };
+    const task = { id: uid('task'), from, to: to.id, workspaceId: wsOf(to.id), toRole: to.role, toTitle: to.title, text, taskType: route?.id ?? null, hint: route ? harness.hint(route, to) : '', status: 'pending', createdAt: now(), decidedAt: null, decidedBy: null, doneAt: null, summary: null, note: 'O terminal está abrindo; a tarefa vai sozinha.', authorized: true };
     tasks.push(task);
     let tries = 0;
     const step = () => {
@@ -581,13 +612,17 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     sweep(); const t = taskById(id); if (!t) return { ok: false, status: 404, error: 'Tarefa não encontrada.' };
     if (t.status !== 'pending') return { ok: false, status: 409, error: `A tarefa já está em "${t.status}".` };
     if (!approve) { t.status = 'rejected'; t.decidedAt = now(); t.decidedBy = 'user'; return { ok: true, status: 200 }; }
+    let joinedNow = false;
     if (t.join) {
       const target = paneOf(t.to);
       if (target?.agent?.state === 'waiting') return { ok: false, status: 409, error: 'O terminal está aguardando uma permissão; responda a ela primeiro.' };
-      if (target?.role === 'assistant') { const j = terms().setTeamRole(t.to, t.join); if (!j.ok) return { ok: false, status: 409, error: j.error }; }
+      if (agentWorking(target)) return { ok: false, status: 409, error: 'O terminal está trabalhando; espere ele terminar a vez para entrar no time.' }; // antes de mudar a função dele
+      if (target?.role === 'assistant') { const j = terms().setTeamRole(t.to, t.join); if (!j.ok) return { ok: false, status: 409, error: j.error }; joinedNow = true; }
       t.toRole = paneOf(t.to)?.role ?? t.join;
     }
-    const r = deliver(t, 'user'); return r.ok ? { ok: true, status: 200 } : { ok: false, status: 409, error: r.error };
+    const r = deliver(t, 'user');
+    if (!r.ok && joinedNow) { try { terms().setTeamRole(t.to, null); } catch { /* segue no time; o usuário pode tentar de novo */ } } // a entrada só vale junto com a tarefa: sem entrega, volta a ser terminal livre
+    return r.ok ? { ok: true, status: 200 } : { ok: false, status: 409, error: r.error };
   }
 
   /**
@@ -612,7 +647,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     if (line.length > MAX_TASK_TEXT) return { ok: false, error: `A tarefa passa de ${MAX_TASK_TEXT} caracteres e NÃO foi enviada (seria cortada).` };
     const busy = busyReason(to, target); if (busy) return { ok: false, transient: true, error: `O terminal de destino ainda não está pronto: ${busy}.` };
     const origin = cleanLine(source, 20) || 'flow';
-    const task = { id: uid('task'), from: typeof from === 'string' && TERM_ID_RE.test(from) && from !== to ? from : null, to: target.id, toRole: target.role, toTitle: target.title, text: line, taskType: null, hint: '', status: 'pending', createdAt: now(), decidedAt: null, decidedBy: null, doneAt: null, summary: null, note: null, source: origin };
+    const task = { id: uid('task'), from: typeof from === 'string' && TERM_ID_RE.test(from) && from !== to ? from : null, to: target.id, workspaceId: wsOf(target.id), toRole: target.role, toTitle: target.title, text: line, taskType: null, hint: '', status: 'pending', createdAt: now(), decidedAt: null, decidedBy: null, doneAt: null, summary: null, note: null, source: origin };
     tasks.push(task); // antes de entregar: o vigia (watch) olha esta lista
     const r = deliver(task, origin);
     if (!r.ok) { const i = tasks.indexOf(task); if (i >= 0) tasks.splice(i, 1); return { ok: false, error: r.error, ...(r.transient ? { transient: true } : {}) }; }

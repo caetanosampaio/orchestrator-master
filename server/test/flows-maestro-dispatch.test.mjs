@@ -14,7 +14,7 @@ const M = await import('../maestro.js');
 const MA = 'term_aaaaaaaa', B1 = 'term_bbbbbbbb';
 const OLD = '2026-11-03T11:00:00.000Z';
 function world() {
-  const panes = new Map([[MA, { id: MA, role: 'maestro', title: 'Maestro', status: 'running' }], [B1, { id: B1, role: 'builder', title: 'Construtor 1', status: 'running', provider: 'claude', agent: { state: 'idle', at: OLD }, lastOutputAt: OLD }]]);
+  const panes = new Map([[MA, { id: MA, role: 'maestro', title: 'Maestro', status: 'running', workspaceId: 'ws_1' }], [B1, { id: B1, role: 'builder', title: 'Construtor 1', status: 'running', workspaceId: 'ws_1', provider: 'claude', agent: { state: 'idle', at: OLD }, lastOutputAt: OLD }]]);
   const written = [], timers = []; let n = 0;
   const api = {
     get: (id) => panes.get(id) ?? null, list: () => [...panes.values()],

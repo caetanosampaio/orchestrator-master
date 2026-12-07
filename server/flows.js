@@ -52,7 +52,7 @@ import * as store from './store.js';
 import { ROLES, MAX_SESSIONS } from './terminals.js';
 import { isProvider, validateChoice, providerIds, providerOptions, getProvider, accountSpecOf, DEFAULT_PROVIDER, coordinates, noCoordinationMessage, canPlan, canStep, coordinationBlock } from './providers/index.js';
 import { ACCOUNT_ID_RE } from './account-compat.js';
-import { cleanLine, compactOutput, MAX_TASK_TEXT, MAX_SUMMARY } from './maestro.js';
+import { cleanLine, compactOutput, MAX_TASK_TEXT, MAX_SUMMARY, STALE_RUNNING_MS } from './maestro.js';
 import { asyncRoute } from './async-route.js';
 import { validateSchedule, freshScheduleState, readScheduleState, createFlowScheduler, SCHEDULE_KINDS, MAX_EVERY_HOURS } from './flow-schedule.js';
 import { git as realGit, worktreeProblem } from './worktrees.js';
@@ -819,7 +819,8 @@ export function createFlows({ db, terminals, maestro, accounts = null, flowGit =
   const pendingIntegration = () => ({ state: 'pending', from: null, to: null, conflicts: [], files: [], error: null, at: now() });
   const stepDef = (flow, id) => flow.steps.find((s) => s.id === id);
   /** Estado REAL do agente no terminal (hooks/OSC): null se o terminal acabou ou não há sinal. */
-  const agentStateOf = (tid) => { const t = peekT(tid); return t?.status === 'running' ? t.agent?.state ?? null : null; };
+  // `running` sem nenhuma saída há STALE_RUNNING_MS é estado velho (o Esc não dispara o hook Stop): vira "sem sinal", senão a etapa fica sem poder ser aceita, recusada ou continuada.
+  const agentStateOf = (tid) => { const t = peekT(tid); if (t?.status !== 'running') return null; const st = t.agent?.state ?? null; return st === 'running' && Date.now() - Date.parse(t.lastOutputAt) >= STALE_RUNNING_MS ? null : st; };
   const agentBusyNow = (tid) => { const st = agentStateOf(tid); return st === 'running' || st === 'waiting'; };
 
   /**

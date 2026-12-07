@@ -18,7 +18,7 @@ const { createTerminalManager } = await import('../terminals.js');
 const MA = 'term_aaaaaaaa', B1 = 'term_bbbbbbbb', B2 = 'term_cccccccc', RV = 'term_dddddddd';
 /** Terminais simulados: registra o que foi escrito. */
 function fakeTerms() {
-  const panes = new Map([[MA, 'maestro'], [B1, 'builder'], [B2, 'builder'], [RV, 'reviewer']].map(([id, role]) => [id, { id, role, title: `${role}-${id.slice(5, 7)}`, status: 'running', usage: { total: 10 } }]));
+  const panes = new Map([[MA, 'maestro'], [B1, 'builder'], [B2, 'builder'], [RV, 'reviewer']].map(([id, role]) => [id, { id, role, title: `${role}-${id.slice(5, 7)}`, status: 'running', workspaceId: 'ws_1', usage: { total: 10 } }]));
   const written = [], out = new Map();
   return { panes, written, out, api: {
     get: (id) => panes.get(id) ?? null, list: () => [...panes.values()],
@@ -298,12 +298,12 @@ test('confirmação do envio: Claude (hooks) repete; reagiu, ocupado, sem sinal,
   };
   const old = '2026-11-03T11:59:00.000Z';
   assert.equal(run((w) => codexPane(w, { state: 'idle', at: old }), (w) => { w.ft.panes.get(B1).agent = { state: 'running', at: '2026-11-03T12:00:00.300Z' }; }), 1, 'começou a trabalhar depois do Enter');
-  assert.equal(run((w) => codexPane(w, { state: 'running', at: old })), 1, 'já estava ocupado: não dá para confirmar');
+  assert.equal(run((w) => { codexPane(w, { state: 'running', at: old }).lastOutputAt = old; }), 1, 'running velho (sem saída há mais de 15 s): é entregue, e já ocupado não dá para confirmar');
   assert.equal(run((w) => codexPane(w, { state: 'waiting', at: old })), 0, 'esperando permissão: nem é entregue');
   assert.equal(run((w) => { w.ft.panes.get(B1).provider = 'codex'; }), 1, 'sem sinal de estado: nada a confirmar');
   assert.equal(run((w) => { w.ft.panes.get(B1).agent = { state: 'idle', at: old }; }), 2, 'Claude (hooks): pronto e sem reação ao Enter (engolido, como no Mac) => repete uma vez');
   assert.equal(run((w) => { w.ft.panes.get(B1).agent = { state: 'completed', at: old }; }, (w) => { w.ft.panes.get(B1).agent = { state: 'running', at: '2026-11-03T12:00:00.300Z' }; }), 1, 'Claude: reagiu (UserPromptSubmit => running): nada é repetido');
-  assert.equal(run((w) => { w.ft.panes.get(B1).agent = { state: 'running', at: old }; }), 1, 'Claude já ocupado: não dá para confirmar, não repete');
+  assert.equal(run((w) => { Object.assign(w.ft.panes.get(B1), { agent: { state: 'running', at: old }, lastOutputAt: old }); }), 1, 'Claude running velho: não dá para confirmar, não repete');
   assert.equal(run((w) => codexPane(w, { state: 'idle', at: old }), (w) => { w.ft.panes.get(B1).lastOutputAt = new Date().toISOString(); }), 1, 'saída recente: o usuário pode estar digitando');
   assert.equal(run((w) => codexPane(w, { state: 'idle', at: old }), (w) => { w.ft.panes.get(B1).status = 'exited'; }), 1, 'o terminal acabou: nada a repetir');
 });
@@ -663,4 +663,131 @@ test('relatório automático: espera o trabalho em segundo plano; o digitado é 
   assert.equal(w.m.snapshot().tasks[0].status, 'done');
   assert.match(w.m.snapshot().tasks[0].summary, /TRECHO-DA-TELA/);
   assert.doesNotMatch(lastTyped(w), /TRECHO-DA-TELA/);
+});
+
+// ---- revisão de comunicação Maestro x agentes (2026-12-07): entrega a pane ocupado, estado velho, workspace e mensagens ----
+const RECENT = () => new Date().toISOString(), OLD = '2026-11-03T11:00:00.000Z';
+
+test('entrega: pane TRABALHANDO (running com saída recente) não recebe a tarefa (o Enter aprovaria a permissão que abriu há menos de 6 s); espera e entrega quando termina', () => {
+  const w = world(), b = w.ft.panes.get(B1);
+  b.agent = { state: 'running', at: RECENT() }; b.lastOutputAt = RECENT();
+  w.call(maestroOf(w), 'send_task', { pane_id: B1, task: 'faça x' });
+  const id = w.m.snapshot().tasks[0].id, d = w.m.decide(id, true);
+  assert.equal(d.ok, false); assert.equal(d.status, 409); assert.match(d.error, /trabalhando/);
+  assert.equal(w.ft.written.length, 0, 'nada foi digitado'); assert.equal(w.m.snapshot().tasks[0].status, 'pending');
+  b.agent = { state: 'completed', at: RECENT() }; assert.equal(w.m.decide(id, true).ok, true); assert.equal(w.ft.written.length, 1);
+  // modo autônomo: fica pendente com o aviso e entrega sozinho quando o agente termina a vez
+  const v = world(), c = v.ft.panes.get(B1); v.m.setAutonomous(true); c.agent = { state: 'running', at: RECENT() }; c.lastOutputAt = RECENT();
+  assert.match(v.text(v.call(maestroOf(v), 'send_task', { pane_id: B1, task: 'faça y' })), /AGUARDANDO aprovação/);
+  assert.equal(v.ft.written.length, 0); assert.match(v.m.snapshot().tasks[0].note, /trabalhando/);
+  c.agent = { state: 'completed', at: RECENT() }; v.timers.shift()();
+  assert.equal(v.m.snapshot().tasks[0].status, 'delivered'); assert.equal(v.m.snapshot().tasks[0].decidedBy, 'auto');
+  // running VELHO (sem saída há mais de 15 s: o Esc não dispara o hook Stop) não bloqueia
+  const x = world(), e = x.ft.panes.get(B1); Object.assign(e, { agent: { state: 'running', at: OLD }, lastOutputAt: OLD });
+  x.call(maestroOf(x), 'send_task', { pane_id: B1, task: 'faça z' }); assert.equal(x.m.decide(x.m.snapshot().tasks[0].id, true).ok, true);
+});
+
+test('relatório automático: running VELHO (Esc não dispara o hook Stop) vira conclusão automática em vez de prender a tarefa; Stop entre dois ciclos do vigia também', () => {
+  const w = world(); delivered(w); const b = w.ft.panes.get(B1);
+  b.agent = { state: 'running', at: NEWER, event: 'UserPromptSubmit' }; b.lastOutputAt = NEWER; w.watchers.shift()();
+  w.tick(10_000); w.watchers.shift()(); assert.equal(w.m.snapshot().tasks[0].status, 'delivered', 'saída há 9 s: ainda trabalhando');
+  w.tick(10_000); w.watchers.shift()();
+  const t = w.m.snapshot().tasks[0]; assert.equal(t.status, 'done'); assert.equal(w.m.taskState(t.id).auto, true, 'não é conclusão confirmada pelo agente');
+  // tarefa curta: o `running` veio e passou entre dois ciclos; o Stop do hook depois da entrega prova que a vez rodou
+  const v = world(); delivered(v); const c = v.ft.panes.get(B1);
+  c.agent = { state: 'completed', at: '2026-11-03T12:00:03.000Z', event: 'Stop' }; c.lastOutputAt = '2026-11-03T12:00:03.000Z'; v.tick(10_000); v.watchers.shift()();
+  assert.equal(v.m.snapshot().tasks[0].status, 'done');
+  // sem o evento Stop (estado vindo de OSC/idle) nada muda: sem trabalho observado não conclui
+  const u = world(); delivered(u); const d = u.ft.panes.get(B1);
+  d.agent = { state: 'idle', at: '2026-11-03T12:00:03.000Z', event: 'osc' }; d.lastOutputAt = '2026-11-03T12:00:03.000Z'; u.tick(10_000); u.watchers.shift()();
+  assert.equal(u.m.snapshot().tasks[0].status, 'delivered');
+});
+
+test('o Maestro só alcança o PRÓPRIO workspace: list_panes, read_pane_output, send_task e list_tasks de outro projeto ficam de fora', () => {
+  const w = world(); for (const id of [MA, B1, RV]) w.ft.panes.get(id).workspaceId = 'ws_1'; w.ft.panes.get(B2).workspaceId = 'ws_2';
+  const OTHER = 'term_eeeeeeee'; w.ft.panes.set(OTHER, { id: OTHER, role: 'maestro', title: 'maestro-2', status: 'running', workspaceId: 'ws_2' });
+  const ma = maestroOf(w), m2 = w.as(OTHER, 'maestro');
+  const ids = (c) => JSON.parse(w.text(w.call(c, 'list_panes'))).map((p) => p.pane_id);
+  assert.deepEqual(ids(ma).sort(), [B1, RV].sort(), 'o Maestro de ws_1 não vê os panes de ws_2'); assert.deepEqual(ids(m2), [B2]);
+  w.ft.out.set(B2, 'conteúdo do outro projeto'); w.ft.out.set(B1, 'conteúdo daqui');
+  assert.equal(w.call(ma, 'read_pane_output', { pane_id: B2 }).isError, true); assert.match(w.text(w.call(ma, 'read_pane_output', { pane_id: B1 })), /conteúdo daqui/);
+  assert.match(w.text(w.call(ma, 'send_task', { pane_id: B2, task: 'x' })), /pane_id inválido/);
+  w.call(m2, 'send_task', { pane_id: B2, task: 'segredo do outro projeto' }); w.call(ma, 'send_task', { pane_id: B1, task: 'tarefa daqui' });
+  assert.doesNotMatch(w.text(w.call(ma, 'list_tasks')), /segredo/); assert.match(w.text(w.call(ma, 'list_tasks')), /tarefa daqui/);
+  assert.match(w.text(w.call(m2, 'list_tasks')), /segredo/); assert.doesNotMatch(w.text(w.call(m2, 'list_tasks')), /tarefa daqui/);
+});
+
+test('report_done de tarefa que não existe (ex.: o FORGE reiniciou) explica o que fazer, e a resposta é a mesma para tarefa de outro pane', () => {
+  const w = world(); w.call(maestroOf(w), 'send_task', { pane_id: B2, task: 'de B2' }); const other = w.m.snapshot().tasks[0].id;
+  const a = w.call(builderOf(w), 'report_done', { task_id: 'task_00000099', summary: 'ok' }), b = w.call(builderOf(w), 'report_done', { task_id: other, summary: 'ok' });
+  assert.equal(a.isError, true); assert.match(w.text(a), /reiniciado/); assert.equal(w.text(a), w.text(b), 'não revela se o id existe');
+});
+
+test('confirmação do envio: com uma pergunta ao usuário na tela (hook lento) o Enter NÃO é repetido', () => {
+  const w = world(); codexPane(w, { state: 'idle', at: '2026-11-03T11:59:00.000Z' }); sendTo(w);
+  w.timers[0](); w.tick(500); w.ft.out.set(B1, 'Do you want to create teste.txt? (y/n)'); w.timers[1]();
+  assert.equal(entersTo(w), 1, 'só o Enter da entrega');
+});
+
+test('limite de pendentes é POR Maestro: um que enche o dele não trava os outros', () => {
+  const w = world(), OTHER = 'term_eeeeeeee'; w.ft.panes.set(OTHER, { id: OTHER, role: 'maestro', title: 'maestro-2', status: 'running', workspaceId: 'ws_1' });
+  for (let i = 0; i < M.MAX_PENDING; i++) assert.equal(w.call(maestroOf(w), 'send_task', { pane_id: B1, task: `t${i}` }).isError, undefined);
+  assert.equal(w.call(maestroOf(w), 'send_task', { pane_id: B1, task: 'a mais' }).isError, true);
+  assert.equal(w.call(w.as(OTHER, 'maestro'), 'send_task', { pane_id: B2, task: 'do outro' }).isError, undefined);
+});
+
+test('entrar no time só vale junto com a tarefa: pane trabalhando = 409 sem mudar a função; se a entrega falha depois de entrar, o terminal volta a ser livre', () => {
+  const w = world(), calls = []; const b = w.ft.panes.get(B1); Object.assign(b, { role: 'assistant', workspaceId: 'ws_1' }); w.ft.panes.get(MA).workspaceId = 'ws_1';
+  w.ft.api.setTeamRole = (id, role) => { calls.push([id, role]); const p = w.ft.panes.get(id); p.role = role ?? 'assistant'; return { ok: true }; };
+  const cred = w.m.issue({ terminalId: B1, role: 'assistant' }); w.m.authenticate(JSON.parse(fs.readFileSync(cred.configPath, 'utf8')).mcpServers.forge.headers.Authorization); // o terminal já falou com o MCP: pode entrar no time
+  b.agent = { state: 'running', at: RECENT() }; b.lastOutputAt = RECENT();
+  assert.match(w.text(w.call(maestroOf(w), 'send_task', { pane_id: B1, task: 'ajude', team_role: 'builder' })), /AGUARDANDO o usuário permitir/);
+  const id = w.m.snapshot().tasks[0].id, busy = w.m.decide(id, true);
+  assert.equal(busy.status, 409); assert.match(busy.error, /trabalhando/); assert.deepEqual(calls, [], 'ocupado: a função dele nem chega a mudar'); assert.equal(w.m.snapshot().tasks[0].status, 'pending');
+  b.agent = { state: 'completed', at: RECENT() }; w.ft.api.write = () => ({ ok: false, status: 409, error: 'O terminal não aceitou a entrada.' });
+  const d = w.m.decide(id, true); assert.equal(d.ok, false);
+  assert.deepEqual(calls, [[B1, 'builder'], [B1, null]], 'entrou e saiu: nada de meio-termo');
+});
+
+test('running VELHO com uma pergunta ao usuário parada na tela (a notificação de permissão não chegou): não recebe a tarefa e não vira relatório automático', () => {
+  const w = world(), b = w.ft.panes.get(B1); Object.assign(b, { agent: { state: 'running', at: OLD }, lastOutputAt: OLD });
+  w.ft.out.set(B1, 'Do you want to proceed? (y/n)');
+  w.call(maestroOf(w), 'send_task', { pane_id: B1, task: 'faça x' });
+  const id = w.m.snapshot().tasks[0].id, d = w.m.decide(id, true);
+  assert.equal(d.status, 409); assert.match(d.error, /esperar uma resposta/); assert.equal(w.ft.written.length, 0, 'nada foi digitado sobre a pergunta');
+  w.ft.out.set(B1, 'tudo certo'); assert.equal(w.m.decide(id, true).ok, true, 'sem a pergunta, entrega');
+  // já entregue e depois parado numa pergunta: não é conclusão
+  const v = world(); delivered(v); const c = v.ft.panes.get(B1);
+  c.agent = { state: 'running', at: NEWER, event: 'UserPromptSubmit' }; c.lastOutputAt = NEWER; v.watchers.shift()();
+  v.ft.out.set(B1, 'Allow this command? (y/n)'); v.tick(30_000); v.watchers.shift()();
+  assert.equal(v.m.snapshot().tasks[0].status, 'delivered'); assert.match(v.m.snapshot().tasks[0].note, /esperando você responder/);
+});
+
+test('isolamento falha FECHADO: Maestro cujo próprio terminal não tem workspace conhecido não enxerga nem alcança ninguém', () => {
+  const w = world(); w.ft.panes.get(MA).workspaceId = undefined; const ma = maestroOf(w);
+  assert.deepEqual(JSON.parse(w.text(w.call(ma, 'list_panes'))), []); assert.equal(w.call(ma, 'read_pane_output', { pane_id: B1 }).isError, true); assert.equal(w.call(ma, 'send_task', { pane_id: B1, task: 'x' }).isError, true);
+});
+
+test('pendente que expirou enquanto o terminal estava ocupado diz o motivo (não "sem decisão"); sem motivo, a nota de sempre', () => {
+  const w = world(), b = w.ft.panes.get(B1); w.m.setAutonomous(true); b.agent = { state: 'running', at: RECENT() }; b.lastOutputAt = RECENT();
+  w.call(maestroOf(w), 'send_task', { pane_id: B1, task: 'faça x' }); b.agent = { state: 'running', at: RECENT() };
+  w.tick(11 * 60_000); const t = w.m.snapshot().tasks[0];
+  assert.equal(t.status, 'expired'); assert.match(t.note, /^Sem entrega em 10 minutos\. Último motivo: .*trabalhando/);
+  const v = world(); v.call(maestroOf(v), 'send_task', { pane_id: B1, task: 'sem aprovar' }); v.tick(11 * 60_000);
+  assert.equal(v.m.snapshot().tasks[0].note, 'Sem decisão em 10 minutos.');
+});
+
+test('confirmação do envio: um "(y/n)" escrito na PRÓPRIA tarefa não conta como pergunta do agente (o Enter engolido ainda é repetido); pergunta de verdade continua bloqueando', () => {
+  const w = world(); codexPane(w, { state: 'idle', at: '2026-11-03T11:59:00.000Z' });
+  const task = 'responda ao usuário se ele quer continuar (y/n) e siga'; w.call(maestroOf(w), 'send_task', { pane_id: B1, task }); w.m.decide(w.m.snapshot().tasks[0].id, true);
+  w.timers[0](); w.tick(500);
+  const typed = w.ft.written.find((x) => x[0] === B1 && x[1] !== '\r')[1].replace(/\x1b\[20[01]~/g, ''); // a linha exata que o FORGE digitou, como a TUI a mostra no campo de entrada
+  w.ft.out.set(B1, `\x1b[1m> ${typed}\x1b[0m`);
+  w.timers[1](); assert.equal(entersTo(w), 2, 'o texto da tarefa na tela foi descontado: repete o Enter');
+});
+
+test('busyReason: terminal que ainda não imprimiu nada (lastOutputAt null) está iniciando; undefined (sem o campo) segue a regra de sempre', () => {
+  const w = world(); const ma = w.ft.panes.get(MA); ma.agent = IDLE;
+  ma.lastOutputAt = null; assert.match(w.m.busyReason(MA, ma), /iniciando/);
+  ma.lastOutputAt = '2026-11-03T11:00:00.000Z'; assert.equal(w.m.busyReason(MA, ma), null);
 });

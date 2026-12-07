@@ -590,3 +590,14 @@ test('motivo acompanha o agente: voltou a trabalhar = o limite deixa de ser o mo
   term.agent = { state: 'running', at: READY.at }; await w.tick(); w.outputs.set(tid, 'Pronto, terminei. Quer que eu rode os testes?'); term.agent = { ...READY }; await w.tick();
   assert.deepEqual([w.step('s1').status, w.step('s1').stopReason], ['waiting', null], 'parou por outro motivo');
 });
+
+test('aguardando confirmação: `running` VELHO (o Esc não dispara o hook Stop; sem saída há mais de 15 s) não prende a etapa: aceitar volta a funcionar', async () => {
+  const w = world(); await w.start([S('s1')], { maxParallel: 1 });
+  Object.assign(w.tasks.get(w.step('s1').taskId), { status: 'done', summary: 'Relatório automático: parei', auto: true }); await w.tick();
+  assert.deepEqual(statuses(w), ['waiting']);
+  const term = w.terms.get(w.step('s1').terminalId), decide = () => w.flows.decideStep(w.flow.id, w.run.id, 's1', { decision: 'accept' });
+  term.agent = { state: 'running', at: new Date().toISOString() }; term.lastOutputAt = new Date().toISOString();
+  assert.equal(decide().status, 409, 'saída recente: de fato trabalhando'); assert.match(decide().error, /voltou a trabalhar/);
+  term.lastOutputAt = '2026-01-01T00:00:00.000Z'; // estado velho
+  assert.equal(decide().status, 200, 'sem saída há muito tempo o `running` é só estado velho');
+});

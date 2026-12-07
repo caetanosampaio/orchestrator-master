@@ -66,7 +66,8 @@ test('a conversa só alcança o próprio workspace e só vê as próprias tarefa
   const w = world(); w.pane(ID('b')); w.pane(ID('c'), { workspaceId: 'ws_2' }); w.pane(ID('d'), { role: 'maestro', workspaceId: 'ws_2' });
   const ids = JSON.parse(w.call('list_panes', {}).text).map((p) => p.pane_id); assert.ok(ids.includes(ID('b')) && !ids.includes(ID('c')) && !ids.includes(ID('a')) && !ids.includes(ID('d'))); assert.equal(w.call('send_task', { pane_id: ID('c'), task: 'x' }).err, true); assert.equal(w.call('read_pane_output', { pane_id: ID('c') }).err, true); assert.equal(w.call('read_pane_output', { pane_id: ID('b') }).err, false);
   assert.equal(w.call('send_task', { pane_id: ID('b'), task: 'minha' }).err, false); const ma = { terminalId: ID('d'), role: 'maestro' }; assert.equal(w.call('send_task', { pane_id: ID('c'), task: 'segredo do outro' }, ma).err, false); assert.doesNotMatch(w.call('list_tasks', {}).text, /segredo/); assert.match(w.call('list_tasks', {}).text, /minha/);
-  assert.match(w.call('send_task', { pane_id: ID('a'), task: 'x' }, ma).text, /conversa do usuário/, 'ninguém manda tarefa para a conversa');
+  assert.match(w.call('send_task', { pane_id: ID('a'), task: 'x' }, ma).text, /pane_id inválido/, 'o Maestro de outro workspace nem enxerga a conversa');
+  w.pane(ID('e'), { role: 'maestro' }); assert.match(w.call('send_task', { pane_id: ID('a'), task: 'x' }, { terminalId: ID('e'), role: 'maestro' }).text, /conversa do usuário/, 'ninguém manda tarefa para a conversa');
 });
 
 test('recusar não abre; pedido de quem saiu ou velho demais expira; no máximo 2 esperando; sem vagas é recusado na hora', async () => {
@@ -172,7 +173,7 @@ test('cartão do Maestro mostra de qual terminal veio o pedido, com modelo e esf
   assert.match(pop, /pedido por \{nameOf\(o\.from\)\}/); assert.match(pop, /a\.modelLabel, a\.effortLabel/); assert.ok(pop.includes('...asks.filter('), 'pedido vindo da visão terminal abre o painel');
   assert.ok(fs.readFileSync(new URL('../../client/src/components/WorkspaceDialogs.jsx', import.meta.url), 'utf8').includes("role: role === 'assistant' ? freeRole(providers, ai) : role"), 'o diálogo confere o papel Livre ao abrir');
   const card = fs.readFileSync(new URL('../../client/src/components/chat/AgentRequests.jsx', import.meta.url), 'utf8'); assert.match(card, /a\.modelLabel, a\.effortLabel/);
-  const w = world(); const r = w.call('send_task', { pane_id: ID('a'), task: 'x' }, { terminalId: ID('m'), role: 'maestro' }); assert.match(r.text, /terminal livre/);
+  const w = world(); w.pane(ID('m'), { role: 'maestro' }); const r = w.call('send_task', { pane_id: ID('a'), task: 'x' }, { terminalId: ID('m'), role: 'maestro' }); assert.match(r.text, /terminal livre/);
 });
 
 test('Copilot (sem estado do agente, 2026-12-02): a tarefa do terminal aberto espera a conexão ao MCP e o silêncio, e então vai sozinha (antes ficava parada)', async () => {

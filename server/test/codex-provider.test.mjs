@@ -136,9 +136,9 @@ test('terminais: providers() lista Claude e Codex com disponibilidade e capacida
 // ---------- Maestro: credencial sem arquivo, colagem entre colchetes, list_panes ----------
 const MA = 'term_aaaaaaaa', CX = 'term_bbbbbbbb', CL = 'term_cccccccc';
 function mworld() {
-  const panes = new Map([[MA, { id: MA, role: 'maestro', provider: 'claude', title: 'M', status: 'running', usage: { total: 1 } }],
-    [CX, { id: CX, role: 'builder', provider: 'codex', title: 'CX', status: 'running', usage: null, worktreeId: 'wt_1', cwd: '/w/wt1', branch: 'orch/wt_1' }],
-    [CL, { id: CL, role: 'builder', provider: 'claude', title: 'CL', status: 'running', usage: null, worktreeId: null, cwd: '/w' }]]);
+  const panes = new Map([[MA, { id: MA, role: 'maestro', provider: 'claude', title: 'M', status: 'running', workspaceId: 'ws_1', usage: { total: 1 } }],
+    [CX, { id: CX, role: 'builder', provider: 'codex', title: 'CX', status: 'running', workspaceId: 'ws_1', usage: null, worktreeId: 'wt_1', cwd: '/w/wt1', branch: 'orch/wt_1' }],
+    [CL, { id: CL, role: 'builder', provider: 'claude', title: 'CL', status: 'running', workspaceId: 'ws_1', usage: null, worktreeId: null, cwd: '/w' }]]);
   const written = [], timers = []; let n = 0;
   const api = { get: (id) => panes.get(id) ?? null, peek: (id) => panes.get(id) ?? null, list: () => [...panes.values()], write: (id, d) => { written.push([id, d]); return { ok: true, status: 200 }; }, readOutput: () => '' };
   const dir = path.join(tmp, `mcp-${Math.random().toString(16).slice(2)}`);

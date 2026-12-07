@@ -202,8 +202,8 @@ test('times e missões: vaga ou etapa com IA sem coordenação é recusada na va
 
 test('Maestro: o terminal livre (IA sem coordenação) aparece em list_panes com coordinated:false e NÃO recebe send_task nem dispatch (não teria como avisar o fim)', () => {
   const MA = 'term_aaaaaaaa', GE = 'term_bbbbbbbb', CL = 'term_cccccccc', OC = 'term_dddddddd';
-  const panes = new Map([[MA, { id: MA, role: 'maestro', provider: 'claude', title: 'M', status: 'running' }], [GE, { id: GE, role: 'builder', provider: 'gemini', title: 'G', status: 'running' }],
-    [OC, { id: OC, role: 'builder', provider: 'opencode', title: 'O', status: 'running' }], [CL, { id: CL, role: 'builder', provider: 'claude', title: 'C', status: 'running' }]]);
+  const panes = new Map([[MA, { id: MA, role: 'maestro', provider: 'claude', title: 'M', status: 'running', workspaceId: 'ws_1' }], [GE, { id: GE, role: 'builder', provider: 'gemini', title: 'G', status: 'running', workspaceId: 'ws_1' }],
+    [OC, { id: OC, role: 'builder', provider: 'opencode', title: 'O', status: 'running', workspaceId: 'ws_1' }], [CL, { id: CL, role: 'builder', provider: 'claude', title: 'C', status: 'running', workspaceId: 'ws_1' }]]);
   const written = [], timers = []; let n = 0;
   const api = { get: (id) => panes.get(id) ?? null, peek: (id) => panes.get(id) ?? null, list: () => [...panes.values()], write: (id, d) => { written.push([id, d]); return { ok: true, status: 200 }; }, readOutput: () => '' };
   const m = M.createMaestro({ getTerminals: () => api, mcpDir: path.join(tmp, `mcp-${Math.random().toString(16).slice(2)}`), url: 'http://127.0.0.1:4999/mcp', serverName: 'forge_ab12cd', uid: (p) => `${p}_${String(++n).padStart(8, '0')}`, setTimer: (fn) => { timers.push(fn); return { unref() {} }; } });

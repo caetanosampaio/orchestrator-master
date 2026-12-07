@@ -148,7 +148,7 @@ test('o que a tabela FAZ nos terminais: Maestro novo abre com o modelo/esforço 
 // ---- Maestro: list_routes e task_type ----
 const MA = 'term_aaaaaaaa', B1 = 'term_bbbbbbbb';
 function maestroWorld(dbm) {
-  const panes = new Map([[MA, { id: MA, role: 'maestro', title: 'Maestro', status: 'running', provider: 'claude' }], [B1, { id: B1, role: 'builder', title: 'Construtor', status: 'running', provider: 'claude', skills: ['protocolo-do-squad', 'implementar-em-passos-pequenos', 'relato-de-conclusao'], agent: { state: 'idle', at: '2020-01-01T00:00:00Z' } }]]); // `skills`: as que o pane tem de fato (o hint só cita essas)
+  const panes = new Map([[MA, { id: MA, role: 'maestro', title: 'Maestro', status: 'running', workspaceId: 'ws_1', provider: 'claude' }], [B1, { id: B1, role: 'builder', title: 'Construtor', status: 'running', workspaceId: 'ws_1', provider: 'claude', skills: ['protocolo-do-squad', 'implementar-em-passos-pequenos', 'relato-de-conclusao'], agent: { state: 'idle', at: '2020-01-01T00:00:00Z' } }]]); // `skills`: as que o pane tem de fato (o hint só cita essas)
   const written = [], timers = [];
   const terms = { get: (id) => panes.get(id) ?? null, peek: (id) => panes.get(id) ?? null, list: () => [...panes.values()], write: (id, d) => { written.push([id, d]); return { ok: true }; }, readOutput: () => '' };
   const m = M.createMaestro({ getTerminals: () => terms, harness: { routes: () => H.routesForMaestro(dbm), route: (t) => H.routeFor(dbm, t), hint: H.taskHint }, setTimer: (fn) => { timers.push(fn); return { unref() {} }; } });
