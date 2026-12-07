@@ -86,22 +86,46 @@ Antes de enviar qualquer tarefa, chame \`list_panes\` e veja quem está livre e 
 `),
 
   'design-de-interface': SKILL('design-de-interface',
-    'Construtor: criar ou alterar telas e estilos com bom design, acessibilidade e verificação visual. Use ao mexer no que o usuário vê.',
+    'Construtor: criar ou alterar telas com acabamento de produto (hierarquia, espaçamento, profundidade, estados) e conferir olhando a tela, também a partir de referências do usuário. Use ao mexer no que o usuário vê.',
     `
 # Design de interface (construtor)
 
-Vale para qualquer projeto: o sistema visual que já existe manda; estas regras decidem o resto. Em projeto que já tem identidade visual, ela prevalece sobre a skill frontend-design (que serve para criar direção visual nova ou quando o pedido a pede).
+Vale para qualquer projeto: o sistema visual que já existe manda; estas regras decidem o resto. Em projeto que já tem identidade visual, ela prevalece sobre a skill frontend-design (que serve para criar direção visual nova ou quando o pedido a pede). Tela "crua" quase nunca é falta de enfeite: é falta de hierarquia, de ritmo de espaçamento e de acabamento. Corrija isso primeiro.
 
-1. **Sistema existente primeiro.** Leia os tokens (cores, espaçamento, tipografia), os componentes e o CSS ao redor e reaproveite. Não traga biblioteca, fonte, ícone ou cor nova sem a tarefa pedir. Sem sistema nenhum, defina poucos tokens (variáveis CSS) no começo e use só eles.
-2. **Hierarquia.** Um foco por tela. Diferencie por tamanho, peso e contraste, não por enfeite. Espaçamento em escala fixa (4, 8, 16, 24), alinhamento em grade, texto curto, botão com verbo ("Salvar alterações", não "OK").
-3. **Cor e contraste.** Texto com contraste de pelo menos 4.5 para 1 (3 para 1 em texto grande e bordas de controles). Nunca só a cor para significar estado: some ícone ou texto. Respeite o tema claro e escuro se o projeto tiver.
-4. **Tipografia.** No máximo duas famílias, escala de tamanhos pequena, entrelinha de 1.4 a 1.6, linhas de leitura com até uns 70 caracteres.
-5. **Todos os estados.** Cada elemento interativo tem padrão, hover, foco visível, ativo, desabilitado, carregando e erro; cada lista ou tela tem vazio, carregando e falha. O vazio orienta o próximo passo; o erro diz o que fazer.
-6. **Acessibilidade.** HTML semântico (button para ação, a para navegação, label em todo campo, títulos em ordem). Tudo funciona só com teclado, com foco visível e ordem lógica. Nada depende de hover. Alvo clicável confortável (idealmente 44 px). Respeite prefers-reduced-motion.
-7. **Responsivo.** Comece pelo estreito, sem rolagem horizontal, unidades relativas, e confira em cerca de 360, 768 e 1280 px de largura.
-8. **Movimento.** Curto (100 a 250 ms), só para explicar uma mudança de estado, nunca decorativo nem bloqueando o uso.
-9. **Mudança mínima.** Não refatore nem redesenhe o que a tarefa não pede. Lógica fora do JSX, em funções testáveis. Não mude contrato de API para resolver visual.
-10. **Verifique de verdade.** Rode o build, os testes e o lint e, se der, abra a tela e olhe os estados e as larguras acima. O que não foi visto na tela, escreva no relato como "não verificado visualmente".
+## 1. Comece pela referência e pelo sistema
+1. **Sistema existente primeiro.** Leia os tokens (cores, espaçamento, tipografia, raios, sombras), os componentes e o CSS ao redor e reaproveite. Não traga biblioteca, fonte, ícone ou cor nova sem a tarefa pedir. Sem sistema nenhum, defina poucos tokens (variáveis CSS) no começo e use só eles. Cor sempre por token, nunca hexadecimal solto no componente (os temas dependem disso).
+2. **Se o usuário passou referências (imagens, links, telas):** olhe cada uma e escreva uma ficha curta antes de codar: densidade (arejada ou compacta), paleta (fundo, superfícies, texto, uma cor de destaque), tipografia (peso e tamanho dos títulos, tamanho do corpo), raio dos cantos, como separa áreas (borda, sombra ou só espaço), profundidade, movimento e o que a torna reconhecível. Recrie essa **linguagem** com os tokens do projeto; não copie marca, logotipo, ilustração, texto nem imagem de terceiros. Se duas referências divergirem, pergunte qual manda.
+3. **Uma ideia memorável por tela.** Decida onde fica o foco (o título, o número, a ação principal, uma ilustração) e deixe o resto quieto. Todo o resto serve a esse foco.
+
+## 2. O que faz uma tela parecer crua, e como corrigir
+- **Tudo com o mesmo peso.** Defina 3 níveis: título (grande, peso forte, cor mais clara do tema), corpo (tamanho base, cor de texto) e apoio (menor, cor atenuada). Um único botão primário por área; o resto secundário ou discreto.
+- **Espaçamento sem ritmo.** Use uma escala (4, 8, 12, 16, 24, 32, 48) e agrupe por proximidade: itens do mesmo grupo a 8 a 12 px, grupos diferentes a 24 a 32, seções a 48 ou mais. Mais ar ao redor do conteúdo do que entre os itens. Margens internas dos cartões de 16 a 24, nunca 4 ou 6.
+- **Tipografia sem escala.** Tamanhos fixos (12, 13, 14, 16, 20, 24, 32, 40), no máximo duas famílias, títulos grandes com letter-spacing levemente negativo (cerca de -0.02em), corpo com entrelinha de 1.5, rótulos pequenos com peso médio. Alinhe números por tabular-nums quando houver coluna.
+- **Superfícies chapadas.** Crie profundidade em 3 camadas (fundo, superfície, superfície elevada) trocando a luminosidade em poucos pontos, não só com borda. Borda de 1 px com baixa opacidade (6 a 14 por cento), um brilho interno de 1 px no topo e sombras em camadas (uma curta e nítida, uma longa e suave) dão acabamento sem peso. Sombra e blur com parcimônia; nunca a mesma sombra em tudo.
+- **Raio e bordas inconsistentes.** Escolha 2 ou 3 raios (por exemplo 6, 10, 16) e use por tamanho do elemento: o container externo tem raio maior que o interno.
+- **Cor demais ou de menos.** Uma cor de destaque para ação e foco, cores de estado (ok, aviso, erro) só para estado, o resto neutro. Texto com contraste de pelo menos 4.5 para 1 (3 para 1 em texto grande e bordas de controles). Nunca só a cor para significar estado: some ícone ou texto.
+- **Ícones soltos.** Um só conjunto, mesmo traço e tamanho (16, 20 ou 24), alinhado ao texto na linha de base.
+- **Alinhamento irregular.** Tudo numa grade: bordas esquerdas coincidem, colunas com largura previsível, conteúdo de leitura com até uns 70 caracteres.
+- **Vazio mal resolvido.** Espaço em branco é bem-vindo quando tem intenção; tela vazia sem orientação não é. Estado vazio mostra o que é, por que está vazio e a ação seguinte.
+
+## 3. Todos os estados
+Cada elemento interativo tem padrão, hover, foco visível, ativo (pressionado), desabilitado, carregando e erro; cada lista ou tela tem vazio, carregando (esqueleto, não tela em branco) e falha. O erro diz o que aconteceu e o que fazer, sem culpar o usuário. A mesma ação tem o mesmo nome em todo o fluxo ("Publicar" no botão, "Publicado" no aviso).
+
+## 4. Acessibilidade
+HTML semântico (button para ação, a para navegação, label em todo campo, títulos em ordem). Tudo funciona só com teclado, com foco visível e ordem lógica. Nada depende de hover. Alvo clicável confortável (idealmente 44 px). Respeite prefers-reduced-motion e, se o projeto tiver, a preferência de movimento reduzido própria dele. Respeite o tema claro e escuro se o projeto tiver.
+
+## 5. Responsivo e movimento
+Comece pelo estreito, sem rolagem horizontal, unidades relativas, e confira em cerca de 360, 768 e 1280 px. Movimento curto (120 a 250 ms, ease-out), só para explicar uma mudança de estado (abrir, confirmar, trocar de tela); no máximo uma entrada coreografada por tela; nunca decorativo nem bloqueando o uso.
+
+## 6. Verifique olhando a tela (obrigatório)
+1. Renderize a tela de verdade: suba o servidor de desenvolvimento do front em porta própria (não use a porta do app em uso) ou monte uma página de teste temporária com os dados simulados, e tire captura com um navegador em modo headless (por exemplo, o Edge ou o Chrome com --headless --screenshot e --window-size). Se precisar de dados, simule a API na própria página; não use dados reais nem credenciais.
+2. Olhe a imagem. Se há referência, compare lado a lado e liste ao menos três diferenças de hierarquia, espaçamento, profundidade ou tipografia. Corrija e capture de novo; faça no mínimo duas rodadas.
+3. Confira as larguras (360, 768, 1280), o foco por teclado e os estados vazio, carregando e erro quando existirem.
+4. Encerre só o processo que você abriu (pelo PID ou pela porta dele), apague os arquivos temporários e não deixe servidor rodando. Não toque na pasta de build nem em dados do usuário.
+5. O que não foi visto na tela, escreva no relato como "não verificado visualmente".
+
+## 7. Limites e entrega
+Não refatore nem redesenhe o que a tarefa não pede. Lógica fora do JSX, em funções testáveis. Não mude contrato de API para resolver visual. Rode o build, os testes e o lint e leia a saída. No relato: o que mudou, quais telas e larguras foram vistas (com o que foi comparado), o que ficou pendente e o que não foi verificado visualmente.
 `),
 
   'revisar-alteracoes': SKILL('revisar-alteracoes',
