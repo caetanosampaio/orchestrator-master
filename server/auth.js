@@ -139,36 +139,60 @@ export function publicUser(u) {
 }
 
 // ---------- página do callback (texto fixo: nada da query é ecoado) ----------
+// Artes ASCII da página (a barra invertida vai como § e é trocada na hora; a CSP da página não permite imagens nem scripts, então tudo é texto e CSS).
+const ART_OK = [
+  '         /§',
+  '        /  §',
+  '        |  |',
+  '        |  |',
+  '        |  |',
+  '        |  |',
+  '   _____|  |_____',
+  "  '-----.  .-----'",
+  '        |  |',
+  '        |  |',
+  "        '--'",
+  '        (__)',
+  '',
+  '  .  *   .   *   .  ',
+].join('\n').split('§').join('\\');
+const ART_FAIL = [
+  '        /§',
+  '       /  §',
+  '       |  |',
+  '       | /§',
+  '       |/  §',
+  '                ',
+  '     .  *  .',
+  '      § | /',
+  '    ====+====',
+  '        |',
+  '        |',
+  '       (_)',
+].join('\n').split('§').join('\\');
+const BANNER = ['######   ####   #####    ####   ######', '#       #    #  #    #  #       #', '#####   #    #  #####   #  ###  #####', '#       #    #  #   #   #    #  #', '#        ####   #    #   ####   ######'].join('\n');
+
 function page(ok, text) {
-  const title = ok ? 'Conta conectada' : 'Não foi possível entrar';
-  const kicker = ok ? 'Tudo certo' : 'Falha no login';
+  const title = ok ? 'Conta conectada' : 'Falha no login';
   const hint = ok ? 'Pode fechar esta aba. O FORGE já está esperando por você.' : 'Feche esta aba e tente de novo pelo FORGE.';
-  // ícone em SVG inline (a CSP da página não permite imagens nem scripts): check na brasa, ou X
-  const icon = ok
-    ? '<svg viewBox="0 0 96 96" aria-hidden="true"><circle class="ring" cx="48" cy="48" r="42"/><path class="mark" d="M29 50l14 14 25-30"/></svg>'
-    : '<svg viewBox="0 0 96 96" aria-hidden="true"><circle class="ring" cx="48" cy="48" r="42"/><path class="mark" d="M33 33l30 30M63 33L33 63"/></svg>';
+  const mark = ok ? '[x]' : '[!]';
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FORGE</title><style>
 *{box-sizing:border-box}html,body{height:100%}
-body{margin:0;display:grid;place-items:center;overflow:hidden;color:#efe6d6;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(120% 90% at 50% 115%,${ok ? '#4a2108' : '#40140f'} 0,#1b1510 45%,#0f0c09 100%)}
-.glow{position:fixed;left:50%;bottom:-18vh;width:90vw;height:46vh;transform:translateX(-50%);background:radial-gradient(closest-side,${ok ? 'rgba(255,140,40,.38)' : 'rgba(230,70,50,.34)'},transparent);filter:blur(18px);animation:breathe 4s ease-in-out infinite}
-.embers{position:fixed;inset:0;pointer-events:none}
-.embers i{position:absolute;bottom:-12px;width:var(--s);height:var(--s);border-radius:50%;background:#ffb25a;box-shadow:0 0 8px 2px rgba(255,150,50,.7);opacity:0;animation:rise var(--d) linear var(--w) infinite}
-main{position:relative;width:min(92vw,30rem);padding:2.6rem 2.2rem 2.2rem;text-align:center;border-radius:20px;background:linear-gradient(180deg,rgba(255,244,225,.07),rgba(255,244,225,.025));border:1px solid rgba(255,214,160,.16);box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.4) inset,0 1px 0 rgba(255,235,205,.12) inset;backdrop-filter:blur(6px);animation:in .7s cubic-bezier(.2,.8,.2,1) both}
-.brand{display:inline-flex;align-items:center;gap:.55rem;font-weight:700;letter-spacing:.34em;font-size:.78rem;color:#f2c48a;margin-bottom:1.6rem}
-.brand b{display:block;width:9px;height:9px;transform:rotate(45deg);background:${ok ? '#ff8a2a' : '#ff5a44'};box-shadow:0 0 12px 3px ${ok ? 'rgba(255,138,42,.75)' : 'rgba(255,90,68,.7)'}}
-svg{width:96px;height:96px;display:block;margin:0 auto 1.3rem;overflow:visible;filter:drop-shadow(0 0 14px ${ok ? 'rgba(255,150,50,.65)' : 'rgba(255,90,68,.6)'})}
-.ring{fill:rgba(0,0,0,.25);stroke:${ok ? '#ff9a3c' : '#ff6a52'};stroke-width:3;stroke-dasharray:264;stroke-dashoffset:264;transform:rotate(-90deg);transform-origin:center;animation:draw .9s .15s ease-out forwards}
-.mark{fill:none;stroke:#fff1dc;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:80;stroke-dashoffset:80;animation:draw .5s .85s ease-out forwards}
-.kick{margin:0 0 .35rem;font-size:.74rem;letter-spacing:.22em;text-transform:uppercase;color:${ok ? '#ff9a3c' : '#ff6a52'}}
-h1{margin:0 0 .8rem;font-size:1.95rem;line-height:1.15;font-weight:750;letter-spacing:-.01em;background:linear-gradient(180deg,#fff6e6,#f0c58f);-webkit-background-clip:text;background-clip:text;color:transparent}
-p{margin:0 auto;max-width:25rem;color:#cdbfa8}
-.hint{display:inline-block;margin-top:1.5rem;padding:.55rem 1rem;border-radius:999px;font-size:.88rem;color:#f2dcbc;background:rgba(255,200,140,.08);border:1px solid rgba(255,210,160,.18)}
-@keyframes in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
-@keyframes draw{to{stroke-dashoffset:0}}
-@keyframes breathe{50%{opacity:.7;transform:translateX(-50%) scale(1.06)}}
-@keyframes rise{0%{opacity:0;transform:translate(0,0)}12%{opacity:.95}100%{opacity:0;transform:translate(var(--x),-92vh)}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}.ring,.mark{stroke-dashoffset:0}.embers i{opacity:.5}}
-</style></head><body><div class="glow"></div><div class="embers" aria-hidden="true"><i style="left:7%;--d:5s;--w:0s;--s:2px;--x:-30px"></i><i style="left:60%;--d:6s;--w:1.3s;--s:5px;--x:-1px"></i><i style="left:13%;--d:7s;--w:2.6s;--s:4px;--x:28px"></i><i style="left:66%;--d:8s;--w:3.9000000000000004s;--s:3px;--x:-3px"></i><i style="left:19%;--d:9s;--w:5.2s;--s:2px;--x:26px"></i><i style="left:72%;--d:10s;--w:6.5s;--s:5px;--x:-5px"></i><i style="left:25%;--d:5s;--w:0.8000000000000007s;--s:4px;--x:24px"></i><i style="left:78%;--d:6s;--w:2.0999999999999996s;--s:3px;--x:-7px"></i><i style="left:31%;--d:7s;--w:3.4000000000000004s;--s:2px;--x:22px"></i><i style="left:84%;--d:8s;--w:4.700000000000001s;--s:5px;--x:-9px"></i><i style="left:37%;--d:9s;--w:6s;--s:4px;--x:20px"></i><i style="left:90%;--d:10s;--w:0.3000000000000007s;--s:3px;--x:-11px"></i><i style="left:43%;--d:5s;--w:1.6000000000000014s;--s:2px;--x:18px"></i><i style="left:96%;--d:6s;--w:2.900000000000002s;--s:5px;--x:-13px"></i><i style="left:49%;--d:7s;--w:4.199999999999999s;--s:4px;--x:16px"></i><i style="left:2%;--d:8s;--w:5.5s;--s:3px;--x:-15px"></i><i style="left:55%;--d:9s;--w:6.800000000000001s;--s:2px;--x:14px"></i><i style="left:8%;--d:10s;--w:1.1000000000000014s;--s:5px;--x:-17px"></i></div><main><div class="brand"><b></b>FORGE</div>${icon}<p class="kick">${kicker}</p><h1>${title}</h1><p>${text}</p><span class="hint">${hint}</span></main></body></html>`;
+body{margin:0;display:grid;place-items:center;padding:24px 14px;background:#0b0b0c;color:#d8d4c8;font:14px/1.55 ui-monospace,"Geist Mono","Cascadia Mono",Consolas,"Courier New",monospace}
+main{position:relative;width:min(94vw,520px);padding:26px 26px 22px;text-align:center;background:#121214;border:1px solid #5a5851}
+main::before,main::after{content:"+";position:absolute;color:#8d897f;line-height:1;background:#121214;padding:0 2px}
+main::before{top:-7px;left:-5px}main::after{bottom:-7px;right:-5px}
+pre{margin:0;font:inherit;white-space:pre}
+.banner{display:block;width:max-content;margin:0 auto;text-align:left;color:#efece3;font-size:11px;line-height:1.05}
+.art{display:block;width:max-content;margin:18px auto 6px;text-align:left;color:${ok ? '#9c988d' : '#a58a85'};font-size:13px;line-height:1.12}
+.spark{animation:tw 1.6s steps(2,end) infinite}
+@keyframes tw{50%{opacity:.35}}
+h1{margin:10px 0 6px;color:#efece3;font-size:18px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+h1::before{content:"${mark} ";color:${ok ? '#9bb596' : '#cc7d72'}}
+p{margin:0 auto;max-width:400px;color:#8d897f;font-size:13px}
+.hint{margin-top:18px;padding-top:12px;border-top:1px dashed #5a5851;color:#d8d4c8;font-size:12.5px}
+@media (prefers-reduced-motion:reduce){.spark{animation:none}}
+</style></head><body><main><pre class="banner" aria-hidden="true">${BANNER}</pre><pre class="art spark" aria-hidden="true">${ok ? ART_OK : ART_FAIL}</pre><h1>${title}</h1><p>${text}</p><p class="hint">${hint}</p></main></body></html>`;
 }
 const PAGE_TEXT = {
   ok: 'Seu login foi concluído com sucesso. Volte ao FORGE: ele já abriu para você.',

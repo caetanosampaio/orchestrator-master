@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useReducer, useRef, useState } from 'react';
 import { auth } from '../api.js';
 import { logoSvg } from '../forge-logo.mjs';
-import { mountEmbers } from '../login-embers.js';
+import AsciiScene, { AsciiBanner, AsciiSpinner } from '../components/AsciiScene.jsx';
 import { desktopInfo } from '../components/DesktopTitleBar.jsx';
 import {
   FIELDS, LEGAL_LINKS, MODE_TEXT, OAUTH_LABEL, OAUTH_POLL_MS, RESET_SENT_TEXT,
@@ -25,13 +25,6 @@ const EyeIcon = ({ off }) => (
 );
 const AlertIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5M12 16h.01" /></svg>;
 const MailIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 6h17v12h-17z" /><path d="M4 6.5l8 6 8-6" /></svg>;
-
-/** O fundo: a forja (login-embers.js). Decorativo: fica fora da árvore de acessibilidade. */
-function Embers() {
-  const ref = useRef(null);
-  useEffect(() => mountEmbers(ref.current), []);
-  return <canvas ref={ref} className="lg-scene" aria-hidden="true" />;
-}
 
 /** Erro geral do formulário: anunciado na hora (role="alert"). */
 const ErrorBox = ({ children }) => (children ? <div className="lg-alert" role="alert"><AlertIcon /><span>{children}</span></div> : null);
@@ -187,7 +180,7 @@ export default function Login({ unavailable = null, onRetry, retrying = false, o
     );
   } else if (st.phase === 'oauthStarting' || st.phase === 'oauth') {
     body = (
-      <Panel busy icon={<span className="lg-spin" />} title={st.phase === 'oauth' ? 'Aguardando o navegador...' : 'Abrindo o navegador...'}
+      <Panel busy icon={<AsciiSpinner className="lg-spin" />} title={st.phase === 'oauth' ? 'Aguardando o navegador...' : 'Abrindo o navegador...'}
         actions={<button type="button" className="lg-btn" onClick={cancelOAuth}>Cancelar</button>}>
         <p className="lg-lead">Conclua o login com {provider} na página que abriu no seu navegador. Esta tela continua sozinha quando você terminar.</p>
         {st.url && <p className="lg-note">A página não abriu? <a href={st.url} target="_blank" rel="noopener noreferrer">Abrir de novo</a></p>}
@@ -265,15 +258,13 @@ export default function Login({ unavailable = null, onRetry, retrying = false, o
 
   return (
     <div className="lg">
-      <Embers />
       {mac && <div className="lg-drag" aria-hidden="true" />}
       <div className="lg-shell">
         <aside className="lg-hero" aria-label="Sobre o FORGE">
-          <div className="lg-hero-brand"><span className="lg-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LOGO }} /><span className="lg-word">FORGE</span></div>
+          <AsciiBanner className="lg-banner" />
+          <AsciiScene className="lg-art" />
           <div className="lg-hero-copy">
-            <p className="lg-kicker">Central de agentes de IA</p>
-            <h2 className="lg-hero-title">Uma forja para o seu time de IAs.</h2>
-            <p className="lg-hero-text">Ponha vários agentes para trabalhar em paralelo, cada um com o modelo certo para a tarefa, e acompanhe tudo em um só lugar.</p>
+            <p className="lg-hero-title">Uma forja para o seu time de IAs.</p>
             <ul className="lg-points">
               <li><b>Terminais lado a lado</b><span>Cada agente no seu pane, com um maestro coordenando.</span></li>
               <li><b>Modelo e esforço certos</b><span>A tabela do FORGE escolhe, para gastar menos sem perder qualidade.</span></li>

@@ -4,10 +4,9 @@ import { useAuth } from '../auth-view.js';
 import { normalizeAccounts } from '../accounts-view.js';
 import { useStore } from '../store.jsx';
 import { providerStates, installLabel } from '../ai-prepare-view.js';
-import SmithSprite from './SmithSprite.jsx';
+import AsciiScene, { AsciiSpinner } from './AsciiScene.jsx';
 import ProviderLogo from './ProviderLogo.jsx';
 import AccountsPanel from './AccountsPanel.jsx';
-import { Btn } from './ui.jsx';
 
 const SCAN_MIN_MS = 2800, SCAN_STEPS = ['Procurando as IAs instaladas neste computador', 'Lendo as contas conectadas', 'Conferindo os planos das assinaturas'];
 const POLL_MS = 5000;
@@ -92,48 +91,49 @@ export default function AiPrepare({ mode = 'first', onDone }) {
 
   return (
     <div className="ap" role="dialog" aria-modal="true" aria-labelledby="ap-title">
-      <div className="ap-embers" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ left: `${(i * 53 + 7) % 100}%`, '--d': `${5 + (i * 7) % 6}s`, '--w': `${(i * 1.3) % 7}s`, '--x': `${((i * 29) % 60) - 30}px` }} />)}</div>
       <div className="ap-card">
-        <div className="ap-stage" aria-hidden="true"><SmithSprite mood={phase === 'scan' ? 'working' : 'cheer'} scale={4} quiet /></div>
+        <AsciiScene className="ap-art" still={phase !== 'scan'} />
         {phase === 'scan' ? (
           <>
-            <h1 id="ap-title" className="ap-title" ref={head} tabIndex={-1}>{mode === 'added' ? 'Preparando a nova conta…' : 'Preparando as suas IAs…'}</h1>
+            <h1 id="ap-title" className="ap-title" ref={head} tabIndex={-1}>{mode === 'added' ? 'Preparando a nova conta' : 'Preparando as suas IAs'} <AsciiSpinner /></h1>
             <p className="ap-lead">O FORGE está deixando as IAs prontas para uso. Leva só um instante.</p>
             <ul className="ap-steps" role="status" aria-live="polite">
-              {SCAN_STEPS.map((s, i) => <li key={s} className={i < step ? 'done' : i === step ? 'now' : ''}><i aria-hidden="true">{i < step ? '✓' : ''}</i>{s}</li>)}
+              {SCAN_STEPS.map((s, i) => <li key={s} className={i < step ? 'done' : i === step ? 'now' : ''}><i aria-hidden="true">{i < step ? '[x]' : i === step ? '[>]' : '[ ]'}</i>{s}</li>)}
             </ul>
-            <div className="ap-bar" aria-hidden="true"><span /></div>
           </>
         ) : (
           <>
             <h1 id="ap-title" className="ap-title" ref={head} tabIndex={-1}>{title}</h1>
-            <p className="ap-lead">{err ? err : ready > 0 ? `${ready} ${ready === 1 ? 'conta pronta' : 'contas prontas'} para uso. Você pode adicionar outras assinaturas depois, em Configurações > Contas.` : 'Nenhuma IA está conectada ainda. Conecte uma conta abaixo para começar a usar os agentes.'}</p>
-            <ul className="ap-list">
-              {rows.length === 0 && <li className="ap-row"><span className="ap-name"><b>Nenhuma IA encontrada</b><span>Use "Verificar de novo".</span></span></li>}
+            <p className="ap-lead">{err ? err : ready > 0 ? `${ready} ${ready === 1 ? 'conta pronta' : 'contas prontas'} para uso. Outras assinaturas você adiciona depois, em Configurações > Contas.` : 'Nenhuma IA está conectada ainda. Instale ou conecte uma abaixo para começar.'}</p>
+            <ul className="ap-grid">
+              {rows.length === 0 && <li className="ap-cell off"><b className="ap-cell-name">Nenhuma IA encontrada</b><p className="ap-cell-detail">Use "Verificar de novo".</p></li>}
               {rows.map((r) => {
                 const label = installLabel(r), busyOther = installing && !r.installing;
+                const mark = r.state === 'ready' ? '[x] PRONTA' : r.installing ? '[~] INSTALANDO' : r.state === 'installed' ? '[-] INSTALADA' : '[ ] NÃO INSTALADA';
                 return (
-                  <li key={r.id} className={`ap-row ${r.state === 'ready' ? 'ok' : r.state === 'installed' ? 'wait' : 'off'}`}>
-                    <ProviderLogo id={r.id} size={22} />
-                    <span className="ap-name"><b>{r.label}</b><span>{r.installing ? 'Instalando… isso pode levar alguns minutos.' : r.detail}</span>
-                      {r.state === 'installed' && r.loginHint && <span className="ap-hint">{r.loginHint}</span>}
-                      {r.failed && <span className="ap-fail" role="alert">{r.failed}</span>}
-                      {r.installing && inst.lines.length > 0 && <span className="ap-log mono" aria-live="off">{inst.lines.slice(-3).join(' · ')}</span>}
-                    </span>
-                    {r.state === 'ready' ? <span className="ap-badge ok">Pronta</span>
-                      : r.installing ? <Btn onClick={cancelInstall}>Cancelar</Btn>
-                      : label ? <Btn kind="primary" disabled={busyOther || opening} onClick={() => (r.state === 'installed' ? signIn(r) : install(r.id))}>{label}</Btn>
-                      : <span className="ap-badge">Manual</span>}
+                  <li key={r.id} className={`ap-cell ${r.state === 'ready' ? 'ok' : r.state === 'installed' ? 'wait' : 'off'}`}>
+                    <div className="ap-cell-top"><ProviderLogo id={r.id} size={20} /><b className="ap-cell-name">{r.label}</b></div>
+                    <p className="ap-cell-state">{mark}</p>
+                    <p className="ap-cell-detail">{r.installing ? 'Pode levar alguns minutos.' : r.detail}</p>
+                    {r.state === 'installed' && r.loginHint && <p className="ap-cell-hint">{r.loginHint}</p>}
+                    {r.failed && <p className="ap-cell-fail" role="alert">{r.failed}</p>}
+                    {r.installing && inst.lines.length > 0 && <pre className="ap-log" aria-live="off">{inst.lines.slice(-3).join('\n')}</pre>}
+                    <div className="ap-cell-act">
+                      {r.state === 'ready' ? null
+                        : r.installing ? <button type="button" className="ap-btn" onClick={cancelInstall}>Cancelar</button>
+                        : label ? <button type="button" className="ap-btn" disabled={busyOther || opening} onClick={() => (r.state === 'installed' ? signIn(r) : install(r.id))}>{label}</button>
+                        : <span className="ap-manual">instalação manual</span>}
+                    </div>
                   </li>
                 );
               })}
             </ul>
             {note && <p className="ap-note" role="alert">{note}</p>}
             <div className="ap-actions">
-              <Btn onClick={() => setMore((m) => !m)} aria-expanded={more}>{more ? 'Ocultar contas' : ready > 0 ? 'Conectar outra conta' : 'Conectar uma conta'}</Btn>
-              <Btn onClick={scan}>Verificar de novo</Btn>
+              <button type="button" className="ap-btn" onClick={() => setMore((m) => !m)} aria-expanded={more}>{more ? 'Ocultar contas' : ready > 0 ? 'Conectar outra conta' : 'Conectar uma conta'}</button>
+              <button type="button" className="ap-btn" onClick={scan}>Verificar de novo</button>
               <span className="ap-grow" />
-              <Btn kind="primary" onClick={onDone}>{mode === 'added' ? 'Concluir' : 'Entrar no FORGE'}</Btn>
+              <button type="button" className="ap-btn ap-main" onClick={onDone}>{mode === 'added' ? 'Concluir' : 'Entrar no FORGE'}</button>
             </div>
             {more && <div className="ap-more"><AccountsPanel noPrepare /></div>}
           </>

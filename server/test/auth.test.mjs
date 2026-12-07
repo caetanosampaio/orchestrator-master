@@ -427,7 +427,7 @@ test('PKCE: error na query encerra o fluxo com mensagem fixa (sem ecoar), verifi
   redirect = new URL(new URL(r.url).searchParams.get('redirect_to'));
   fake.codes.set('codigo-2', { challenge: 'outro-desafio', user: fake.addUser({ email: newEmail(), provider: 'github' }) });
   const f = await get(`${redirect.href}&code=codigo-2`);
-  assert.equal(f.status, 400); assert.match(f.text, /Não foi possível entrar/);
+  assert.equal(f.status, 400); assert.match(f.text, /Falha no login/);
   s = auth.status(); assert.equal(s.signedIn, false); assert.equal(s.pending, null); assert.ok(s.lastError);
   r = await auth.oauthStart({ provider: 'github' });
   redirect = new URL(new URL(r.url).searchParams.get('redirect_to'));
