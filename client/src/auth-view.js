@@ -188,8 +188,8 @@ export function formReducer(st, a) {
 
 /** Textos de cada modo (título, botão principal e o que ele diz enquanto envia). */
 export const MODE_TEXT = Object.freeze({
-  signIn: { title: 'Entrar no FORGE', lead: 'Use sua conta para abrir a sua forja.', submit: 'Entrar', busy: 'Entrando...' },
-  signUp: { title: 'Criar conta no FORGE', lead: 'Leva menos de um minuto.', submit: 'Criar conta', busy: 'Criando a conta...' },
+  signIn: { title: 'Entrar no FORGE', lead: 'Entre com o e-mail onde estão as suas assinaturas de IA. Outras contas você adiciona depois, nas Configurações.', submit: 'Entrar', busy: 'Entrando...' },
+  signUp: { title: 'Criar conta no FORGE', lead: 'Use o e-mail das suas assinaturas de IA. Leva menos de um minuto.', submit: 'Criar conta', busy: 'Criando a conta...' },
   reset: { title: 'Redefinir a senha', lead: 'Enviaremos um link para o seu e-mail.', submit: 'Enviar link', busy: 'Enviando...' },
 });
 

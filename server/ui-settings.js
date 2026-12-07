@@ -6,10 +6,11 @@ import { now } from './store.js';
 export const FONT_RANGE = Object.freeze({ min: 11, max: 18 });
 export const MAX_NAME = 40;
 export const MAX_EXPANDED = 200;
-export const DEFAULT_UI = Object.freeze({ name: '', isolate: false, role: 'builder', provider: 'claude', providerChosen: false, view: null, autoRestore: true, liveAutoOpen: true, forgeDelegation: true, fontSize: 13, motion: 'auto', theme: 'bigorna', setupDone: false, sidebarCollapsed: false, expandedWorkspaces: {} });
+export const DEFAULT_UI = Object.freeze({ name: '', isolate: false, role: 'builder', provider: 'claude', providerChosen: false, view: null, autoRestore: true, liveAutoOpen: true, forgeDelegation: true, fontSize: 13, motion: 'auto', theme: 'bigorna', setupDone: false, aiPrepUser: '', sidebarCollapsed: false, expandedWorkspaces: {} });
 export const UI_VIEWS = Object.freeze(['chat', 'terminal', 'ask']); // modo em que os workspaces abrem; `ask` = perguntar em cada um; null = ainda não escolheu (a tela inicial pergunta)
 export const THEME_IDS = Object.freeze(['bigorna', 'obsidiana', 'marfim', 'crepusculo', 'brasa', 'musgo', 'pergaminho']); // os mesmos de client/src/themes.js (há teste de paridade)
 const KEYS = Object.keys(DEFAULT_UI);
+const AI_PREP_USER_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const ID_RE = /^(?!__proto__$)[A-Za-z0-9_-]{1,64}$/; // __proto__ fora: defesa em profundidade (hoje já não seria explorável)
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
@@ -41,6 +42,7 @@ export function readUi(db) {
     motion: r.motion === 'reduced' ? 'reduced' : 'auto',
     theme: THEME_IDS.includes(r.theme) ? r.theme : DEFAULT_UI.theme,
     setupDone: r.setupDone === true || (r.setupDone === undefined && (db.workspaces ?? []).length > 0), // setup animado do 1º uso: quem já tem workspace (instalação anterior ao setup) não o vê de novo
+    aiPrepUser: typeof r.aiPrepUser === 'string' && AI_PREP_USER_RE.test(r.aiPrepUser) ? r.aiPrepUser : '', // id da conta do FORGE para a qual a preparação das IAs já rodou ('' = ainda não)
     sidebarCollapsed: r.sidebarCollapsed === true,
     expandedWorkspaces: pruneExpanded(expanded, db),
   };
@@ -54,6 +56,7 @@ export function validateUiPatch(b) {
   const p = {};
   if (b.name !== undefined) { if (typeof b.name !== 'string' || cleanName(b.name).length > MAX_NAME) return { error: `name deve ser um texto de até ${MAX_NAME} caracteres.` }; p.name = cleanName(b.name); }
   for (const k of ['isolate', 'sidebarCollapsed', 'autoRestore', 'liveAutoOpen', 'forgeDelegation', 'setupDone', 'providerChosen']) if (b[k] !== undefined) { if (typeof b[k] !== 'boolean') return { error: `${k} deve ser verdadeiro ou falso.` }; p[k] = b[k]; }
+  if (b.aiPrepUser !== undefined) { if (typeof b.aiPrepUser !== 'string' || (b.aiPrepUser !== '' && !AI_PREP_USER_RE.test(b.aiPrepUser))) return { error: 'aiPrepUser deve ser vazio ou o id da conta (letras, números, _ e -).' }; p.aiPrepUser = b.aiPrepUser; }
   if (b.role !== undefined) { if (typeof b.role !== 'string' || !/^[a-z]{1,20}$/.test(b.role)) return { error: 'role deve ter de 1 a 20 letras minúsculas.' }; p.role = b.role; }
   if (b.provider !== undefined) { if (typeof b.provider !== 'string' || !/^[a-z]{1,20}$/.test(b.provider)) return { error: 'provider deve ter de 1 a 20 letras minúsculas.' }; p.provider = b.provider; }
   if (b.view !== undefined) { if (b.view !== null && !UI_VIEWS.includes(b.view)) return { error: `view deve ser um destes: ${UI_VIEWS.join(', ')}.` }; p.view = b.view; }

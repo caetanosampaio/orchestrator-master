@@ -3,7 +3,7 @@
 import { DEFAULT_THEME, themeId } from './themes.js';
 
 const KEY = 'orch.prefs.v1';
-export const DEFAULT_PREFS = Object.freeze({ name: '', isolate: false, role: 'builder', provider: 'claude', providerChosen: false, view: null, autoRestore: true, liveAutoOpen: true, forgeDelegation: true, fontSize: 13, motion: 'auto', theme: DEFAULT_THEME, setupDone: false });
+export const DEFAULT_PREFS = Object.freeze({ name: '', isolate: false, role: 'builder', provider: 'claude', providerChosen: false, view: null, autoRestore: true, liveAutoOpen: true, forgeDelegation: true, fontSize: 13, motion: 'auto', theme: DEFAULT_THEME, setupDone: false, aiPrepUser: '' });
 export const FONT_RANGE = Object.freeze({ min: 11, max: 18 });
 
 /** Aceita qualquer coisa; devolve sempre um objeto completo e válido. */
@@ -24,6 +24,7 @@ export function sanitizePrefs(raw) {
     motion: r.motion === 'reduced' ? 'reduced' : 'auto',
     theme: themeId(r.theme),
     setupDone: r.setupDone === true,
+    aiPrepUser: typeof r.aiPrepUser === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(r.aiPrepUser) ? r.aiPrepUser : '',
   };
 }
 

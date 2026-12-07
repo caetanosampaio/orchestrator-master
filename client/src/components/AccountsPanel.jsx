@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { Btn as BaseBtn } from './ui.jsx';
 import ProviderLogo from './ProviderLogo.jsx';
+import AiPrepare from './AiPrepare.jsx'; // import circular de propósito: cada um só é usado na hora de renderizar
 import {
   LOGIN_METHODS, DEFAULT_METHOD, LOGIN_INTRO, LOGIN_POLL_MS, NAME_MAX, MAX_ACCOUNTS,
   safeLoginUrl, accountState, loginButtonLabel, accountActions, canAddAccount, providerSelectable, validateName,
@@ -142,7 +143,8 @@ function RenameForm({ account, onDone, onCancel }) {
  * Aba "Contas" das Configurações: as contas de TODAS as IAs, agrupadas por provider. Não existe conta "Sistema" nem "padrão": a conta deste computador é uma conta comum
  * (o login que você já usa fora do FORGE), que pode ser desvinculada e vinculada de novo; as outras são isoladas, com o login guardado pelo FORGE (só onde o FORGE sabe logar).
  */
-export default function AccountsPanel() {
+export default function AccountsPanel({ noPrepare = false }) {
+  const [prepare, setPrepare] = useState(false); // conta nova conectada: a mesma tela de preparação das IAs (não dentro dela mesma: noPrepare)
   const { refresh, loadAccounts } = useStore();
   const [data, setData] = useState({ accounts: [], providers: [] });
   const [loaded, setLoaded] = useState(false);
@@ -207,8 +209,8 @@ export default function AccountsPanel() {
   };
   const onFinished = useCallback(() => {
     setMsg({ kind: 'ok', text: 'Conta conectada.' }); setLoginFor(null); setRunningId(null);
-    load(); refresh?.();
-  }, [load, refresh]);
+    load(); refresh?.(); if (!noPrepare) setPrepare(true);
+  }, [load, refresh, noPrepare]);
   const closeLogin = useCallback(() => { setLoginFor(null); setRunningId(null); load(); }, [load]);
 
   const add = async (e) => {
@@ -274,6 +276,7 @@ export default function AccountsPanel() {
 
   return (
     <div className="acc">
+      {prepare && <AiPrepare mode="added" onDone={() => setPrepare(false)} />}
       <p className="dim small oc-lead">O FORGE usa as contas que você conectar aqui, de qualquer IA (Claude Code, Codex CLI). A conta “deste computador” é o login que você já usa fora do FORGE; as outras ficam isoladas, com o login guardado só pelo FORGE. Basta uma conta conectada de alguma IA.</p>
       {msg && <p className={`oc-note ${msg.kind === 'err' ? 'err' : 'ok'}`} role={msg.kind === 'err' ? 'alert' : 'status'}>{msg.text}</p>}
       {loadErr && <p className="oc-note err" role="alert">{loadErr}</p>}

@@ -66,7 +66,7 @@ test('PUT grava (parcial) e GET devolve; o disco tem settings.ui', async () => {
   r = await put({ expandedWorkspaces: { ws_aaaaaaaa: true } }); assert.equal(r.status, 200);
   r = await put({ expandedWorkspaces: { ws_bbbbbbbb: false } }); assert.equal(r.status, 200);
   const g = await (await call('/api/ui')).json();
-  assert.deepEqual(g, { ui: { name: 'Ana', isolate: true, role: 'reviewer', provider: 'claude', providerChosen: false, view: null, autoRestore: true, liveAutoOpen: true, forgeDelegation: true, fontSize: 16, motion: 'reduced', theme: 'marfim', setupDone: true, sidebarCollapsed: true, expandedWorkspaces: { ws_aaaaaaaa: true, ws_bbbbbbbb: false } }, persisted: true }, 'campos não enviados ficam; expandidos são mesclados por chave');
+  assert.deepEqual(g, { ui: { name: 'Ana', isolate: true, role: 'reviewer', provider: 'claude', providerChosen: false, view: null, autoRestore: true, liveAutoOpen: true, forgeDelegation: true, fontSize: 16, motion: 'reduced', theme: 'marfim', setupDone: true, aiPrepUser: '', sidebarCollapsed: true, expandedWorkspaces: { ws_aaaaaaaa: true, ws_bbbbbbbb: false } }, persisted: true }, 'campos não enviados ficam; expandidos são mesclados por chave');
   assert.deepEqual(disk().settings.ui, g.ui);
 });
 
@@ -316,4 +316,13 @@ test('forgeDelegation (delegar pelos terminais do FORGE): padrão LIGADO, só bo
   assert.equal(U.readUi({ settings: { ui: { forgeDelegation: false } }, workspaces: [] }).forgeDelegation, false);
   assert.deepEqual(U.validateUiPatch({ forgeDelegation: false }), { patch: { forgeDelegation: false } });
   assert.match(U.validateUiPatch({ forgeDelegation: 'não' }).error, /forgeDelegation deve ser verdadeiro ou falso/);
+});
+
+test('aiPrepUser (preparação das IAs): só vazio ou o id da conta do FORGE; lixo vira vazio na leitura e é recusado na gravação', () => {
+  assert.equal(U.readUi({ workspaces: [], settings: {} }).aiPrepUser, '');
+  assert.equal(U.readUi({ workspaces: [], settings: { ui: { aiPrepUser: 'b1f2-3c4d_9' } } }).aiPrepUser, 'b1f2-3c4d_9');
+  for (const bad of [42, '../x', 'a b', 'x'.repeat(129), null]) assert.equal(U.readUi({ workspaces: [], settings: { ui: { aiPrepUser: bad } } }).aiPrepUser, '', String(bad));
+  assert.deepEqual(U.validateUiPatch({ aiPrepUser: 'abc-123' }), { patch: { aiPrepUser: 'abc-123' } });
+  assert.deepEqual(U.validateUiPatch({ aiPrepUser: '' }), { patch: { aiPrepUser: '' } });
+  for (const bad of [5, '../x', 'x'.repeat(129)]) assert.match(U.validateUiPatch({ aiPrepUser: bad }).error, /aiPrepUser/, String(bad));
 });

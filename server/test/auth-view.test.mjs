@@ -4,6 +4,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import {
   PASSWORD_MIN, PASSWORD_MAX, NAME_MAX, OAUTH_TIMEOUT_MS, FIELDS, LEGAL_LINKS,
   validateEmail, validatePassword, validateName, passwordRules, validateForm, normalizeStatus, gateView, nextGateState, displayName,
@@ -265,4 +266,13 @@ test('estrutura: o portão em App.jsx não monta o app sem login, e a tela segue
   assert.match(embers, /cancelAnimationFrame\(raf\)/); assert.match(embers, /visibilitychange/); assert.match(embers, /devicePixelRatio/); assert.match(embers, /data-motion/);
   const css = src('login.css');
   assert.match(css, /html\[data-motion="reduced"\]/); assert.match(css, /prefers-reduced-motion/);
+});
+
+test('preparação das IAs: aparece no 1º login de cada conta do FORGE e ao conectar conta nova; só lê o que o servidor já sabe', () => {
+  const src = (f) => fs.readFileSync(path.join(process.cwd(), 'client', 'src', f), 'utf8');
+  const app = src('App.jsx'), prep = src('components/AiPrepare.jsx'), acc = src('components/AccountsPanel.jsx');
+  assert.match(app, /prefs\.aiPrepUser !== authId/); assert.match(app, /<AiPrepare mode="first"/); assert.match(app, /setPref\('aiPrepUser', authId\)/);
+  assert.match(acc, /<AiPrepare mode="added"/); assert.match(acc, /if \(!noPrepare\) setPrepare\(true\)/); assert.match(prep, /<AccountsPanel noPrepare \/>/, 'sem laço: a tela não abre a si mesma');
+  assert.match(prep, /\/api\/accounts\$\{fresh \? '\?fresh=1' : ''\}/); assert.doesNotMatch(prep, /api\.(post|put|delete)/, 'a tela só lê; as mudanças são do painel de contas');
+  assert.match(prep, /role="dialog"/); assert.match(src('ai-prepare.css'), /prefers-reduced-motion/); assert.match(src('ai-prepare.css'), /html\[data-motion="reduced"\]/);
 });

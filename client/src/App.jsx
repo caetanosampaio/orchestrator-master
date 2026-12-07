@@ -7,13 +7,14 @@ import Cockpit from './pages/Cockpit.jsx';
 import Missions from './pages/Missions.jsx';
 import Settings from './pages/Settings.jsx';
 import Setup from './pages/Setup.jsx';
+import AiPrepare from './components/AiPrepare.jsx';
 import WorkspaceDialog from './components/WorkspaceDialog.jsx';
 import SessionsDialog from './components/SessionsDialog.jsx';
 import { useStore } from './store.jsx';
 import { startSmith, useSmithLive } from './use-smith.js';
 import { nav, auth } from './api.js';
 import Login from './pages/Login.jsx';
-import { AuthContext, SESSION_CHECK_MS, gateView, nextGateState, normalizeStatus } from './auth-view.js';
+import { AuthContext, useAuth, SESSION_CHECK_MS, gateView, nextGateState, normalizeStatus } from './auth-view.js';
 import { useFlows } from './use-flows.js';
 import { createTerminalStream } from './terminal-stream.js';
 import { flowTerminalIds } from './flow-terminals.js';
@@ -114,7 +115,8 @@ function ForgeApp() {
   const [ui] = useUi();
   const narrow = useNarrow();
   const menuRef = useRef(null);
-  const [prefs] = usePrefs();
+  const [prefs, setPref] = usePrefs();
+  const auth = useAuth();
   const { error, toast, state, openWorkspaceIds, act, workspaces, terminals, workingIds, setHiddenTerminals, workEnds, notify } = useStore();
   const [view, setView] = useState(() => (location.hash.startsWith('#/settings') ? 'settings' : location.hash.startsWith('#/missions') ? 'missions' : location.hash.startsWith('#/cockpit') ? 'cockpit' : 'home')); // página: 'home' (Início, a de abertura: #/ ou #/home) | 'cockpit' (terminais) | 'missions' (central de missões) | 'settings' (Configurações; #/settings: link antigo)
   const backTo = useRef(view === 'settings' ? 'home' : view); // de onde as Configurações foram abertas: o "Voltar" retorna para lá
@@ -162,7 +164,9 @@ function ForgeApp() {
   const side = { onOpenWorkspaces: openWorkspaces, onOpenSessions: openSessions, onOpenSettings: openSettings, view, onView: goView, flows: flowsData.flows, flowsSeenAt, hiddenIds: flowTermIds, onOpenTerminal: (t) => setFocusReq({ id: t.id, at: Date.now() }), onWorkspaceMenu, menuId: wsMenu?.wsId ?? null, desktop };
   const settings = view === 'settings';
   const showSetup = prefs.setupDone !== true && ui.status.state !== 'loading';
-  const start = !showSetup && ui.status.state !== 'loading' && needsStart(prefs); // tela inicial (Chat ou Terminal): o resto fica inerte por trás (foco e leitor de tela)
+  const authId = auth?.user?.id ?? null;
+  const showPrepare = !showSetup && ui.status.state !== 'loading' && !!authId && prefs.aiPrepUser !== authId; // 1º login desta conta do FORGE: prepara as IAs (nas contas novas, o AccountsPanel mostra a mesma tela)
+  const start = !showSetup && !showPrepare && ui.status.state !== 'loading' && needsStart(prefs); // tela inicial (Chat ou Terminal): o resto fica inerte por trás (foco e leitor de tela)
   const missions = view === 'missions'; // Missões tem a própria barra lateral (lista de missões + "Voltar ao Cockpit"), também como gaveta nas telas estreitas
   const showSide = !settings && !missions && !narrow && !sideHidden;
   const menu = narrow ? () => setNavOpen(true) : sideHidden ? toggleSide : null; // telas estreitas: gaveta; barra recolhida: reabre
@@ -201,7 +205,8 @@ function ForgeApp() {
         </div>
       )}
       {start && <StartMode />} {/* primeira tela dentro do FORGE: Chat ou Terminal (uma vez) */}
-      {showSetup && <Setup onFinish={() => goView(workspaces?.length ? 'cockpit' : 'home')} />} {/* setup animado do 1º uso: só depois de ler as preferências do servidor (sem piscar para quem já usa) */}
+      {showSetup && <Setup onFinish={() => { if (authId) setPref('aiPrepUser', authId); goView(workspaces?.length ? 'cockpit' : 'home'); }} />}
+      {showPrepare && <AiPrepare mode="first" onDone={() => setPref('aiPrepUser', authId)} />} {/* setup animado do 1º uso: só depois de ler as preferências do servidor (sem piscar para quem já usa) */}
       <WorkspaceActions menu={wsMenu} dialog={dialog?.type ? dialog : null} setMenu={setWsMenu} setDialog={onWorkspaceDialog} onRun={setCockpitReq} onGo={() => goView('cockpit')} onOpenSessions={openSessions} onOpenSettings={openSettings} />
       <PrereqModal suspended={!!dialog || view === 'settings' || showSetup} onOpenAccounts={() => openSettings('accounts')} /> {/* se afasta enquanto um diálogo (ex.: Configurações > Contas) está aberto */}
       {dialog === 'workspaces' && <WorkspaceDialog onClose={closeDialog} onPicked={view === 'home' ? () => goView('cockpit') : undefined} />} {/* aberto no Início: escolher ou criar um workspace segue para o Cockpit */}
