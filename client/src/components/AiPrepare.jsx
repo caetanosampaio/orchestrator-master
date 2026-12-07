@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth-view.js';
-import { normalizeAccounts, groupByProvider, accountState } from '../accounts-view.js';
+import { normalizeAccounts } from '../accounts-view.js';
+import { useStore } from '../store.jsx';
+import { providerStates, installLabel } from '../ai-prepare-view.js';
 import SmithSprite from './SmithSprite.jsx';
 import ProviderLogo from './ProviderLogo.jsx';
 import AccountsPanel from './AccountsPanel.jsx';
@@ -18,7 +20,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
  * `onDone` fecha a tela (o chamador grava que a preparação já rodou).
  */
 export default function AiPrepare({ mode = 'first', onDone }) {
-  const auth = useAuth();
+  const auth = useAuth(), store = useStore();
+  const wsId = store?.state?.activeWorkspace?.id ?? null;
+  const [recipes, setRecipes] = useState([]), [inst, setInst] = useState({ state: 'idle', provider: null, lines: [], error: null }), [note, setNote] = useState(''), [opening, setOpening] = useState(false);
   const [phase, setPhase] = useState('scan'), [step, setStep] = useState(0);
   const [data, setData] = useState({ accounts: [], providers: [], lastUsed: {} }), [err, setErr] = useState('');
   const [more, setMore] = useState(false);
@@ -26,7 +30,11 @@ export default function AiPrepare({ mode = 'first', onDone }) {
   useEffect(() => () => { alive.current = false; }, []);
 
   const load = useCallback(async (fresh) => {
-    try { const d = normalizeAccounts(await api.get(`/api/accounts${fresh ? '?fresh=1' : ''}`)); if (alive.current) { setData(d); setErr(''); } return true; }
+    try {
+      const [d, r] = await Promise.all([api.get(`/api/accounts${fresh ? '?fresh=1' : ''}`).then(normalizeAccounts), api.get('/api/ai-setup').catch(() => null)]);
+      if (alive.current) { setData(d); setErr(''); if (r) { setRecipes(Array.isArray(r.recipes) ? r.recipes : []); setInst((cur) => (cur.state === 'running' && r.install?.state === 'idle' ? cur : (r.install ?? cur))); } } // uma resposta velha ("idle") não apaga a instalação que acabou de começar
+      return true;
+    }
     catch (e) { if (alive.current) setErr(e?.message || 'Não foi possível consultar as suas IAs.'); return false; }
   }, []);
 
@@ -46,8 +54,39 @@ export default function AiPrepare({ mode = 'first', onDone }) {
     return () => clearInterval(t);
   }, [phase, load]);
   useEffect(() => { if (phase === 'ready') head.current?.focus(); }, [phase]);
+  // IA com leitura de login (Claude, Codex) instalada e sem a conta "deste computador": vincula (a mesma ação de Configurações > Contas, uma vez por IA) para o login feito fora do FORGE aparecer como "Pronta"
+  const linked = useRef(new Set());
+  useEffect(() => {
+    if (phase !== 'ready') return;
+    const todo = recipes.filter((r) => r.hasStatus === true && !linked.current.has(r.id) && data.providers.some((p) => p.id === r.id && p.available === true) && !data.accounts.some((a) => a.provider === r.id));
+    if (!todo.length) return;
+    for (const r of todo) linked.current.add(r.id);
+    (async () => { for (const r of todo) { try { await api.post('/api/accounts', { provider: r.id, home: 'machine' }); } catch { /* já vinculada ou indisponível: segue sem a conta */ } } if (alive.current) load(true); })();
+  }, [phase, recipes, data, load]);
+  // instalação em andamento: acompanha a cada 1,5 s; ao terminar, relê as contas (a IA nova aparece como instalada)
+  const installing = inst.state === 'running';
+  useEffect(() => {
+    if (!installing) return undefined;
+    const t = setInterval(async () => { try { const r = await api.get('/api/ai-setup'); if (!alive.current) return; setInst(r.install); if (r.install.state !== 'running') { setMore(false); load(true); } } catch { /* tenta no próximo ciclo */ } }, 1500);
+    return () => clearInterval(t);
+  }, [installing, load]);
+  const install = async (provider) => {
+    setNote('');
+    try { await api.post('/api/ai-setup/install', { provider }); setInst({ state: 'running', provider, lines: [], error: null }); }
+    catch (e) { setNote(e?.message || 'Não foi possível iniciar a instalação.'); }
+  };
+  const cancelInstall = async () => { try { await api.post('/api/ai-setup/install/cancel', {}); } catch { /* já terminou */ } try { setInst((await api.get('/api/ai-setup')).install); } catch { /* segue */ } };
+  // login: Claude conduzido pelo FORGE (painel de contas); as demais fazem o login na tela da própria CLI, num terminal do FORGE
+  const signIn = async (row) => {
+    setNote('');
+    if (row.login === 'command') { setMore(true); return; }
+    if (!wsId) { setNote('Abra ou crie um workspace primeiro; o terminal do login abre dentro dele.'); return; }
+    setOpening(true);
+    try { await api.post('/api/terminals', { workspaceId: wsId, role: 'assistant', provider: row.id }); onDone?.(); }
+    catch (e) { setNote(e?.message || 'Não foi possível abrir o terminal.'); } finally { if (alive.current) setOpening(false); }
+  };
 
-  const groups = groupByProvider(data.accounts, data.providers);
+  const rows = providerStates({ accounts: data.accounts, providers: data.providers, recipes, install: inst });
   const ready = data.accounts.filter((a) => a.status?.loggedIn === true).length;
   const title = mode === 'added' ? 'Conta conectada' : auth?.user?.name ? `Tudo pronto, ${String(auth.user.name).split(' ')[0]}` : 'Preparando as suas IAs';
 
@@ -70,18 +109,26 @@ export default function AiPrepare({ mode = 'first', onDone }) {
             <h1 id="ap-title" className="ap-title" ref={head} tabIndex={-1}>{title}</h1>
             <p className="ap-lead">{err ? err : ready > 0 ? `${ready} ${ready === 1 ? 'conta pronta' : 'contas prontas'} para uso. Você pode adicionar outras assinaturas depois, em Configurações > Contas.` : 'Nenhuma IA está conectada ainda. Conecte uma conta abaixo para começar a usar os agentes.'}</p>
             <ul className="ap-list">
-              {groups.length === 0 && <li className="ap-row"><span className="ap-name"><b>Nenhuma IA instalada</b><span>Instale o Claude Code ou o Codex CLI e use "Verificar de novo".</span></span></li>}
-              {groups.flatMap((g) => (g.accounts.length ? g.accounts : [null]).map((a, i) => {
-                const st = a ? accountState(a) : { kind: 'off', text: 'Instalada, sem conta conectada', detail: '' };
+              {rows.length === 0 && <li className="ap-row"><span className="ap-name"><b>Nenhuma IA encontrada</b><span>Use "Verificar de novo".</span></span></li>}
+              {rows.map((r) => {
+                const label = installLabel(r), busyOther = installing && !r.installing;
                 return (
-                  <li key={a?.id ?? g.id} className={`ap-row ${st.kind}`}>
-                    <ProviderLogo id={g.id} size={22} />
-                    <span className="ap-name"><b>{g.label}{a && g.accounts.length > 1 ? ` · ${a.label}` : ''}</b><span>{st.kind === 'ok' ? (st.detail || 'Conectada') : st.text}</span></span>
-                    <span className={`ap-badge ${st.kind}`}>{st.kind === 'ok' ? 'Pronta' : st.kind === 'wait' ? '…' : st.kind === 'bad' ? 'Erro' : 'Sem conta'}</span>
+                  <li key={r.id} className={`ap-row ${r.state === 'ready' ? 'ok' : r.state === 'installed' ? 'wait' : 'off'}`}>
+                    <ProviderLogo id={r.id} size={22} />
+                    <span className="ap-name"><b>{r.label}</b><span>{r.installing ? 'Instalando… isso pode levar alguns minutos.' : r.detail}</span>
+                      {r.state === 'installed' && r.loginHint && <span className="ap-hint">{r.loginHint}</span>}
+                      {r.failed && <span className="ap-fail" role="alert">{r.failed}</span>}
+                      {r.installing && inst.lines.length > 0 && <span className="ap-log mono" aria-live="off">{inst.lines.slice(-3).join(' · ')}</span>}
+                    </span>
+                    {r.state === 'ready' ? <span className="ap-badge ok">Pronta</span>
+                      : r.installing ? <Btn onClick={cancelInstall}>Cancelar</Btn>
+                      : label ? <Btn kind="primary" disabled={busyOther || opening} onClick={() => (r.state === 'installed' ? signIn(r) : install(r.id))}>{label}</Btn>
+                      : <span className="ap-badge">Manual</span>}
                   </li>
                 );
-              }))}
+              })}
             </ul>
+            {note && <p className="ap-note" role="alert">{note}</p>}
             <div className="ap-actions">
               <Btn onClick={() => setMore((m) => !m)} aria-expanded={more}>{more ? 'Ocultar contas' : ready > 0 ? 'Conectar outra conta' : 'Conectar uma conta'}</Btn>
               <Btn onClick={scan}>Verificar de novo</Btn>

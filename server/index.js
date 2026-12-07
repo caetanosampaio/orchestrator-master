@@ -43,6 +43,7 @@ import { acquireInstanceLock, pidAlive } from './instance-lock.js';
 import { UI_CSP } from './csp.js';
 import { createChildRegistry } from './child-registry.js';
 import { installShutdown } from './shutdown.js';
+import { createInstaller, setupAiSetup } from './ai-install.js';
 import { apiGuard } from './origin-guard.js';
 import { trustClaudeFolder } from './trust.js';
 import { resolveAutonomous } from './maestro-default.js';
@@ -76,7 +77,7 @@ if (!lock.ok) { console.error(`[forge] ${lock.message}`); process.exit(1); }
 let livePreview = null; // gerenciador do preview do painel Live (criado junto das rotas); o encerramento o fecha
 let githubLink = null; // conexão com o GitHub (criada junto das rotas): o encerramento mata um login em espera
 let flowsManager = null; // Missions v2 (criado junto das rotas): o encerramento para o runner e o agendador das automações antes de matar os terminais
-installShutdown({ lock, children: [{ killActiveSync: () => worktrees.killActiveSync() }, { killActiveSync: () => githubLink?.stop() }, { killActiveSync: () => approvals.closeAll() }, { killActiveSync: () => terminals.killAllSync() }, { killActiveSync: () => logins.killActiveSync() }, { killActiveSync: () => { void livePreview?.close(); } }, { killActiveSync: () => flowsManager?.stop() }], store }); // ao sair: encerra os filhos (preparação de worktrees, terminais, logins, preview), grava o que está pendente e libera a trava
+installShutdown({ lock, children: [{ killActiveSync: () => worktrees.killActiveSync() }, { killActiveSync: () => githubLink?.stop() }, { killActiveSync: () => approvals.closeAll() }, { killActiveSync: () => terminals.killAllSync() }, { killActiveSync: () => logins.killActiveSync() }, { killActiveSync: () => aiInstaller?.shutdown() }, { killActiveSync: () => { void livePreview?.close(); } }, { killActiveSync: () => flowsManager?.stop() }], store }); // ao sair: encerra os filhos (preparação de worktrees, terminais, logins, preview), grava o que está pendente e libera a trava
 const db = store.load();
 if (apiToken) applyInstallPrefs({ db, dataDir: store.dataDir }); // agente padrão escolhido no instalador (só no app desktop)
 // Worktrees (modo Git das missões v2 e dos terminais). A recuperação só concilia o registro com o Git: não relança nada nem remove nada.
@@ -102,6 +103,7 @@ const loadouts = createLoadouts({ db, dir: loadoutsDir, hooks: hooksJson({ node:
 // Contas (accounts.js, modelo v2): toda conta é um login de algum provider (a do computador ou uma pasta isolada). Testes que injetam a sonda e não injetam `accountsCli` rodam SEM CLI (nunca chamam a real).
 const accountsCli = testDeps.accountsCli ?? (testDeps.claudeProbe ? { unavailable: true } : {});
 let logins = null;
+let aiInstaller = null; // instalação de IAs pelo FORGE (ai-install.js): criado abaixo; o desligamento já o conhece
 const accounts = createAccounts({ db, dataDir: store.dataDir, persist: store.saveOrThrow, uid, ...accountsCli, isInUse: (id) => terminals.usesAccount(id), isLoginActive: (id) => logins?.isActive(id) === true });
 // Migração v2 ANTES do gerente de terminais: adota as contas do computador (CLIs instaladas) e reescreve as referências antigas, com cópia única do banco antes (db.json.pre-accounts-v2).
 // Falha de cópia ou de gravação desfaz tudo em memória: o servidor segue em modo compatível e tenta de novo no próximo boot.
@@ -311,6 +313,8 @@ app.get('/api/provider-activity', (req, res) => {
   if (days === null) return bad(res, 'Parâmetro days inválido (use 30, 90 ou 0).', 400);
   try { res.set('Cache-Control', 'no-store').json(providerActivity.view({ days })); } catch { bad(res, 'Não foi possível ler a atividade de tokens.', 500); }
 });
+aiInstaller = createInstaller({}); // instalar IAs com a receita verificada; GET/POST /api/ai-setup[/install[/cancel]]
+setupAiSetup(app, { installer: aiInstaller, providerIds: () => terminals.providers().map((p) => p.id) });
 setupAccounts(app, { accounts, logins }); // GET/POST/PATCH/DELETE /api/accounts[/:id[/login...]]: leituras com token de sessão quando configurado
 // Login do FORGE (Supabase Auth, auth.js): sessão em <dados>/auth.json; o status (tem o e-mail) exige o token de sessão do app quando ele existe. Renova a sessão salva no boot.
 const forgeAuth = createAuth({ dataDir: store.dataDir, vaultKey: authVaultKey });

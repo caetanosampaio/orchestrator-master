@@ -273,6 +273,6 @@ test('preparação das IAs: aparece no 1º login de cada conta do FORGE e ao con
   const app = src('App.jsx'), prep = src('components/AiPrepare.jsx'), acc = src('components/AccountsPanel.jsx');
   assert.match(app, /prefs\.aiPrepUser !== authId/); assert.match(app, /<AiPrepare mode="first"/); assert.match(app, /setPref\('aiPrepUser', authId\)/);
   assert.match(acc, /<AiPrepare mode="added"/); assert.match(acc, /if \(!noPrepare\) setPrepare\(true\)/); assert.match(prep, /<AccountsPanel noPrepare \/>/, 'sem laço: a tela não abre a si mesma');
-  assert.match(prep, /\/api\/accounts\$\{fresh \? '\?fresh=1' : ''\}/); assert.doesNotMatch(prep, /api\.(post|put|delete)/, 'a tela só lê; as mudanças são do painel de contas');
+  assert.match(prep, /\/api\/accounts\$\{fresh \? '\?fresh=1' : ''\}/); { const posts = [...prep.matchAll(/api\.(?:post|put|delete|patch)\(('[^']*')/g)].map((m) => m[1]); assert.deepEqual(posts.sort(), ["'/api/accounts'", "'/api/ai-setup/install'", "'/api/ai-setup/install/cancel'", "'/api/terminals'"], 'só vincular a conta deste computador, instalar, cancelar e abrir o terminal do login; credenciais nunca passam por aqui'); }
   assert.match(prep, /role="dialog"/); assert.match(src('ai-prepare.css'), /prefers-reduced-motion/); assert.match(src('ai-prepare.css'), /html\[data-motion="reduced"\]/);
 });

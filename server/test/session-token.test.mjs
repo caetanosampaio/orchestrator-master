@@ -44,7 +44,7 @@ test('createTokenGuard: métodos mutáveis e fluxos de terminal exigem o token; 
     assert.equal(run({ p }).status, 403, `GET ${p} sem token`); assert.equal(run({ p, token: TOKEN }).next, true, `GET ${p} com token`);
   }
   // leituras que expõem conteúdo (sessões, missões v2, fila do Maestro, atividade, worktrees) também exigem o token
-  for (const p of ['/terminals', '/terminals/history', '/terminals/x/y/stream', '/flows', '/flows/flow_1', '/maestro', '/activity', '/worktrees', '/worktrees/wt_1', '/FLOWS/', '/accounts', '/live/changes', '/live/preview', '/LIVE/preview/']) {
+  for (const p of ['/terminals', '/terminals/history', '/terminals/x/y/stream', '/flows', '/flows/flow_1', '/maestro', '/activity', '/worktrees', '/worktrees/wt_1', '/FLOWS/', '/accounts', '/ai-setup', '/live/changes', '/live/preview', '/LIVE/preview/']) {
     assert.equal(run({ p }).status, 403, `GET ${p} sem token`); assert.equal(run({ p, token: 'errado' }).status, 403, `GET ${p} token errado`); assert.equal(run({ p, token: TOKEN }).next, true, `GET ${p} com token`);
   }
   assert.equal(run({ p: '/flowsx' }).next, true, 'prefixo parecido não é protegido por engano');

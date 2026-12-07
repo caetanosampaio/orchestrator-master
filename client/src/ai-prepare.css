@@ -34,3 +34,9 @@
 .ap-more { margin-top: 16px; max-height: 46vh; overflow-y: auto; padding-top: 14px; border-top: 1px solid var(--line, rgb(255 255 255 / .07)); }
 html[data-motion="reduced"] :is(.ap-card, .ap-embers i, .ap-bar span, .ap-steps li.now i) { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .ap-card, .ap-embers i, .ap-bar span, .ap-steps li.now i { animation: none !important; } }
+
+.ap-hint { margin-top: 3px; color: var(--st-wait, #f08c3a) !important; }
+.ap-fail, .ap-note { margin-top: 4px; color: var(--danger-text, #f27b7b) !important; font-size: 12.5px; }
+.ap-note { margin: 12px 0 0; }
+.ap-log { display: block; margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: rgb(0 0 0 / .25); color: var(--dim) !important; font-size: 11.5px !important; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ap-row .btn { flex: none; }
