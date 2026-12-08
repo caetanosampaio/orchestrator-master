@@ -19,14 +19,14 @@ let n = 0;
 const ID = (c) => `term_${c.repeat(8)}`;
 
 function world({ autonomous = false, room = 10, // room pode ser função(totalDePanes)
-   openFail = null, watch = false, now = null, options = (id) => providerOptions()[id] ?? null } = {}) {
+   openFail = null, accountsFor = null, watch = false, now = null, options = (id) => providerOptions()[id] ?? null } = {}) {
   const panes = new Map(), writes = [], timers = [], calls = [], screens = new Map();
   const pane = (id, o = {}) => { const p = { id, role: 'builder', provider: 'claude', status: 'running', title: id, workspaceId: 'ws_1', agent: { state: 'idle', at: '2020-01-01T00:00:00.000Z' }, lastOutputAt: '2020-01-01T00:00:00.000Z', startedAt: '2020-01-01T00:00:00.000Z', ...o }; panes.set(id, p); return p; };
   pane(ID('a'), { role: 'assistant', title: 'Conversa' });
   const terminals = { get: (id) => panes.get(id) ?? null, /* o peek real não traz workspaceId: o maestro o lê pelo get */ list: () => [...panes.values()], write: (id, d) => { writes.push([id, d]); return { ok: true }; }, readOutput: (id) => screens.get(id) ?? 'saída', peek: (id) => { const p = panes.get(id); if (!p) return null; const { workspaceId, ...rest } = p; return rest; } };
   const m = M.createMaestro({ getTerminals: () => terminals, url: 'http://127.0.0.1:1/mcp', autonomous, ...(now ? { now } : {}), setTimer: (fn) => { timers.push(fn); return { unref() {} }; }, watchTimer: (fn) => { if (watch) timers.push(fn); return { unref() {} }; } });
   const provs = [{ id: 'claude', label: 'Claude Code', available: true, coordinates: true }, { id: 'codex', label: 'Codex CLI', available: true, coordinates: true }, { id: 'opencode', label: 'OpenCode', available: true, coordinates: false }, { id: 'gemini', label: 'Gemini', available: false, coordinates: true }, { id: 'copilot', label: 'Copilot CLI', available: true, coordinates: true }];
-  m.setOpener({ providers: () => provs, defaultProvider: () => 'codex', room: () => (typeof room === 'function' ? room(panes.size) : room), close: (id) => ({ ok: panes.delete(id) }), ...(options ? { options } : {}), async open(o) { calls.push(structuredClone(o)); if (typeof room === 'function' && room(panes.size) < o.agents.length) return o.agents.map(() => ({ ok: false, error: 'Limite de terminais atingido.' })); /* como o terminals.create real */ return o.agents.map((a, i) => (openFail?.(i, o) ? openFail(i, o) : { ok: true, session: pane(`term_${String(++n).padStart(8, '0')}`, { role: a.role, provider: a.provider, title: a.title || 'T' }) })); } });
+  m.setOpener({ ...(accountsFor ? { accountsFor } : {}), providers: () => provs, defaultProvider: () => 'codex', room: () => (typeof room === 'function' ? room(panes.size) : room), close: (id) => ({ ok: panes.delete(id) }), ...(options ? { options } : {}), async open(o) { calls.push(structuredClone(o)); if (typeof room === 'function' && room(panes.size) < o.agents.length) return o.agents.map(() => ({ ok: false, error: 'Limite de terminais atingido.' })); /* como o terminals.create real */ return o.agents.map((a, i) => (openFail?.(i, o) ? openFail(i, o) : { ok: true, session: pane(`term_${String(++n).padStart(8, '0')}`, { role: a.role, provider: a.provider, title: a.title || 'T' }) })); } });
   const call = (name, args, c = { terminalId: ID('a'), role: 'assistant' }) => { const r = m.rpc(c, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }).result; return { err: r.isError === true, text: r.content[0].text }; };
   const tick = () => { for (const f of timers.splice(0)) f(); };
   return { m, panes, pane, writes, screens, calls, call, tick, ask: (agents, c) => call('open_agents', { agents }, c), open: () => m.snapshot().openings };
@@ -555,4 +555,12 @@ test('terminal sem estado REAPROVEITADO: a tarefa não passa pela pergunta de co
   assert.equal((await w.m.decideOpening(reqId(r), true)).ok, true); await settle(); for (let k = 0; k < 6; k++) w.tick();
   const t2 = w.m.snapshot().tasks.find((t) => /Segunda/.test(t.text)); assert.doesNotMatch(String(t2.note ?? ''), /confiança/, 'não ficou presa na pergunta de confiança');
   assert.ok(w.writes.some(([id, d]) => id === p.id && /Tarefa task_/.test(d) && /Segunda/.test(d)), 'a tarefa foi digitada (um terminal novo, com a pergunta na tela, não a digitaria)');
+});
+
+test('cartão do pedido: mostra a conta provável de cada agente (prévia do servidor); sem prévia, falha dela ou terminal reaproveitado = nada é inventado', () => {
+  const w = world({ accountsFor: (ws, provs) => provs.map((p, i) => (i === 0 ? { account: 'Trabalho' } : i === 1 ? { needs: true } : null)) });
+  w.ask([A(), A()]); const [o] = w.open(); assert.equal(o.status, 'pending');
+  assert.deepEqual(o.agents.map((a) => a.account ?? null), [{ account: 'Trabalho' }, { needs: true }]);
+  const bad = world({ accountsFor: () => { throw new Error('x'); } }); bad.ask([A()]); assert.equal(bad.open()[0].agents[0].account, undefined, 'a prévia que falha não derruba o cartão');
+  const none = world(); none.ask([A()]); assert.equal(none.open()[0].agents[0].account, undefined);
 });

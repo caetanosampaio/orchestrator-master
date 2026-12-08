@@ -279,6 +279,7 @@ maestro.setOpener({ // open_agents: a IA pede, o usuário aprova e o servidor ab
   providers: () => terminals.providers().map((p) => ({ id: p.id, label: p.label, available: p.available === true, coordinates: coordinates(p.id) })),
   defaultProvider: (wsId) => terminals.defaultProvider(wsId),
   room: () => MAX_SESSIONS - terminals.count(),
+  accountsFor: (workspaceId, providerIds) => terminals.previewAccounts(workspaceId, providerIds), // cartão de aprovação: a conta provável de cada agente
   close: (id) => terminals.close(id), // só para abrir vaga: o plano de open-agents.js fecha terminais PARADOS e sem uso (nunca o que trabalha, está em worktree ou tem tarefa)
   // a tabela não leva a conversa em plan/ask/edits para uma IA sem esse modo (ela abriria no padrão dela, mais solto)
   allows: (id, from) => { const cap = terminals.get(from)?.permission ?? 'default'; return cap === 'default' || cap === 'bypass' || modesOf(getProvider(id)).includes(cap); },

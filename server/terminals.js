@@ -324,6 +324,27 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
       return await createReserved(opts, { flowWorktreeId: fwId, hold });
     } finally { if (hold.title) pendingTitles.delete(hold.title); if (hold.balanced) { const n = (balReserved.get(hold.balanced) ?? 1) - 1; if (n > 0) balReserved.set(hold.balanced, n); else balReserved.delete(hold.balanced); } creating--; if (wtGiven) wtClaims.delete(fwId); if (held) { const n = (editorsHeld.get(held) ?? 1) - 1; if (n > 0) editorsHeld.set(held, n); else editorsHeld.delete(held); } }
   }
+  /**
+   * Prévia (sem efeito) da conta de cada agente que o Maestro pediu, para o cartão de aprovação. Uma entrada por IA da lista: null (uma conta só ou a IA não usa contas),
+   * { account: rótulo } (a divisão está ligada: a conta provável agora; a de verdade é escolhida ao abrir), { atLimit: true } (divisão ligada e todas no limite) ou
+   * { needs: true } (várias contas e a divisão desligada: o servidor recusaria com account_required).
+   */
+  function previewAccounts(workspaceId, providerIds) {
+    const out = [], extra = new Map();
+    const wsP = (db.workspaces ?? []).find((w) => w.id === workspaceId);
+    let lim = null; try { lim = limitsView ? limitsView() : null; } catch { lim = null; }
+    for (const pid of Array.isArray(providerIds) ? providerIds : []) {
+      if (!accounts || !accountSpecOf(pid)) { out.push(null); continue; }
+      const usable = accounts.list().filter((a) => a.provider === pid && accounts.resolveFor(pid, a.id)?.ok === true);
+      if (usable.length < 2) { out.push(null); continue; }
+      if (!(Array.isArray(wsP?.balanceAccounts) && wsP.balanceAccounts.includes(pid))) { out.push({ needs: true }); continue; }
+      const reserved = new Map(balReserved); for (const [k, v] of extra) reserved.set(k, (reserved.get(k) ?? 0) + v);
+      const pick = pickBalanced({ provider: pid, candidates: usable, running: live(), reserved, limits: lim, nowMs: Date.parse(now()) || Date.now() });
+      if (!pick) { out.push({ atLimit: true }); continue; }
+      extra.set(pick, (extra.get(pick) ?? 0) + 1); out.push({ account: usable.find((a) => a.id === pick)?.label ?? pick });
+    }
+    return out;
+  }
   const balReserved = new Map(); // conta -> terminais sendo abertos AGORA pela divisão entre contas (entram na contagem até a criação terminar)
   const editorsHeld = new Map(); // workspaceId -> criações em curso de panes que editam
   const wtClaims = new Set(); // worktrees de missão com criação de terminal em curso (create com worktreeId)
@@ -997,7 +1018,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     for (const id of [ws?.provider, readUi(db).provider]) if (typeof id === 'string' && isProvider(id)) { try { if (cmdOf(provOf(id))) return id; } catch { /* tenta a próxima */ } }
     return provider.id;
   }
-  return { setTeamRole, defaultProvider, bypassAvailable: () => allowBypass() === true, create, resume, switchModel, switchAccount, recordInfo, chatPane, announceChat, setView, noteHook, adoptSession, history, write, resize, readOutput, peek, close, subscribe, subscribeAll, killAllSync, get: (id) => { const s = get(id); return s ? describe(s) : null; }, list: () => [...sessions.values()].map(describe), count: () => live().length, usesAccount: (accountId) => typeof accountId === 'string' && (live().some((x) => x.accountId === accountId) || [...lingering.values()].some((l) => l.accountId === accountId)), roles: () => roleIds().map((k) => ({ id: k, label: ROLES[k].label, color: ROLES[k].color, edits: ROLES[k].edits === true, team: TEAM_ROLES.includes(k) })), providers: () => providerIdsList().map((id) => { const p = provOf(id); let ok = false; try { ok = !!cmdOf(p); } catch { ok = false; } return { id: p.id, label: p.label, available: ok, capabilities: { resume: can(p, 'resume'), plugins: can(p, 'plugins'), mcp: can(p, 'mcp'), readOnly: can(p, 'readOnly'), ...(p.capabilities?.chat === true ? { chat: true } : {}), ...(p.capabilities?.modelOnResume === true ? { modelOnResume: true } : {}), ...Object.fromEntries(['mcpVerified', 'planner', 'state', 'rolePrompt'].filter((k) => p.capabilities?.[k] === false).map((k) => [k, false])) }, ...(typeof p.install === 'string' ? { install: p.install } : {}), ...(typeof p.permissionsNote === 'string' ? { note: p.permissionsNote } : {}) }; }) };
+  return { previewAccounts, setTeamRole, defaultProvider, bypassAvailable: () => allowBypass() === true, create, resume, switchModel, switchAccount, recordInfo, chatPane, announceChat, setView, noteHook, adoptSession, history, write, resize, readOutput, peek, close, subscribe, subscribeAll, killAllSync, get: (id) => { const s = get(id); return s ? describe(s) : null; }, list: () => [...sessions.values()].map(describe), count: () => live().length, usesAccount: (accountId) => typeof accountId === 'string' && (live().some((x) => x.accountId === accountId) || [...lingering.values()].some((l) => l.accountId === accountId)), roles: () => roleIds().map((k) => ({ id: k, label: ROLES[k].label, color: ROLES[k].color, edits: ROLES[k].edits === true, team: TEAM_ROLES.includes(k) })), providers: () => providerIdsList().map((id) => { const p = provOf(id); let ok = false; try { ok = !!cmdOf(p); } catch { ok = false; } return { id: p.id, label: p.label, available: ok, capabilities: { resume: can(p, 'resume'), plugins: can(p, 'plugins'), mcp: can(p, 'mcp'), readOnly: can(p, 'readOnly'), ...(p.capabilities?.chat === true ? { chat: true } : {}), ...(p.capabilities?.modelOnResume === true ? { modelOnResume: true } : {}), ...Object.fromEntries(['mcpVerified', 'planner', 'state', 'rolePrompt'].filter((k) => p.capabilities?.[k] === false).map((k) => [k, false])) }, ...(typeof p.install === 'string' ? { install: p.install } : {}), ...(typeof p.permissionsNote === 'string' ? { note: p.permissionsNote } : {}) }; }) };
 }
 
 export function setupTerminals(app, { manager }) {

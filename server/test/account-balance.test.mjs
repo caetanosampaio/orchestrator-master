@@ -88,3 +88,15 @@ test('reserva da divisão é liberada quando a criação falha: a falha não dei
   const rs = await Promise.all([1, 2].map(() => w.mgr.create({ role: 'builder' })));
   assert.deepEqual(rs.map((r) => r.session.accountId).sort(), [a.id, b.id].sort(), 'a falha não distorceu a contagem');
 });
+
+test('previewAccounts (cartão do Maestro): sem efeito colateral; divisão ligada mostra a conta provável e reparte os pedidos do mesmo cartão; desligada com várias contas = needs; uma conta = null', async () => {
+  const on = world(['claude']), a = on.mk('A'), b = on.mk('B');
+  assert.deepEqual(on.mgr.previewAccounts('ws', ['claude', 'claude', 'claude']).map((x) => x.account), ['A', 'B', 'A'], 'reparte entre os agentes do mesmo pedido');
+  assert.deepEqual(on.mgr.previewAccounts('ws', ['claude']).map((x) => x.account), ['A'], 'prévia não reserva nada: repetir dá o mesmo');
+  await on.mgr.create({ role: 'builder', accountId: a.id });
+  assert.deepEqual(on.mgr.previewAccounts('ws', ['claude']).map((x) => x.account), ['B'], 'considera os terminais já rodando');
+  const off = world(null); off.mk('A'); off.mk('B'); assert.deepEqual(off.mgr.previewAccounts('ws', ['claude']), [{ needs: true }]);
+  const one = world(['claude']); one.mk('A'); assert.deepEqual(one.mgr.previewAccounts('ws', ['claude', 'codex']), [null, null]);
+  assert.deepEqual(on.mgr.previewAccounts('ws', 'x'), []);
+  void b;
+});
