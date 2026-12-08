@@ -805,4 +805,4 @@ html[data-motion="reduced"] .fx-app .set-page *, html[data-motion="reduced"] .fx
 .fx-side .fx-side-art { position: relative; inset: auto; flex: none; height: 200px; margin: 0 -8px; border-top: 1px dashed var(--line-control); opacity: .95; }
 .fx-side .fx-side-art .ascii-bg-pre { color: var(--text); }
 /* a arte de fundo só aparece se os contêineres da página não pintarem o próprio fundo (Home: .hm-scroll; Missões: .fl-page e .fl-main) */
-:root[data-theme="ascii"] .fx-page :is(.hm-scroll, .fl-page, .fl-main) { background: transparent; }
+:root[data-theme="ascii"] .fx-app .fx-page :is(.hm-scroll, .fl-page, .fl-main) { background: transparent !important; } /* !important: forge.css pinta .fl-main com !important */
