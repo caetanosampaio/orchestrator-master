@@ -9,6 +9,7 @@ import StatusGlyph from './StatusGlyph.jsx';
 import { elapsed, shortPath } from '../forge-shell.js';
 import { flowsActivity } from '../flows-view.js';
 import { withoutFlowTerminals } from '../flow-terminals.js';
+import { logoSvg } from '../forge-logo.mjs';
 import SmithSprite from './SmithSprite.jsx';
 import SmithPanel from './SmithPanel.jsx';
 import { useLevelUp } from './SmithLevelUp.jsx';
@@ -17,6 +18,7 @@ import { shownIndex, STAGES } from '../smith.js';
 import '../smith.css';
 import { AsciiBackdrop } from './AsciiScene.jsx';
 
+const BRAND = logoSvg({ variant: 'mark', ink: 'currentColor', stroke: 3 }); // SVG fixo gerado do código (nenhum dado externo entra nele)
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const TONE_LABEL = { idle: 'sem atividade', work: 'executando', wait: 'aguardando você', done: 'concluído', err: 'com falha', cancel: 'cancelada' };
@@ -143,7 +145,8 @@ function SideSmith({ onOpen, workspaces }) {
 
 export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOpenSessions = null, onOpenSettings = null, view = 'cockpit', onView = () => {}, onOpenTerminal = null, onWorkspaceMenu = null, menuId = null, flows = null, flowsSeenAt = 0, hiddenIds = null, onCollapse = null, desktop = false }) {
   const { workspaces, state, terminals, maestro, workingIds, openWorkspaceIds, act, unseenWs } = useStore();
-  const box = useRef(null);
+  const box = useRef(null), searchRef = useRef(null);
+  const [query, setQuery] = useState('');
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
   const sessions = useMemo(() => withoutFlowTerminals(terminals?.sessions, hiddenIds), [terminals?.sessions, hiddenIds]); // terminais de missões aparecem na página Missões, não aninhados nos workspaces
@@ -156,10 +159,17 @@ export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOp
     for (const list of by.values()) list.sort((a, b) => (a.s.status === 'running' ? 0 : 1) - (b.s.status === 'running' ? 0 : 1)); // vivos primeiro
     return by;
   }, [sessions, workingIds, pending]);
-  const shown = envs;
+  const q = query.trim().toLowerCase();
+  const shown = q ? envs.filter((e) => e.name.toLowerCase().includes(q) || String(e.path).toLowerCase().includes(q) || (termsOf.get(e.id) ?? []).some((t) => String(t.s.title).toLowerCase().includes(q))) : envs;
   const working = sessions.filter((s) => s.status === 'running' && paneState(s, workingIds, pending) === 'working').length;
   const fa = useMemo(() => flowsActivity(flows, { seenAt: view === 'missions' ? Infinity : flowsSeenAt }), [flows, flowsSeenAt, view]); // estado das Missões em tempo real, em qualquer página
 
+  // ⌘K / Ctrl+K: foca a busca (de qualquer lugar fora de um campo de texto)
+  useEffect(() => {
+    const key = (e) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'k' && !e.target?.closest?.('.xterm')) { e.preventDefault(); searchRef.current?.focus(); searchRef.current?.select(); } };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, []);
   useEffect(() => {
     if (!modal) return undefined;
     box.current?.querySelector('button')?.focus();
@@ -190,10 +200,19 @@ export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOp
   return (
     <aside id="nav-drawer" ref={box} className={`fx-side${modal ? ' modal' : ''}`} {...(modal ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'Navegação e workspaces' } : { 'aria-label': 'Navegação e workspaces' })}>
       <AsciiBackdrop className="fx-side-bg" scene="sword" themeOnly="ascii" cx={0.5} cy={0.74} h={2.6} smoke={0} />
-      {(desktop || modal) && <div className={`fx-side-top${desktop ? ' desktop' : ''}`}>
+      <div className={`fx-side-top${desktop ? ' desktop' : ''}`}>
+        <span className="fx-brand"><span className="fx-brand-mark" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BRAND }} />Forge</span>
         <span className="grow" />
-        {modal && <button type="button" className="fx-ibtn" onClick={onClose} aria-label="Fechar a navegação"><Icon name="close" size={15} /></button>}
-      </div>}
+        {modal
+          ? <button type="button" className="fx-ibtn" onClick={onClose} aria-label="Fechar a navegação"><Icon name="close" size={15} /></button>
+          : onCollapse && <button type="button" className="fx-ibtn" onClick={onCollapse} aria-label="Recolher a barra lateral" title="Recolher a barra lateral"><Icon name="panel" size={15} /></button>}
+      </div>
+
+      <label className="fx-search">
+        <Icon name="search" size={14} /><span className="sr">Buscar workspaces e terminais</span>
+        <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }} placeholder="Buscar" autoComplete="off" spellCheck="false" />
+        {!query && <kbd aria-hidden="true">⌘K</kbd>}
+      </label>
 
       <nav className="fx-nav" aria-label="Páginas do FORGE">
         <NavItem icon={<HomeIcon />} label="Início" on={view === 'home'} onClick={() => { onView('home'); if (modal) onClose(); }} title="Início: atividade de tokens e workspaces recentes" />
@@ -213,6 +232,7 @@ export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOp
       <nav className="fx-wslist" aria-label="Workspaces">
         {envs.length === 0
           ? <div className="fx-empty-side"><p>Nenhum workspace ainda.</p><button type="button" className="fx-link" onClick={onOpenWorkspaces}>Adicionar um workspace</button></div>
+          : shown.length === 0 ? <p className="fx-empty-side">Nada encontrado para “{query}”.</p>
           : <ul>{shown.map((e) => <EnvCard key={e.id} env={e} terms={termsOf.get(e.id) ?? []} now={now} menuOpen={menuId === e.id} onPick={pick} onMenu={onWorkspaceMenu} onOpenTerm={openTerm} />)}</ul>}
       </nav>
 
@@ -222,7 +242,6 @@ export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOp
         <button type="button" className="fx-ibtn" onClick={onOpenWorkspaces} aria-label="Arquivos: abrir, trocar ou adicionar workspace" title="Arquivos: abrir, trocar ou adicionar workspace"><Icon name="folderOpen" size={15} /></button>
         <GitHubButton onOpenSettings={onOpenSettings} />
         <span className="grow" />
-        {!modal && onCollapse && <button type="button" className="fx-ibtn" onClick={onCollapse} aria-label="Recolher a barra lateral" title="Recolher a barra lateral"><Icon name="panel" size={15} /></button>}
         <button type="button" className="fx-ibtn" onClick={() => onOpenSessions?.()} aria-label="Sessões: histórico de sessões do workspace aberto" title="Sessões: histórico, para retomar"><Icon name="clock" size={15} /></button>
       </div>
     </aside>

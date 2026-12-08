@@ -31,9 +31,9 @@ code, kbd, pre, samp, .mono { font-family: var(--mono); letter-spacing: 0; }
 .skip { border-radius: var(--r-pill); box-shadow: var(--shadow-2); }
 
 /* ======================================================================= 3. barra lateral */
-.fx-app .fx-side { border-right: 0; padding: 32px 12px 0; background: var(--side); }
+.fx-app .fx-side { border-right: 0; padding: 0 10px; background: var(--side); }
 .fx-app .fx-side.modal { background: var(--side); border-radius: 0 var(--r-card) var(--r-card) 0; box-shadow: var(--shadow-3); }
-.fx-app .fx-side-top { height: 40px; padding: 0 4px 0 8px; }
+.fx-app .fx-side-top { height: 52px; padding: 0 4px 0 8px; }
 .fx-app .fx-brand { gap: 9px; font: 650 15px var(--sans); letter-spacing: var(--tracking-title); color: var(--strong); }
 .fx-app .fx-brand-mark { width: 24px; height: 24px; }
 /* busca: campo em pílula */
@@ -43,21 +43,21 @@ code, kbd, pre, samp, .mono { font-family: var(--mono); letter-spacing: 0; }
 .fx-app .fx-search input { font: 450 13.5px var(--sans); }
 .fx-app .fx-search kbd { border: 0; background: rgb(var(--tint) / .07); border-radius: 6px; color: var(--dim); }
 /* navegação: item ativo em pílula elevada (branca no claro), hover em pílula translúcida */
-.fx-app .fx-nav { gap: 4px; padding-bottom: 20px; }
-.fx-app .fx-nav-i { height: 44px; padding: 0 14px; gap: 14px; border-radius: var(--r-pill); color: var(--text); font: 500 15px var(--sans); letter-spacing: var(--tracking-tight); transition: var(--t-color), transform var(--dur-1) var(--ease-out); }
+.fx-app .fx-nav { gap: 2px; padding-bottom: 12px; }
+.fx-app .fx-nav-i { height: 36px; padding: 0 12px; gap: 11px; border-radius: var(--r-pill); color: var(--text); font: 500 13.5px var(--sans); letter-spacing: var(--tracking-tight); transition: var(--t-color), transform var(--dur-1) var(--ease-out); }
 .fx-app .fx-nav-i:hover { background: rgb(var(--tint) / .06); color: var(--strong); }
 .fx-app .fx-nav-i:active { transform: scale(.985); }
 .fx-app .fx-nav-i.on { background: var(--raise); color: var(--strong); font-weight: 560; box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }
-.fx-app .fx-nav-ico { width: 20px; color: var(--dim); }
+.fx-app .fx-nav-ico { width: 18px; color: var(--dim); }
 .fx-app .fx-nav-run { font: 600 11.5px var(--sans); }
 /* seção "Workspaces" e lista */
-.fx-app .fx-sec-h { height: 40px; padding: 8px 6px 4px 14px; color: var(--strong); font: 600 14px var(--sans); letter-spacing: 0; }
+.fx-app .fx-sec-h { height: 32px; padding: 10px 4px 2px 12px; color: var(--dim); font: 600 12.5px var(--sans); letter-spacing: 0; }
 .fx-app .fx-sec-h .fx-n { color: var(--faint); }
-.fx-app .fx-wslist > ul { gap: 4px; }
+.fx-app .fx-wslist > ul { gap: 3px; }
 .fx-app .fx-ws { border: 0; border-radius: 14px; padding: 3px 0 5px; transition: background-color var(--dur-2) ease, box-shadow var(--dur-2) ease; }
 .fx-app .fx-ws:hover { background: rgb(var(--tint) / .04); }
 .fx-app .fx-ws.on { background: var(--raise); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }
-.fx-app .fx-ws-head { height: 40px; padding: 0 8px 0 12px; border-radius: 14px; font: 500 14.5px var(--sans); letter-spacing: var(--tracking-tight); }
+.fx-app .fx-ws-head { height: 30px; padding: 0 6px 0 11px; border-radius: 10px; font: 560 13.5px var(--sans); letter-spacing: var(--tracking-tight); }
 .fx-app .fx-ws-input { height: 26px; border-radius: 8px; border-color: var(--line-control); background: var(--field); font: 500 13px var(--sans); }
 .fx-app .fx-ws-input:focus { border-color: var(--focus); box-shadow: var(--glow-sm); }
 .fx-app .fx-ws-sub { padding-left: 32px; font: 400 11.5px var(--mono); color: var(--faint); }
