@@ -66,3 +66,35 @@
 
 @media (prefers-reduced-motion: reduce) { .lv-bar > i, .lv-f { transition: none; } }
 html[data-motion="reduced"] :is(.lv-bar > i, .lv-f) { transition: none; }
+
+/* ---------- Rodada 2 do redesign: o painel Live é uma FOLHA lateral flutuante e arredondada dentro do Cockpit ----------
+   (o Cockpit.jsx o posiciona; aqui só aparência; prefixo :root:root .fx-app para vencer forge.css e design.css; cor só por token) */
+:root:root .fx-app .fx-cockpit-wrap.live-open > .fx-live { margin: 10px 10px 10px 0; border-radius: 20px; background: var(--panel); box-shadow: var(--shadow-2), 0 0 0 1px var(--line); overflow: hidden; }
+:root:root .fx-app .fx-live-h { height: 52px; padding: 0 10px 0 12px; gap: 8px; background: transparent; border-bottom: 1px solid var(--line); }
+:root:root .fx-app .fx-live-tabs { gap: 2px; padding: 3px; border-radius: var(--r-pill); background: rgb(var(--tint) / .055); }
+:root:root .fx-app .fx-live-tabs .fx-ibtn { width: 28px; height: 28px; border-radius: 50%; }
+:root:root .fx-app .fx-live-tabs .fx-ibtn.on { background: var(--card); color: var(--strong); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }
+:root:root .fx-app .fx-live-t { font: 600 14px var(--sans); color: var(--strong); letter-spacing: var(--tracking-title); margin-left: 4px; }
+:root:root .fx-app .fx-live-busy { height: 22px; padding: 0 9px 0 7px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--st-work) 14%, transparent); }
+/* preview: barra de endereço em pílula e a moldura como cartão */
+:root:root .fx-app .fx-pv-bar { height: 36px; margin: 12px 12px 8px; padding: 0 4px 0 14px; border-radius: var(--r-pill); background: var(--card); border: 0; box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }
+:root:root .fx-app .fx-pv-bar:focus-within { box-shadow: var(--shadow-1), 0 0 0 1px var(--line-control); }
+:root:root .fx-app .fx-pv-bar .fx-ibtn.sm { border-radius: 50%; }
+:root:root .fx-app .fx-pv-chips { gap: 6px; padding: 0 12px 10px; }
+:root:root .fx-app .fx-pv-frame { margin: 0 12px 12px; border: 0; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }
+:root:root .fx-app .fx-pv-empty-ico { width: 48px; height: 48px; border: 0; border-radius: 14px; background: var(--raise); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }
+/* equipe ao vivo: linhas como mini-cartões */
+:root:root .fx-app .fx-team { border-top: 1px solid var(--line); }
+:root:root .fx-app .fx-team-toggle { height: 40px; padding: 0 14px; color: var(--strong); font: 600 13px var(--sans); letter-spacing: 0; }
+:root:root .fx-app .fx-team > ul { padding: 2px 10px 12px; gap: 6px; }
+:root:root .fx-app .fx-team-r { padding: 10px 12px; border-radius: 14px; background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+:root:root .fx-app .fx-team-r:hover { background: var(--card); box-shadow: var(--shadow-1), 0 0 0 1px var(--line-strong); }
+:root:root .fx-app .fx-team-h b { font: 600 13px var(--sans); color: var(--strong); }
+:root:root .fx-app .fx-team-m { font: 400 11.5px var(--sans); }
+:root:root .fx-app .fx-team-out { margin-left: 20px; }
+:root:root .fx-app .fx-team-r.st-waiting .fx-team-out { border-left-color: color-mix(in srgb, var(--st-wait) 50%, transparent); }
+/* aba Construção: seções como cartões leves */
+:root:root .fx-app .fx-live .lv-sec { margin: 10px 12px 0; padding: 12px 14px 14px; border-radius: var(--r-card); background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+:root:root .fx-app .fx-live .lv-sec + .lv-sec { border-top: 0; }
+:root:root .fx-app .fx-live .lv-sec:last-child { margin-bottom: 12px; }
+@media (max-width: 900px) { :root:root .fx-app .fx-cockpit-wrap.live-open > .fx-live { margin: 0; border-radius: 20px 0 0 20px; } }

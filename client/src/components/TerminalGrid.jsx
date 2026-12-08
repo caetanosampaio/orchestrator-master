@@ -228,15 +228,15 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
     <section className={`oc-pane fx-pane st-${state}${waiting?.length ? ' has-wait' : ''}${maximized ? ' max' : ''}`} aria-label={`${asChat ? 'Conversa' : 'Terminal'} ${session.title}, ${label}${waiting?.length ? ', aguardando a sua decisão' : ''}`} onMouseDownCapture={() => noteInteraction(id)} onFocusCapture={() => noteInteraction(id)} onBlurCapture={() => noteInteraction(id)} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
       {dropping && <div className="fx-drop" aria-hidden="true"><span>Solte para enviar a {session.title}</span></div>}
       {!(asChat && bare) && <header className="oc-ph fx-ph" onContextMenu={onMenu ? (e) => { e.preventDefault(); onMenu(e); } : undefined} onDoubleClick={(e) => { if (!e.target.closest('button')) onMaximize(); }} title={asChat ? session.title : `${session.title}\n${session.cwd}${session.branch ? `\nBranch ${session.branch}` : ''}\nProcesso ${session.pid}`}>
-        <span className={`fx-pstate st-${shown}`} role="status" aria-label={label}><StatusGlyph state={shown} size={13} /></span>
-        <ProviderLogo id={session.provider || 'claude'} size={13} title={session.providerLabel || 'Claude Code'} />
+        <span className="fx-pavatar"><ProviderLogo id={session.provider || 'claude'} size={13} title={session.providerLabel || 'Claude Code'} /></span>
         <b className="fx-ptitle">{nm.name}</b>
+        <span className={`fx-pstate st-${shown}`} role="status" aria-label={label}><StatusGlyph state={shown} size={12} /><span className="fx-pstate-t" aria-hidden="true">{label}</span></span>
         {nm.role && !(isLead && nm.role === 'Maestro') && <span className="fx-chip">{nm.role}</span>}
         {isLead && <span className="fx-chip fx-lead" title="Este terminal é o Maestro: ele distribui tarefas aos outros">Maestro</span>}
         <button type="button" className="fx-chip fx-tid" title={`ID do terminal: ${id}
 Clique para copiar`} aria-label={`Copiar o ID do terminal ${sid}`} onClick={() => navigator.clipboard?.writeText(id).then(() => notify(`ID ${id} copiado.`), () => notify('Não foi possível copiar o ID.', 'error'))}>{sid}</button>
         {running && !asChat && <TeamSwitch session={session} sessions={terminals?.sessions ?? []} notify={notify} reload={loadTerminals} />}
-        <span className="fx-pmeta">{(asChat ? [label] : [label, session.model, elapsed(session.startedAt)]).filter(Boolean).join(' · ')}</span>
+        {!asChat && (session.model || session.startedAt) && <span className="fx-pmeta">{[session.model, elapsed(session.startedAt)].filter(Boolean).join(' · ')}</span>}{/* o estado já está na pílula acima */}
         {waiting?.length > 0 && <span className="fx-chip warn fx-pwait" role="status" title={waitTitle}>{waiting.length > 1 ? `${waiting.length} tarefas aguardando você` : waitText ? `Aguardando você: ${waitText}` : 'Aguardando você'}</span>}
         <span className="oc-pgrow" />
         {conn === 'reconnecting' && <span className="fx-pmeta warn" role="status" title="A conexão com os terminais caiu; tentando de novo automaticamente.">reconectando…</span>}
@@ -251,6 +251,7 @@ Clique para copiar`} aria-label={`Copiar o ID do terminal ${sid}`} onClick={() =
         <span className="fx-pacts">
           {onFocus && <button type="button" className="fx-ibtn sm" onClick={onFocus} aria-label="Colocar este terminal em foco" title="Colocar em foco"><Icon name="fit" size={13} /></button>}
           <button type="button" className="fx-ibtn sm" onClick={onMaximize} aria-label={maximized ? 'Restaurar o terminal' : 'Ampliar o terminal'} title={maximized ? 'Restaurar (duplo clique no cabeçalho)' : 'Ampliar (duplo clique no cabeçalho)'}><Icon name={maximized ? 'restore' : 'fit'} size={13} /></button>
+          {onMenu && <button type="button" className="fx-ibtn sm fx-pmore" aria-haspopup="menu" onClick={onMenu} aria-label={`Mais ações de ${session.title}`} title="Mais ações (o mesmo menu do botão direito)"><Icon name="more" size={13} /></button>}
           {onClose && <button type="button" className="fx-ibtn sm close" onClick={onClose} aria-label={running ? 'Encerrar o terminal' : 'Remover o terminal'} title={running ? 'Encerrar' : 'Remover'}><Icon name="close" size={13} /></button>}
         </span>
       </header>}

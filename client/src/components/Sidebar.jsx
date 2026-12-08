@@ -17,12 +17,15 @@ import { useSmith, smithActions } from '../use-smith.js';
 import { shownIndex, STAGES } from '../smith.js';
 import '../smith.css';
 import { AsciiBackdrop } from './AsciiScene.jsx';
+import { useAuth } from '../auth-view.js';
 
 const BRAND = logoSvg({ variant: 'mark', ink: 'currentColor', stroke: 3 }); // SVG fixo gerado do código (nenhum dado externo entra nele)
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const TONE_LABEL = { idle: 'sem atividade', work: 'executando', wait: 'aguardando você', done: 'concluído', err: 'com falha', cancel: 'cancelada' };
 const STATE_LABEL = { working: 'executando', idle: 'ocioso', done: 'concluído', waiting: 'aguardando você', exited: 'encerrado', failed: 'falhou' };
+/** Inicial do workspace: o que aparece no trilho de ícones (barra recolhida). */
+const initial = (name) => (String(name ?? '').trim().match(/[\p{L}\p{N}]/u)?.[0] ?? '·').toUpperCase();
 const MAX_TERMS = 5; // terminais listados por workspace; o resto vira "+N"
 function describe(e) {
   const parts = [];
@@ -68,7 +71,7 @@ function EnvCard({ env, terms, now, menuOpen, onPick, onMenu, onOpenTerm }) {
     <li className={`fx-ws${env.active ? ' on' : ''}${terms.length ? ' has-terms' : ''}${menuOpen ? ' menu' : ''}`} onContextMenu={(e) => { if (!onMenu) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); onMenu(env.id, { x: e.clientX || r.left + 24, y: e.clientY || r.top + 28, opener: e.currentTarget.querySelector('.fx-ws-head') }); }}>
       <div className="fx-ws-row">
           <button type="button" className={`fx-ws-head tone-${tone}`} onClick={() => onPick(env)} aria-current={env.active ? 'true' : undefined} aria-label={full} title={env.renamed ? `${env.path}\nNome original: ${env.original}` : env.path}>
-            <StatusGlyph state={tone} size={13} />
+            <span className="fx-ws-ini" aria-hidden="true">{initial(env.name)}<StatusGlyph state={tone} size={13} /></span>
             <span className="fx-ws-name">{env.name}</span>
             {env.waiting + env.pendingTasks > 0 && <span className="fx-chip warn" title={describe(env)}>{env.waiting + env.pendingTasks} aguardando</span>}
             {alert && <span className={`fx-new${tone === 'err' ? ' err' : ''}`} title={tone === 'err' ? TONE_LABEL.err : 'A equipe terminou tudo: o aviso some quando você entrar neste workspace'} />}
@@ -94,7 +97,7 @@ function EnvCard({ env, terms, now, menuOpen, onPick, onMenu, onOpenTerm }) {
 /** Item da navegação principal (Início, Missões, Terminais, Sessões). Exportado: a barra da página Missões usa o mesmo desenho. */
 export function NavItem({ icon, label, on, onClick, badge = null, title }) {
   return (
-    <button type="button" className={`fx-nav-i${on ? ' on' : ''}`} onClick={onClick} aria-current={on ? 'page' : undefined} title={title ?? label}>
+    <button type="button" className={`fx-nav-i${on ? ' on' : ''}`} onClick={onClick} aria-current={on ? 'page' : undefined} title={title ?? label} aria-label={label}>
       <span className="fx-nav-ico">{icon}</span><span className="fx-nav-l">{label}</span>{badge}
     </button>
   );
@@ -143,9 +146,13 @@ function SideSmith({ onOpen, workspaces }) {
   );
 }
 
-export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOpenSessions = null, onOpenSettings = null, view = 'cockpit', onView = () => {}, onOpenTerminal = null, onWorkspaceMenu = null, menuId = null, flows = null, flowsSeenAt = 0, hiddenIds = null, onCollapse = null, desktop = false }) {
+export default function Sidebar({ rail = false, modal = false, onClose, onOpenWorkspaces, onOpenSessions = null, onOpenSettings = null, view = 'cockpit', onView = () => {}, onOpenTerminal = null, onWorkspaceMenu = null, menuId = null, flows = null, flowsSeenAt = 0, hiddenIds = null, onCollapse = null, desktop = false }) {
   const { workspaces, state, terminals, maestro, workingIds, openWorkspaceIds, act, unseenWs } = useStore();
-  const box = useRef(null), searchRef = useRef(null);
+  const box = useRef(null), searchRef = useRef(null), railRef = useRef(rail);
+  railRef.current = rail;
+  const onCollapseRef = useRef(onCollapse); onCollapseRef.current = onCollapse;
+  const user = useAuth()?.user ?? null;
+  const who = user?.name || user?.email || 'Sua conta';
   const [query, setQuery] = useState('');
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
@@ -162,11 +169,17 @@ export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOp
   const q = query.trim().toLowerCase();
   const shown = q ? envs.filter((e) => e.name.toLowerCase().includes(q) || String(e.path).toLowerCase().includes(q) || (termsOf.get(e.id) ?? []).some((t) => String(t.s.title).toLowerCase().includes(q))) : envs;
   const working = sessions.filter((s) => s.status === 'running' && paneState(s, workingIds, pending) === 'working').length;
+  const activeName = envs.find((e) => e.active)?.name ?? null;
   const fa = useMemo(() => flowsActivity(flows, { seenAt: view === 'missions' ? Infinity : flowsSeenAt }), [flows, flowsSeenAt, view]); // estado das Missões em tempo real, em qualquer página
 
   // ⌘K / Ctrl+K: foca a busca (de qualquer lugar fora de um campo de texto)
   useEffect(() => {
-    const key = (e) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'k' && !e.target?.closest?.('.xterm')) { e.preventDefault(); searchRef.current?.focus(); searchRef.current?.select(); } };
+    const key = (e) => {
+      if (!((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'k' && !e.target?.closest?.('.xterm'))) return;
+      e.preventDefault();
+      const go = () => { searchRef.current?.focus(); searchRef.current?.select(); };
+      if (railRef.current) { onCollapseRef.current?.(); setTimeout(go, 260); } else go(); // no trilho, a busca abre a barra antes
+    };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   }, []);
@@ -198,19 +211,25 @@ export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOp
   };
 
   return (
-    <aside id="nav-drawer" ref={box} className={`fx-side${modal ? ' modal' : ''}`} {...(modal ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'Navegação e workspaces' } : { 'aria-label': 'Navegação e workspaces' })}>
+    <aside id="nav-drawer" ref={box} className={`fx-side${modal ? ' modal' : ''}${rail ? ' rail' : ''}`} {...(modal ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'Navegação e workspaces' } : { 'aria-label': 'Navegação e workspaces' })}>
       <AsciiBackdrop className="fx-side-bg" scene="sword" themeOnly="ascii" cx={0.5} cy={0.74} h={2.6} smoke={0} />
       <div className={`fx-side-top${desktop ? ' desktop' : ''}`}>
-        <span className="fx-brand"><span className="fx-brand-mark" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BRAND }} />Forge</span>
-        <span className="grow" />
+        {/* seletor do topo: a marca + o workspace aberto; abre a janela de workspaces (abrir, trocar ou adicionar) */}
+        <button type="button" className="fx-org" onClick={onOpenWorkspaces} aria-label={`Forge${activeName ? `, workspace aberto: ${activeName}` : ''}. Abrir, trocar ou adicionar workspace`} title={activeName ? `${activeName}: trocar ou adicionar workspace` : 'Abrir ou adicionar workspace'}>
+          <span className="fx-brand"><span className="fx-brand-mark" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BRAND }} />Forge</span>
+          <span className="fx-org-sub">{activeName ?? 'Nenhum workspace aberto'}</span>
+          <span className="fx-org-chev" aria-hidden="true"><Icon name="chevronsUpDown" size={14} /></span>
+        </button>
         {modal
           ? <button type="button" className="fx-ibtn" onClick={onClose} aria-label="Fechar a navegação"><Icon name="close" size={15} /></button>
-          : onCollapse && <button type="button" className="fx-ibtn" onClick={onCollapse} aria-label="Recolher a barra lateral" title="Recolher a barra lateral"><Icon name="panel" size={15} /></button>}
+          : onCollapse && (rail
+            ? <button type="button" className="fx-ibtn fx-side-tog" onClick={onCollapse} aria-label="Expandir a barra lateral" title="Expandir a barra lateral"><Icon name="panel" size={15} /></button>
+            : <button type="button" className="fx-ibtn fx-side-tog" onClick={onCollapse} aria-label="Recolher a barra lateral" title="Recolher a barra lateral"><Icon name="panel" size={15} /></button>)}
       </div>
 
-      <label className="fx-search">
+      <label className="fx-search" title={rail ? 'Buscar (⌘K)' : undefined} onMouseDown={rail ? (e) => { e.preventDefault(); onCollapse?.(); setTimeout(() => searchRef.current?.focus(), 260); } : undefined}>
         <Icon name="search" size={14} /><span className="sr">Buscar workspaces e terminais</span>
-        <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }} placeholder="Buscar" autoComplete="off" spellCheck="false" />
+        <input ref={searchRef} tabIndex={rail ? -1 : undefined} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }} placeholder="Buscar" autoComplete="off" spellCheck="false" />
         {!query && <kbd aria-hidden="true">⌘K</kbd>}
       </label>
 
@@ -238,10 +257,14 @@ export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOp
 
       <SideSmith onOpen={() => onOpenSettings?.('ferreiro')} workspaces={workspaces} />
       <div className="fx-side-foot">
+        <button type="button" className="fx-acct" onClick={() => onOpenSettings?.('perfil')} aria-label={`Sua conta: ${who}. Abrir o perfil`} title={user?.email ? `${who}
+${user.email}` : who}>
+          <span className="fx-acct-av" aria-hidden="true">{initial(who)}</span>
+          <span className="fx-acct-n">{who}</span>
+        </button>
         <button type="button" className={`fx-ibtn${view === 'settings' ? ' on' : ''}`} onClick={() => onOpenSettings?.()} aria-label="Configurações" title="Configurações"><Icon name="gear" size={15} /></button>
         <button type="button" className="fx-ibtn" onClick={onOpenWorkspaces} aria-label="Arquivos: abrir, trocar ou adicionar workspace" title="Arquivos: abrir, trocar ou adicionar workspace"><Icon name="folderOpen" size={15} /></button>
         <GitHubButton onOpenSettings={onOpenSettings} />
-        <span className="grow" />
         <button type="button" className="fx-ibtn" onClick={() => onOpenSessions?.()} aria-label="Sessões: histórico de sessões do workspace aberto" title="Sessões: histórico, para retomar"><Icon name="clock" size={15} /></button>
       </div>
     </aside>

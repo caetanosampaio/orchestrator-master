@@ -20,7 +20,7 @@ const IDEAS = [
 ];
 
 /**
- * Começo de um workspace em modo chat, sem sessões, como nos chats de IA: a saudação e as sugestões no meio, e o campo fixo embaixo.
+ * Começo de um workspace em modo chat, sem sessões, como nos chats de IA: a saudação, o campo e as sugestões juntos no meio da tela.
  * `onStart(texto)` devolve true quando a conversa abriu; senão o texto fica no campo.
  */
 export default function ChatStart({ wsId, name, busy, room, aiId = null, aiLabel, perm = 'default', modes = [], bypassAvailable = true, autonomous = false, noChat = '', alt = null, options = null, onStart, onManageTeams, children }) { // perm/modes: permissão padrão do workspace (o ponto de partida) e os modos da IA padrão
@@ -47,13 +47,8 @@ export default function ChatStart({ wsId, name, busy, room, aiId = null, aiLabel
     <div className="ch-start">
       <VoiceBanner voice={voice.voice} onStop={voice.stop} />
       <div className="ch-hero">
-        {/* a Birgona segue o cursor com os olhos; a saudação é pela hora do dia e a pergunta continua sendo o título do campo */}
-        <BirgonaWelcome size={72} className="ch-welcome" subtitle={<>O que você quer fazer em <b>{name}</b>?</>} />
-        <p className="ch-hero-p">Escreva como falaria com uma pessoa. O agente trabalha no projeto e mostra aqui cada passo{full ? '.' : ', pedindo a sua permissão quando precisar.'}</p>
-        <div className="ch-ideas">
-          {IDEAS.map((x) => <button key={x.text} type="button" className="ch-idea" disabled={room <= 0} onClick={() => idea(x.text)}><span className="ch-idea-ico" aria-hidden="true"><Icon name={x.icon} size={15} /></span><span>{x.text.replace(/: $/, '')}</span></button>)}
-        </div>
-        {children}
+        {/* a Birgona segue o cursor com os olhos; a saudação é pela hora do dia e a pergunta continua sendo o título do campo. Como nos chats de IA, tudo no meio: saudação, campo e, abaixo dele, as sugestões */}
+        <BirgonaWelcome size={84} className="ch-welcome" subtitle={<>O que você quer fazer em <b>{name}</b>?</>} />
       </div>
       <div className="ch-dock">
         {noChat && !ai && <p className="ch-nochat" role="status">{noChat}, a sua IA padrão, ainda não tem chat no FORGE: a sessão abre como terminal. {alt && <button type="button" className="ch-link" onClick={() => setUseAlt(true)}>Conversar com {alt.label}</button>}</p>}
@@ -74,6 +69,13 @@ export default function ChatStart({ wsId, name, busy, room, aiId = null, aiLabel
           <span className="ch-kbd">Enter envia · Shift+Enter quebra a linha</span>
           <button type="button" className="ch-link" onClick={onManageTeams}>Usar um time</button>
         </div>
+      </div>
+      <div className="ch-below-start">
+        <div className="ch-ideas">
+          {IDEAS.map((x) => <button key={x.text} type="button" className="ch-idea" disabled={room <= 0} onClick={() => idea(x.text)}><span className="ch-idea-ico" aria-hidden="true"><Icon name={x.icon} size={15} /></span><span>{x.text.replace(/: $/, '')}</span></button>)}
+        </div>
+        <p className="ch-hero-p">Escreva como falaria com uma pessoa. O agente trabalha no projeto e mostra aqui cada passo{full ? '.' : ', pedindo a sua permissão quando precisar.'}</p>
+        {children}
       </div>
     </div>
   );

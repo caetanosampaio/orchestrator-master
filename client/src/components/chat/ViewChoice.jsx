@@ -1,4 +1,5 @@
 import React, { useId, useState } from 'react';
+import { Birgona } from '../Birgona.jsx';
 import { Icon } from '../ui.jsx';
 import { ChatArt, TermArt } from './ModeArt.jsx';
 
@@ -38,6 +39,7 @@ export default function ViewChoice({ name, onPick, children }) {
   const pick = async (id) => { if (busy) return; setBusy(id); try { await onPick(id); } finally { setBusy(null); } };
   return (
     <section className="vc" aria-labelledby="vc-t">
+      <Birgona size={56} className="vc-fig" />
       <h2 id="vc-t">Como você quer trabalhar em {name}?</h2>
       <p className="vc-lead">A escolha vale para este workspace. As duas formas têm os mesmos agentes, times e permissões.</p>
       <ModeCards busy={busy} onPick={pick} />

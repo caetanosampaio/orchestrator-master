@@ -129,3 +129,28 @@ export function LimitsBars({ limits, now, refresh }) {
     </span>
   );
 }
+
+/** Um provedor no cartão de Limites do Início: logo, nome, as duas janelas (a conta mais usada) e o botão que abre o painel com todas as contas. */
+function ProviderCardRow({ sum, now, onOpen }) {
+  const [open, setOpen] = useState(false), btn = useRef(null), n = sum.accounts.length;
+  return (
+    <li className="lm-card-row">
+      <div className="lm-card-h">
+        <ProviderLogo id={sum.provider} size={16} /><b>{sum.label}</b>
+        <button type="button" ref={btn} className="lm-card-more" aria-haspopup="dialog" aria-expanded={open} aria-controls={`lm-pop-${sum.provider}`}
+          aria-label={`Ver os limites ${n > 1 ? `das ${n} contas` : 'da conta'} do ${sum.label}`} title="Ver os limites das contas" onClick={() => { setOpen((o) => !o); onOpen?.(); }}>
+          {n > 1 ? `${n} contas` : 'detalhes'}<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+      </div>
+      {WINDOWS.map((w) => <WindowRow key={w.key} win={w} data={sum[w.key]} now={now} />)}
+      {open && <ProviderPanel sum={sum} now={now} anchor={btn} onClose={() => setOpen(false)} />}
+    </li>
+  );
+}
+
+/** Limites das contas como cartão (Início): um bloco por provedor com as janelas de 5 h e da semana. Sem contas conectadas, diz isso. */
+export function LimitsCard({ limits, now, refresh }) {
+  const sums = (limits?.providers ?? []).map(providerSummary).filter((s) => s.accounts.length > 0);
+  if (!sums.length) return <p className="lm-card-empty">{limits ? 'Nenhuma conta conectada para mostrar limites.' : 'Lendo os limites das contas…'}</p>;
+  return <ul className="lm-card" aria-label="Limites das contas">{sums.map((s) => <ProviderCardRow key={s.provider} sum={s} now={now} onOpen={refresh} />)}</ul>;
+}

@@ -44,6 +44,20 @@ button.lm-use:hover { color: var(--strong); background: rgb(var(--tint) / .07); 
 .fx-swap:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .fx-swap:disabled { opacity: .6; cursor: progress; }
 .fx-swap.static { cursor: default; }
+/* Cartão de limites do Início: um bloco por provedor, lista leve sem caixas, mesmas barras do painel */
+.lm-card { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
+.lm-card-row { display: grid; gap: 8px; }
+.lm-card-row + .lm-card-row { padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.lm-card-h { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--dim); }
+.lm-card-h b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-md) var(--sans); color: var(--strong); }
+.lm-card-more { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 26px; padding: 0 6px 0 10px; border: 0; border-radius: var(--r-pill); background: none; color: var(--dim); font: 500 var(--fs-xs) var(--sans); cursor: pointer; transition: var(--t-color); }
+.lm-card-more:hover, .lm-card-more[aria-expanded="true"] { background: rgb(var(--tint) / .07); color: var(--strong); }
+.lm-card-more:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.lm-card .lm-win { grid-template-columns: 52px 1fr 40px minmax(36px, auto); height: 24px; }
+.lm-card .lm-win em { font-size: var(--fs-xs); }
+.lm-card .lm-track { height: 8px; }
+.lm-card-empty { margin: 0; font: 400 var(--fs-sm)/1.6 var(--sans); color: var(--dim); }
+@media (pointer: coarse) { .lm-card-more { min-height: 44px; } }
 @media (max-width: 900px) { .lm-btn { padding: 0 6px; gap: 5px; } .lm-bars { width: 32px; } }
-html[data-motion="reduced"] :is(.lm-bar u, .lm-track u, .lm-btn, .fx-swap) { transition: none !important; }
-@media (prefers-reduced-motion: reduce) { .lm-bar u, .lm-track u, .lm-btn, .fx-swap { transition: none; } }
+html[data-motion="reduced"] :is(.lm-bar u, .lm-track u, .lm-btn, .fx-swap, .lm-card-more) { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .lm-bar u, .lm-track u, .lm-btn, .fx-swap, .lm-card-more { transition: none; } }
