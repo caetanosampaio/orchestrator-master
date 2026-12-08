@@ -551,7 +551,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
 
       {!ws ? (
         <div className="oc-empty oc-ascii">
-          <AsciiBackdrop className="oc-bg" scene="helm" cx={0.78} h={3.6} />
+          <AsciiBackdrop className="oc-bg" scene="helm" themeOnly="ascii" cx={0.78} h={3.6} />
           <span className="oc-empty-ico"><Icon name="folderPlus" size={26} /></span>
           <h3>Escolha um workspace</h3>
           <p className="dim">Cada ambiente é uma pasta de projeto. Os terminais dos agentes abrem nela.</p>
@@ -567,7 +567,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
         </ChatStart>
       ) : mine.length === 0 ? (
         <div className="oc-empty min has-squads oc-ascii dim-bg">
-          <AsciiBackdrop className="oc-bg" scene="dragon" cx={0.78} h={4.6} />
+          <AsciiBackdrop className="oc-bg" scene="dragon" themeOnly="ascii" cx={0.78} h={4.6} />
           <Icon name="terminal" size={18} />
           <h3>{where}</h3>
           <p className="dim">Nenhum terminal ativo. Abra um time com um clique ou um terminal só.</p>

@@ -16,7 +16,7 @@ const lum = (h) => rgb(h).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
 test('lista: há um tema preto, um branco e um anoitecer, com nomes próprios, mais os novos; o padrão é o visual de sempre', () => {
-  assert.deepEqual(THEMES.map((t) => t.name), ['Bigorna', 'Obsidiana', 'Marfim', 'Crepúsculo', 'Brasa', 'Musgo', 'Pergaminho']);
+  assert.deepEqual(THEMES.map((t) => t.name), ['Bigorna', 'Obsidiana', 'Marfim', 'Crepúsculo', 'Brasa', 'Musgo', 'Pergaminho', 'ASCII']);
   assert.equal(DEFAULT_THEME, 'bigorna'); assert.equal(token('obsidiana', 'surface'), '#000000'); assert.ok(lum(token('marfim', 'surface')) > 0.9);
   assert.equal(new Set(THEMES.map((t) => t.id)).size, THEMES.length); assert.ok(THEMES.every((t) => t.hint && /^[a-z]+$/.test(t.id)));
   assert.equal(token('bigorna', 'surface'), '#0e0e10', 'o padrão continua sendo o carvão do forge.css'); assert.equal(block('bigorna'), undefined);

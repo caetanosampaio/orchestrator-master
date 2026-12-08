@@ -13,6 +13,7 @@ export const THEMES = Object.freeze([
   { id: 'brasa', name: 'Brasa', hint: 'Carvão quente com laranja', light: false, term: term(DARK, '#17100e', '#e8d5c8', '#ff8a52', 'rgba(255, 140, 90, .26)', { black: '#35241d', brightBlack: '#98806f' }) },
   { id: 'musgo', name: 'Musgo', hint: 'Verde de floresta, calmo', light: false, term: term(DARK, '#0f1612', '#d3dfd2', '#a9cf6a', 'rgba(160, 210, 130, .24)', { black: '#26372c', brightBlack: '#7f9584' }) },
   { id: 'pergaminho', name: 'Pergaminho', hint: 'Claro, em tom de papel antigo', light: true, term: term(LIGHT, '#f3e8d2', '#46321d', '#2c1c0b', 'rgba(143, 63, 29, .22)', { red: '#972020', brightRed: '#a82828', blue: '#1f4c9c', brightBlue: '#2a5bb0', magenta: '#732d94', brightMagenta: '#8139a3', green: '#1c6638', brightGreen: '#1f7040', yellow: '#7a4d00', brightYellow: '#855500', cyan: '#0d6170', brightCyan: '#106a7a', brightBlack: '#6b5235' }) },
+  { id: 'ascii', name: 'ASCII', hint: 'Carvão e osso, com arte em glifos e contornos de terminal', light: false, term: term(DARK, '#0b0b0c', '#d8d4c8', '#efece3', 'rgba(239, 236, 227, .2)') },
 ]);
 const BY_ID = new Map(THEMES.map((t) => [t.id, t]));
 

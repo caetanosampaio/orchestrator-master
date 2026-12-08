@@ -4,14 +4,28 @@ import { renderFrame, banner } from '../ascii-render.js';
 const reducedNow = () => { try { return document.documentElement.dataset.motion === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 const STILL_T = 2.6; // quadro de repouso (movimento reduzido): a espada de lado, faíscas no ar
 
+/** Verdadeiro se não há restrição de tema ou se o tema ativo (html[data-theme]) é o pedido; acompanha a troca de tema ao vivo. */
+function useThemeIs(only) {
+  const read = () => !only || document.documentElement.dataset.theme === only;
+  const [on, setOn] = useState(read);
+  useEffect(() => {
+    if (!only) return undefined;
+    setOn(read());
+    const mo = new MutationObserver(() => setOn(read())); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => mo.disconnect();
+  }, [only]);
+  return on;
+}
+
 /**
  * Fundo em tela cheia: a forja renderizada em glifos (ascii-render.js). Mede a fonte e o espaço, escolhe colunas e linhas, e redesenha a ~12 quadros/s.
  * Para com a aba oculta e com "Animações reduzidas". Decorativo: fora da árvore de acessibilidade.
  * `cx`/`cy`: centro da cena (fração da tela); `h`: altura do mundo visível (menor = objeto maior); `broken`: espada quebrada.
  */
-export function AsciiBackdrop({ className = '', cx = 0.3, cy = 0.5, h = 3.8, broken = false, fps = 12, scene = 'forge' }) {
-  const box = useRef(null), pre = useRef(null);
+export function AsciiBackdrop({ className = '', cx = 0.3, cy = 0.5, h = 3.8, broken = false, fps = 12, scene = 'forge', themeOnly = '' }) {
+  const box = useRef(null), pre = useRef(null), on = useThemeIs(themeOnly);
   useEffect(() => {
+    if (!on) return undefined;
     const el = box.current, p = pre.current; if (!el || !p) return undefined;
     let raf = 0, timer = 0, dead = false, cols = 0, rows = 0, aspect = 1.9;
     const measure = () => {
@@ -29,7 +43,8 @@ export function AsciiBackdrop({ className = '', cx = 0.3, cy = 0.5, h = 3.8, bro
     start();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(start) : null; ro?.observe(el);
     return () => { dead = true; clearTimeout(timer); cancelAnimationFrame(raf); ro?.disconnect(); };
-  }, [cx, cy, h, broken, fps, scene]);
+  }, [cx, cy, h, broken, fps, scene, on]);
+  if (!on) return null;
   return <div ref={box} className={`ascii-bg ${className}`.trim()} aria-hidden="true"><pre ref={pre} className="ascii-bg-pre" /></div>;
 }
 

@@ -14,6 +14,16 @@
   --pill: #2a2a2a; --track: #333333; --scroll: #333333; --btn: #1f1f1f; --btn-hover: #2b2b2b; --btn-danger: #3a1718; --btn-danger-hover: #4a2021;
 }
 
+/* ASCII: carvão e osso com a arte em glifos (ascii-render.js) e contornos de terminal; o desenho extra fica em forge.css, sob html[data-theme="ascii"] */
+:root[data-theme="ascii"], .thm-prev[data-theme="ascii"] {
+  --tint: 239 236 227;
+  --side: #0b0b0c; --surface: #0e0e10; --panel: #101012; --term-bg: #0b0b0c; --raise: #161618; --raise2: #1d1d20; --raise3: #26262a; --card: #121214; --field: #0d0d0f;
+  --line: rgb(var(--tint) / .12); --line-strong: rgb(var(--tint) / .22); --line-control: rgb(var(--tint) / .34);
+  --strong: #efece3; --text: #d8d4c8; --dim: #9a968b; --faint: #85817a;
+  --bone: #efece3; --bone-hover: #ffffff; --ink: #0b0b0c;
+  --pill: #26262a; --track: #34332f; --scroll: #34332f; --btn: #161618; --btn-hover: #1d1d20; --btn-danger: #3a1718; --btn-danger-hover: #4a2021;
+}
+
 /* Marfim: branco, para ambientes claros */
 :root[data-theme="marfim"], .thm-prev[data-theme="marfim"] {
   color-scheme: light; --tint: 25 22 16;
