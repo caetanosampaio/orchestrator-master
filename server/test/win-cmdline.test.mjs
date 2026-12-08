@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'orch-wincmd-')));
 process.env.ORCH_DATA_DIR = path.join(tmp, 'data');
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-const { shellPtyArgs } = await import('../win-cmdline.js');
+const { shellPtyArgs, cmdSafe } = await import('../win-cmdline.js');
 
 const SHELL = (script) => ({ file: 'C:\\WINDOWS\\system32\\cmd.exe', args: ['/d', '/s', '/c', script], viaShell: true });
 const WRAPPER = 'C:\\Users\\Joe Smith\\AppData\\Roaming\\npm\\codex.cmd';
@@ -79,4 +79,33 @@ test('Windows REAL: o gerenciador de terminais abre uma CLI cujo wrapper .cmd es
     assert.ok(argv.includes('--session-id') && argv.includes('--append-system-prompt'), `argumentos do Claude Code intactos: ${argv.slice(0, 4).join(' ')}…`);
     assert.equal(argv[argv.indexOf('--append-system-prompt') + 1].startsWith('Voce e o CONSTRUTOR'), true, 'o papel (texto com espaços e parênteses) chegou inteiro');
   } finally { mgr.killAllSync(); }
+});
+
+test('cmdSafe: texto livre perde aspas, %, controles e & | < > ^ !, sem perder o sentido; texto comum fica igual', () => {
+  const evil = 'Use 12" telas & echo X > f | y ^ !Z! %PATH%\r\nsegunda linha\u0000';
+  const v = cmdSafe(evil); assert.doesNotMatch(v, /["%&|<>^!\u0000-\u001f]/); assert.match(v, /Use 12' telas/); assert.match(v, /segunda linha/); assert.match(v, /PATH/);
+  assert.equal(cmdSafe('Voce e o CONSTRUTOR. Faca (rapido): ok.'), 'Voce e o CONSTRUTOR. Faca (rapido): ok.'); assert.equal(cmdSafe(''), '');
+});
+
+test('terminals.js limpa TODOS os argumentos de wrapper .cmd antes de entregá-los ao cmd.exe (não só os do Codex)', () => {
+  const src = fs.readFileSync(new URL('../terminals.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('shellPtyArgs(cmd, cmd.viaShell ? args.map(cmdSafe) : args)'));
+});
+
+test('Windows REAL: texto livre com aspa solta e & NÃO executa comando no wrapper .cmd (caminho SEM espaço); sem a limpeza, executaria', { skip: process.platform !== 'win32' && 'só no Windows (cmd.exe)' }, async () => {
+  const require = createRequire(import.meta.url), pty = require('node-pty');
+  const base = fs.mkdtempSync(path.join(tmp, 'inj-')), bin = path.join(base, 'bin'); fs.mkdirSync(bin);
+  const dump = path.join(base, 'dump.js'); fs.writeFileSync(dump, "require('fs').writeFileSync(process.env.DUMP_OUT, JSON.stringify(process.argv.slice(2)));");
+  const shim = path.join(bin, 'fakecli.cmd'); fs.writeFileSync(shim, `@echo off\r\n"${process.execPath}" "${dump}" %*\r\n`);
+  const cmd = { file: process.env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', shim], viaShell: true };
+  const run = (args) => new Promise((resolve) => {
+    const out = path.join(base, `out-${Math.random().toString(16).slice(2)}.json`);
+    const p = pty.spawn(cmd.file, shellPtyArgs(cmd, args), { name: 'xterm-256color', cols: 120, rows: 30, cwd: base, env: { ...process.env, DUMP_OUT: out, FORGE_PROVA: 'EXPANDIDO' }, useConpty: true });
+    const t = setTimeout(() => { try { p.kill(); } catch { /* já saiu */ } }, 10_000);
+    p.onExit(() => { clearTimeout(t); try { p.kill(); } catch { /* já saiu */ } try { resolve(JSON.parse(fs.readFileSync(out, 'utf8'))); } catch { resolve(null); } });
+  });
+  const marca = path.join(base, 'INJETADO.txt'), texto = 'Use 12" telas & echo oi>INJETADO.txt & x %FORGE_PROVA%'; // uma aspa solta: o que vem depois dela fica FORA das aspas; o cwd do pane é `base`
+  await run(['--append-system-prompt', texto]); assert.ok(fs.existsSync(marca), 'controle: SEM a limpeza o segundo comando executa (o ataque é real)'); fs.rmSync(marca, { force: true });
+  const got = await run(['--append-system-prompt', cmdSafe(texto)]);
+  assert.ok(!fs.existsSync(marca), 'com a limpeza nada executa'); assert.ok(Array.isArray(got), 'a CLI abriu'); assert.ok(!JSON.stringify(got).includes('EXPANDIDO'), '%VAR% não é expandido');
 });

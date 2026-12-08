@@ -13,6 +13,13 @@
 // então ele mesmo trata o que o cmd.exe interpretaria: `& | < > ^ ( )` ficam ENTRE ASPAS (ali ele não interpreta nada: verificado com o cmd.exe real) e `%`, aspa e controles são recusados.
 // `/v:off` desliga a expansão atrasada para o `!` ser texto comum (sem ele, um registro do Windows que a ligue transformaria `!VAR!` num valor de variável).
 
+/**
+ * Texto livre (instrução do time, do agente, título) que vai como ARGUMENTO a uma CLI iniciada por wrapper .cmd: o cmd.exe interpreta aspas, `%`, quebra de linha e `& | < > ^ !`, e só o
+ * caminho com espaço era conferido abaixo (provado com o cmd.exe real: uma aspa solta e `&` executavam um segundo comando e `%VAR%` era expandido). Aqui o texto perde esses caracteres, não o sentido:
+ * controles viram espaço, `"` vira `'`, `%` vira `％` (largura total) e `& | < > ^ !` viram espaço. Quem abre o terminal aplica a TODOS os argumentos de wrapper (terminals.js).
+ */
+export const cmdSafe = (v) => String(v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/"/g, "'").replace(/%/g, '％').replace(/[&|<>^!]/g, ' ');
+
 const NEEDS_QUOTES = /[\s&|<>^()]/;
 const HAS_SPACE = /\s/;
 // `%` (o cmd.exe expande variáveis, mesmo entre aspas), aspa (fecharia a string) e controles: recusados no wrapper e nos argumentos. O `!` é texto comum com `/v:off`, mas continua

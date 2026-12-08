@@ -28,7 +28,7 @@ const plannerBlock = (prov) => (prov.capabilities?.readOnly === false ? `${prov.
 import { resolveLegacyAccountId } from './account-compat.js';
 import { cleanLine } from './harness.js';
 import { restrictDir } from './maestro.js';
-import { shellPtyArgs } from './win-cmdline.js';
+import { shellPtyArgs, cmdSafe } from './win-cmdline.js';
 import { EVENT_STATE } from './agent-status.js';
 import { BYPASS_NEEDS_ACK, BYPASS_NEEDS_APP, isPermission, modesOf, resolvePermission } from './permissions.js';
 import { readUi } from './ui-settings.js';
@@ -516,7 +516,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     let p;
     try {
       // wrapper .cmd com ESPAÇO no caminho (perfil "Joe Smith"): o cmd.exe /s cortaria o caminho; a linha vai inteira entre aspas externas (win-cmdline.js). null = caractere que o cmd.exe interpretaria
-      const spawnArgs = shellPtyArgs(cmd, args); if (spawnArgs === null) throw new Error('o caminho da CLI ou o texto de um argumento tem % ou aspas, que o cmd.exe interpretaria (e o caminho também não pode ter ! & | < > ^); remova-os do texto ou instale a CLI em outro caminho');
+      const spawnArgs = shellPtyArgs(cmd, cmd.viaShell ? args.map(cmdSafe) : args); /* wrapper .cmd: o texto livre (prompt, instrução do time) perde aspas, %, quebra de linha e & | < > ^ ! antes de chegar ao cmd.exe */ if (spawnArgs === null) throw new Error('o caminho da CLI ou o texto de um argumento tem % ou aspas, que o cmd.exe interpretaria (e o caminho também não pode ter ! & | < > ^); remova-os do texto ou instale a CLI em outro caminho');
       p = pty.spawn(cmd.file, spawnArgs, { name: 'xterm-256color', cols: c, rows: r, cwd, env, useConpty: true });
     }
     catch (e) { revokeMcp(id); revokeChat(id); removePaneFiles(id); return fail(500, `Não foi possível iniciar o terminal: ${String(e?.message ?? e).slice(0, 160)}`); }

@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { killTreeSync } from '../orphans.js';
+import { cmdSafe } from '../win-cmdline.js';
 import { createCodexRateLimitsReader, codexHomeDir } from '../codex-usage.js';
 
 /** Codex no PATH (arquivo real, nunca por shell). `.cmd`/`.bat` (npm no Windows) precisam do cmd.exe. null se não achar. */
@@ -199,7 +200,9 @@ const SERVER_KEY_RE = /^[A-Za-z0-9_-]{1,64}$/; // chave TOML simples: o nome do 
 const DROP_ENV = /^(CLAUDE_|ANTHROPIC_)/i;
 
 /** Valor TOML de texto: entre aspas (JSON é um subconjunto válido de string TOML). Num wrapper .cmd (cmd.exe) as aspas quebram a linha de comando: vai o texto cru, que o Codex aceita como literal. */
-const tomlStr = (v, quote) => (quote ? JSON.stringify(String(v)) : String(v));
+// Wrapper .cmd (quote: false): o texto livre vai ao cmd.exe, então é limpo aqui também (a mesma função que terminals.js aplica a todos os argumentos de wrapper; ver win-cmdline.js).
+export { cmdSafe };
+const tomlStr = (v, quote) => (quote ? JSON.stringify(String(v)) : cmdSafe(v));
 
 // Listas FECHADAS de modelo e esforço (nunca texto livre na linha de comando). Esforço = `-c model_reasoning_effort=<nível>` (valores minimal/low/medium/high/xhigh confirmados no binário do codex-cli 0.167.0).
 // A lista de verdade vem do CATÁLOGO do próprio Codex (<CODEX_HOME>/models_cache.json: modelos da conta e níveis de esforço), lida a cada consulta e relida quando o Codex o atualiza:

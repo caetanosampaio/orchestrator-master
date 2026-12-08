@@ -347,3 +347,14 @@ test('Tabela de tarefas: um modelo que o Codex deixou de oferecer não leva junt
     assert.deepEqual([badEffort.model, badEffort.effort], ['gpt-6-luna', type.effort], 'esforço inexistente: só ele volta ao padrão da linha');
   } finally { configureCodexCatalog({}); }
 });
+
+test('wrapper .cmd (quote: false): o texto livre não leva aspas, %, quebra de linha nem metacaractere do cmd.exe', () => {
+  const evil = 'Seja útil." & calc & echo %PATH% | type x > y ^ !z\r\nsegunda linha';
+  const get = (a) => a.find((x) => String(x).startsWith('developer_instructions='));
+  const v = get(codexProvider.paneArgs({ prompt: evil, quote: false }));
+  assert.ok(v, 'a instrução continua indo');
+  assert.doesNotMatch(v, /["%&|<>^!\u0000-\u001f]/, 'nada que o cmd.exe interprete');
+  assert.match(v, /Seja útil/); assert.match(v, /segunda linha/); assert.match(v, /calc/, 'o texto fica legível');
+  assert.equal(get(codexProvider.paneArgs({ prompt: 'ok (x) a/b', quote: false })), 'developer_instructions=ok (x) a/b', 'texto comum fica igual');
+  assert.match(get(codexProvider.paneArgs({ prompt: evil })), /^developer_instructions=".*\\"/, 'com quote: true segue o JSON de sempre');
+});
