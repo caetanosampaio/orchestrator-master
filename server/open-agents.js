@@ -16,7 +16,7 @@ const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
 export const OPEN_AGENTS_TOOL = {
   name: 'open_agents',
-  description: `Abre de 1 a ${MAX_AGENTS} terminais de agente NESTE workspace, em paralelo, cada um já com a sua tarefa (uma linha). O usuário aprova na tela antes; depois disso os terminais abrem e recebem as tarefas sozinhos (não reenvie por send_task) e o relatório de cada um chega aqui. role: builder (implementa), reviewer (revisa) ou scout (investiga); a função orienta o agente, as permissões são as da conversa. task_type (obrigatório): o tipo da tarefa na tabela do usuário; é ela que escolhe a IA, o modelo e o esforço de cada agente. provider, model e effort: deixe VAZIOS; preencha SOMENTE quando o usuário pediu essa IA, esse modelo ou esse esforço (id ou nome, ex.: opus, sonnet, haiku; low, medium, high, xhigh, max no Claude). team_slot: só no Maestro de um time (list_routes mostra as vagas): o número da vaga que este agente ocupa; a IA da vaga vale, e as skills e a instrução do time vão junto. Tipos: ${TYPE_LIST}.`,
+  description: `Abre de 1 a ${MAX_AGENTS} terminais de agente NESTE workspace, em paralelo, cada um já com a sua tarefa (uma linha). O usuário aprova na tela antes; depois disso os terminais abrem e recebem as tarefas sozinhos (não reenvie por send_task) e o relatório de cada um chega aqui. Se já houver um terminal PARADO da mesma função neste workspace, o servidor manda a tarefa a ele em vez de abrir outro (e, se faltar vaga, fecha parados sem uso): não precisa checar list_panes antes. role: builder (implementa), reviewer (revisa) ou scout (investiga); a função orienta o agente, as permissões são as da conversa. task_type (obrigatório): o tipo da tarefa na tabela do usuário; é ela que escolhe a IA, o modelo e o esforço de cada agente. provider, model e effort: deixe VAZIOS; preencha SOMENTE quando o usuário pediu essa IA, esse modelo ou esse esforço (id ou nome, ex.: opus, sonnet, haiku; low, medium, high, xhigh, max no Claude). team_slot: só no Maestro de um time (list_routes mostra as vagas): o número da vaga que este agente ocupa; a IA da vaga vale, e as skills e a instrução do time vão junto. Tipos: ${TYPE_LIST}.`,
   inputSchema: { type: 'object', properties: { agents: { type: 'array', minItems: 1, maxItems: MAX_AGENTS, items: { type: 'object', properties: { task_type: { type: 'string', enum: [...TASK_IDS] }, team_slot: { type: 'integer', minimum: 0 }, provider: { type: 'string' }, role: { type: 'string', enum: [...AGENT_ROLES] }, model: { type: 'string' }, effort: { type: 'string' }, title: { type: 'string' }, task: { type: 'string' } }, required: ['task', 'task_type'] } } }, required: ['agents'] },
 };
 
@@ -109,7 +109,7 @@ export function createOpenings({ paneOf, workspaceOf, isCoordinator, isAutonomou
       const task = cleanLine(x.task, maxTask + 1); if (!task) return { error: `${at}: a tarefa está vazia.` }; if (task.length > maxTask) return { error: `${at}: a tarefa passa de ${maxTask} caracteres.` };
       out.push({ provider: p.id, providerLabel: p.label, role, ...choice, title: x.title === undefined ? '' : cleanLine(x.title, MAX_TITLE), task });
     }
-    const room = port.room(); if (out.length > room) return { error: room > 0 ? `Só há ${room} ${room === 1 ? 'vaga' : 'vagas'} para terminais agora.` : 'Não há vagas para terminais agora.' };
+    const room = port.room() + (typeof port.idle === 'function' ? (port.idle({ workspaceId, from }) ?? []).length : 0); if (out.length > room) return { error: room > 0 ? `Só há ${room} ${room === 1 ? 'vaga' : 'vagas'} para terminais agora.` : 'Não há vagas para terminais agora.' };
     return { agents: out };
   }
   function request(caller, args) {
@@ -118,26 +118,55 @@ export function createOpenings({ paneOf, workspaceOf, isCoordinator, isAutonomou
     const workspaceId = workspaceOf(caller.terminalId); if (!port || !workspaceId) return { error: 'Abrir terminais ainda não está disponível neste servidor.' };
     if (list.filter((o) => o.from === caller.terminalId && (o.status === 'pending' || o.status === 'opening')).length >= MAX_PENDING_PER_CALLER) return { error: 'Já há pedidos seus esperando o usuário; aguarde a decisão.' };
     const r = parse(args, workspaceId, caller.terminalId); if (r.error) return r;
-    // reaproveitar antes de abrir: pane parado, da mesma IA e função, neste workspace, recebe a tarefa por send_task (abrir outro duplica o contexto e gasta vaga e tokens). Vaga de time fica de fora: ela tem as próprias regras.
-    if (typeof port.idle === 'function') {
-      const taken = new Set(), reuse = [];
-      for (const a of r.agents) { if (a.templateId) continue; const hit = (port.idle({ workspaceId, provider: a.provider, role: a.role, from: caller.terminalId }) ?? []).find((x) => !taken.has(x.id)); if (hit) { taken.add(hit.id); reuse.push(`${hit.id} (${hit.title || a.role})`); } }
-      if (reuse.length) return { error: `Já existe terminal parado da mesma IA e função neste workspace: ${reuse.join(', ')}. Envie a tarefa a ele com send_task em vez de abrir outro. Use open_agents só para o que não tiver pane parado do mesmo tipo.` };
-    }
     const o = { id: uid('open'), from: caller.terminalId, workspaceId, agents: r.agents, status: 'pending', at: clock(), createdAt: now(), decidedAt: null, decidedBy: null, note: null, code: null, opened: [] };
     list.push(o);
     const cut = clock() - 10 * 60_000; while (autoStamps.length && autoStamps[0] < cut) autoStamps.shift();
-    if (isAutonomous() && autoStamps.length + o.agents.length <= AUTO_OPEN_PER_10MIN && !list.some((x) => x !== o && x.from === o.from && x.status === 'opening')) { /* um pedido automático por vez */ for (const _ of o.agents) autoStamps.push(clock()); run(o, 'auto', false).catch(() => {}); return { text: `Pedido ${o.id}: abrindo ${o.agents.length} ${o.agents.length === 1 ? 'terminal' : 'terminais'}. As tarefas vão sozinhas; acompanhe com list_tasks.` }; }
+    if (isAutonomous() && autoStamps.length + o.agents.length <= AUTO_OPEN_PER_10MIN && !list.some((x) => x !== o && x.from === o.from && x.status === 'opening')) { /* um pedido automático por vez */ for (const _ of o.agents) autoStamps.push(clock()); run(o, 'auto', false).then((r) => { if (r?.ok === false) for (let k = 0; k < o.agents.length; k++) autoStamps.pop(); /* nada abriu: não gasta a cota */ }).catch(() => {}); return { text: `Pedido ${o.id}: abrindo ${o.agents.length} ${o.agents.length === 1 ? 'terminal' : 'terminais'}. As tarefas vão sozinhas; acompanhe com list_tasks.` }; }
     return { text: `Pedido ${o.id} AGUARDANDO a aprovação do usuário na tela. Ao aprovar, os terminais abrem e recebem as tarefas sozinhos. Avise o usuário que o pedido está esperando por ele e não repita o pedido.` };
   }
+  /**
+   * O que acontece com cada agente pedido, na hora de abrir: 1) se há terminal PARADO da mesma função neste workspace (mesma IA primeiro, depois qualquer), ele recebe a tarefa em vez de abrir outro
+   * (abrir outro duplica contexto e gasta vaga e tokens); 2) os demais abrem; 3) se faltar vaga, e SÓ com o OK do usuário, fecham-se parados sem uso, os mais antigos primeiro e só os necessários.
+   * Só fecha terminal que o próprio open_agents abriu (`mine`): nunca um aberto à mão pelo usuário. Vaga de time (templateId) nunca reaproveita. `port.idle` já exclui quem trabalha, espera
+   * permissão, está em worktree, é de time, tem tarefa na fila ou teria mais permissão do que a conversa que pediu. O plano é refeito a cada chamada (o estado muda entre o cartão e o OK).
+   */
+  const mine = new Set(); // terminais abertos por open_agents (só estes podem ser fechados para abrir vaga)
+  const reserved = new Set(); // panes já escolhidos (para receber tarefa ou fechar) por um pedido em andamento: outro pedido não os escolhe ao mesmo tempo
+  function plan(o, { allowClose = true } = {}) {
+    const idle = typeof port?.idle === 'function' ? (port.idle({ workspaceId: o.workspaceId, from: o.from }) ?? []).filter((x) => !reserved.has(x.id)) : [], taken = new Set(), pick = o.agents.map(() => null);
+    o.agents.forEach((a, i) => { if (a.templateId) return; const cand = idle.filter((x) => !taken.has(x.id) && x.role === a.role), hit = cand.find((x) => x.provider === a.provider) ?? cand[0]; if (hit) { taken.add(hit.id); pick[i] = hit; } });
+    const toOpen = o.agents.map((_, i) => i).filter((i) => !pick[i]), short = Math.max(0, toOpen.length - (port?.room?.() ?? 0));
+    const pool = allowClose && typeof port?.close === 'function' ? idle.filter((x) => !taken.has(x.id) && mine.has(x.id)) : [];
+    return { pick, toOpen, short, pool, closes: pool.slice(0, short) };
+  }
   async function run(o, by, ack) {
+    const allowClose = by === 'user', { pick, toOpen, short, pool } = plan(o, { allowClose }), closed = [], bad = [];
+    // sem o OK do usuário (modo autônomo) nada é fechado: faltando vaga, o pedido espera no cartão
+    if (short > 0 && !allowClose) { o.status = 'pending'; o.note = 'Sem vaga para abrir tudo: aprove na tela para fechar terminais parados sem uso.'; return { ok: false, status: 409, error: o.note, code: null }; }
     o.status = 'opening'; o.note = null; o.code = null; o.decidedBy = by;
-    let rs; try { rs = await port.open({ workspaceId: o.workspaceId, agents: o.agents, acknowledgeProjectConfig: ack === true, by, from: o.from }); } catch { rs = []; }
-    const bad = [];
-    o.agents.forEach((a, i) => { const r = rs[i]; if (r?.ok && r.session?.id) { o.opened.push({ id: r.session.id, title: r.session.title }); try { addTask({ from: o.from, to: r.session, text: a.task, by, taskType: a.taskType ?? null }); } catch { bad.push('a tarefa não pôde ser registrada'); } } else bad.push(String(r?.error ?? 'não abriu').slice(0, 300)); });
-    if (!o.opened.length) { o.status = 'pending'; o.code = rs.find((r) => r?.code)?.code ?? null; o.note = bad[0] ?? 'Os terminais não abriram.'; return { ok: false, status: 409, error: o.note, code: o.code }; } // nada abriu: o pedido continua na tela (ex.: configuração do projeto a confirmar)
-    o.status = 'opened'; o.decidedAt = now(); if (bad.length) o.note = `${bad.length} de ${o.agents.length} não abriram: ${bad[0]}`;
+    const held = [...pick.filter(Boolean).map((h) => h.id), ...pool.map((x) => x.id)]; held.forEach((id) => reserved.add(id));
+    try {
+    // etapas: primeiro o que cabe; o resto só depois de uma abertura dar certo (fechar antes de saber se abre perderia o terminal à toa). Sem vaga nenhuma: um de prova, depois o restante.
+    const room0 = port.room(), fit = toOpen.slice(0, room0), rest = toOpen.slice(room0), stages = [];
+    if (fit.length) stages.push(fit);
+    if (rest.length) { if (fit.length) stages.push(rest); else { stages.push(rest.slice(0, 1)); if (rest.length > 1) stages.push(rest.slice(1)); } }
+    const res = o.agents.map(() => null), pool2 = [...pool]; let healthy = false, firstCode = null, stageErr = null;
+    for (let si = 0; si < stages.length; si++) {
+      const idx = stages[si], need = Math.max(0, idx.length - port.room());
+      if (need > 0 && (si === 0 || healthy)) for (const x of pool2.splice(0, need)) { try { const r = port.close(x.id); if (r?.ok !== false) { closed.push(x.title || x.id); mine.delete(x.id); } } catch { /* fica aberto; a falta de vaga aparece no resultado */ } }
+      else if (need > 0) { for (const i of idx) res[i] = { ok: false, error: stageErr ?? 'sem vaga: nada foi fechado porque a abertura anterior não deu certo' }; continue; }
+      let rs = []; try { rs = await port.open({ workspaceId: o.workspaceId, agents: idx.map((i) => o.agents[i]), acknowledgeProjectConfig: ack === true, by, from: o.from }); } catch { rs = []; }
+      idx.forEach((i, k) => { res[i] = rs[k]; if (rs[k]?.ok) healthy = true; else { stageErr = String(rs[k]?.error ?? 'não abriu').slice(0, 300); firstCode ??= rs[k]?.code ?? null; } });
+    }
+    pick.forEach((h, i) => { if (!h) return; const p = paneOf(h.id); res[i] = p?.status === 'running' ? { ok: true, session: p, reused: true } : { ok: false, error: 'o terminal parado fechou antes de receber a tarefa' }; });
+    let reused = 0;
+    o.agents.forEach((a, i) => { const r = res[i]; if (r?.ok && r.session?.id) { if (!r.reused) mine.add(r.session.id); o.opened.push({ id: r.session.id, title: r.session.title, ...(r.reused ? { reused: true } : {}) }); if (r.reused) reused++; try { addTask({ from: o.from, to: r.session, text: a.task, by, taskType: a.taskType ?? null }); } catch { bad.push('a tarefa não pôde ser registrada'); } } else bad.push(String(r?.error ?? 'não abriu').slice(0, 300)); });
+    if (!o.opened.length) { o.status = 'pending'; o.code = firstCode; o.note = bad[0] ?? 'Os terminais não abriram.'; return { ok: false, status: 409, error: o.note, code: o.code }; } // nada abriu: o pedido continua na tela (ex.: configuração do projeto a confirmar)
+    o.status = 'opened'; o.decidedAt = now();
+    const parts = []; if (reused) parts.push(`${reused} ${reused === 1 ? 'reaproveitado' : 'reaproveitados'} (terminal parado da mesma função)`); if (closed.length) parts.push(`fechado${closed.length > 1 ? 's' : ''} por falta de vaga: ${closed.join(', ')}`); if (bad.length) parts.push(`${bad.length} de ${o.agents.length} não abriram: ${bad[0]}`);
+    if (parts.length) o.note = parts.join(' · ');
     return { ok: true, status: 200 };
+    } finally { held.forEach((id) => reserved.delete(id)); }
   }
   async function decide(id, approve, { acknowledgeProjectConfig = false } = {}) {
     sweep(); const o = list.find((x) => x.id === id); if (!o) return { ok: false, status: 404, error: 'Pedido não encontrado.' };
@@ -146,7 +175,7 @@ export function createOpenings({ paneOf, workspaceOf, isCoordinator, isAutonomou
     if (!port) return { ok: false, status: 409, error: 'Abrir terminais ainda não está disponível.' };
     return run(o, 'user', acknowledgeProjectConfig);
   }
-  const view = (o) => ({ id: o.id, from: o.from, workspaceId: o.workspaceId, status: o.status, agents: o.agents.map((a) => ({ ...a })), opened: o.opened.map((x) => ({ ...x })), note: o.note, code: o.code, createdAt: o.createdAt, decidedAt: o.decidedAt, decidedBy: o.decidedBy });
+  const view = (o) => { const pl = o.status === 'pending' && port ? plan(o) : null; return { id: o.id, from: o.from, workspaceId: o.workspaceId, status: o.status, agents: o.agents.map((a, i) => ({ ...a, ...(pl?.pick[i] ? { reuse: { id: pl.pick[i].id, title: pl.pick[i].title ?? '' } } : {}) })), ...(pl?.closes.length ? { closes: pl.closes.map((x) => ({ id: x.id, title: x.title ?? '' })) } : {}), opened: o.opened.map((x) => ({ ...x })), note: o.note, code: o.code, createdAt: o.createdAt, decidedAt: o.decidedAt, decidedBy: o.decidedBy }; };
   /** Para quem pediu (list_tasks): o estado dos pedidos dele, sem repetir as tarefas. */
   const of = (terminalId) => { sweep(); return list.filter((o) => o.from === terminalId).slice(-5).map((o) => ({ id: o.id, status: o.status, opened: o.opened, note: o.note ?? undefined })); };
   const teamFor = (id) => (typeof port?.team === 'function' ? port.team(id) : null);

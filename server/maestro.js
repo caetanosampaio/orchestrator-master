@@ -26,7 +26,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import * as store from './store.js';
 import { isAllowedHost } from './origin-guard.js';
 import { isProvider, getProvider, DEFAULT_PROVIDER, coordinates, needsProof } from './providers/index.js';
-import { createOpenings, DELIVER_TRIES, OPEN_AGENTS_TOOL } from './open-agents.js';
+import { createOpenings, DELIVER_TRIES, OPEN_AGENTS_TOOL, AGENT_ROLES } from './open-agents.js';
 import { SKILLS } from './loadouts.js';
 import { askingUser, trustPromptShown, TRUST_TAIL } from './screen-prompts.js';
 
@@ -761,7 +761,10 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     }
   }
   if (tasks.some((t) => t.status === 'delivered')) watch();
-  return { setRole, announceTeam, dropTasks, serverName, issue, revoke, authenticate, connected: (id) => seen.has(id), rpc, snapshot, setAutonomous, decide, isAutonomous: () => autonomous, dispatch, taskState, setPlanner, setOpener: (p) => openings.setPort(p && { ...p, idle: ({ workspaceId, provider, role, from }) => (terms().list?.() ?? []).filter((s) => s.status === 'running' && s.id !== from && s.workspaceId === workspaceId && s.provider === provider && s.role === role && (() => { const pane = paneOf(s.id); return !!pane && !busyReason(s.id, pane); })()).map((s) => ({ id: s.id, title: s.title })) }), decideOpening: openings.decide, busyReason, typeUser };
+  // Pane parado (open_agents): sem função informada, lista os de função de time (builder/reviewer/scout) por ordem de abertura. Fora quem está em worktree (etapa de missão ou isolado: outra branch, e a missão decide por ele), quem ainda se conecta e quem já tem tarefa na fila.
+  // A tarefa que o solicitante manda a um pane parado nunca ganha permissão que ele não tem (mesmo teto do open_agents): só serve pane sem acesso total e com a MESMA permissão dele (ou qualquer um, se ele já tem acesso total).
+  const permissionOk = (pane, fromId) => { const me = terms().get?.(fromId), cap = me?.permission ?? 'default'; return cap === 'bypass' || (pane.fullAccess !== true && (pane.permission ?? 'default') === cap); };
+  return { setRole, announceTeam, dropTasks, serverName, issue, revoke, authenticate, connected: (id) => seen.has(id), rpc, snapshot, setAutonomous, decide, isAutonomous: () => autonomous, dispatch, taskState, setPlanner, setOpener: (p) => openings.setPort(p && { ...p, idle: ({ workspaceId, provider = null, role = null, from }) => (terms().list?.() ?? []).filter((s) => s.status === 'running' && s.id !== from && s.workspaceId === workspaceId && !s.templateId && !s.squadId && permissionOk(s, from) && (provider === null || s.provider === provider) && (role === null ? AGENT_ROLES.includes(s.role) : s.role === role) && !s.worktreeId && !unproven(s) && !tasks.some((t) => t.to === s.id && !t.join && (t.status === 'pending' || t.status === 'delivered')) && (() => { const pane = paneOf(s.id); return !!pane && !busyReason(s.id, pane); })()).sort((x, y) => String(x.startedAt ?? '').localeCompare(String(y.startedAt ?? ''))).map((s) => ({ id: s.id, title: s.title, provider: s.provider, role: s.role })) }), decideOpening: openings.decide, busyReason, typeUser };
 }
 
 export function setupMaestro(app, { maestro, onAutonomy = null }) {

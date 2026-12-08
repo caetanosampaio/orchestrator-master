@@ -279,6 +279,7 @@ maestro.setOpener({ // open_agents: a IA pede, o usuário aprova e o servidor ab
   providers: () => terminals.providers().map((p) => ({ id: p.id, label: p.label, available: p.available === true, coordinates: coordinates(p.id) })),
   defaultProvider: (wsId) => terminals.defaultProvider(wsId),
   room: () => MAX_SESSIONS - terminals.count(),
+  close: (id) => terminals.close(id), // só para abrir vaga: o plano de open-agents.js fecha terminais PARADOS e sem uso (nunca o que trabalha, está em worktree ou tem tarefa)
   // a tabela não leva a conversa em plan/ask/edits para uma IA sem esse modo (ela abriria no padrão dela, mais solto)
   allows: (id, from) => { const cap = terminals.get(from)?.permission ?? 'default'; return cap === 'default' || cap === 'bypass' || modesOf(getProvider(id)).includes(cap); },
   // o cartão não pode prometer "as mesmas permissões" para outra IA que não tem o modo desta conversa (ou que, no padrão dela, age diferente)
@@ -297,7 +298,7 @@ maestro.setOpener({ // open_agents: a IA pede, o usuário aprova e o servidor ab
     const permOf = (provider) => (cap === 'bypass' ? null : modesOf(getProvider(provider)).includes(cap) ? cap : 'default');
     const lead = terminals.get(from), teamKey = lead?.role === 'maestro' && lead.templateId && lead.squadId && lead.workspaceId === workspaceId ? lead.squadId : null; // o time com a chave Worktree ligada divide um só
     const editors = agents.filter((a) => ROLES[a.role]?.edits === true).length;
-    const rs = await Promise.all(agents.map((a) => terminals.create({ workspaceId, role: a.role, provider: a.provider, ...(a.model ? { model: a.model } : {}), ...(a.effort ? { effort: a.effort } : {}), permission: permOf(a.provider), ...(teamKey ? { squadId: teamKey } : {}), ...(a.templateId ? { templateId: a.templateId, slotIndex: a.teamSlot } : {}), ...(a.title ? { title: a.title } : {}), isolate: 'auto', ...(editors > 1 ? { expectEditors: editors } : {}), view: 'terminal', acknowledgeProjectConfig })));
+    const rs = await Promise.all(agents.map((a) => Promise.resolve().then(() => terminals.create({ workspaceId, role: a.role, provider: a.provider, ...(a.model ? { model: a.model } : {}), ...(a.effort ? { effort: a.effort } : {}), permission: permOf(a.provider), ...(teamKey ? { squadId: teamKey } : {}), ...(a.templateId ? { templateId: a.templateId, slotIndex: a.teamSlot } : {}), ...(a.title ? { title: a.title } : {}), isolate: 'auto', ...(editors > 1 ? { expectEditors: editors } : {}), view: 'terminal', acknowledgeProjectConfig })).catch(() => ({ ok: false, error: 'Não foi possível abrir este terminal.' }))))
     const n = rs.filter((r) => r.ok).length; if (n) store.log('terminal', `Terminais abertos a pedido da conversa: ${n} (${by === 'auto' ? 'Maestro autônomo ligado' : 'aprovado pelo usuário'})`, { workspaceId });
     return rs;
   },
