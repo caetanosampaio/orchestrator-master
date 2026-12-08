@@ -164,7 +164,6 @@ export default function Sidebar({ rail = false, modal = false, onClose, onOpenWo
   const q = query.trim().toLowerCase();
   const shown = q ? envs.filter((e) => e.name.toLowerCase().includes(q) || String(e.path).toLowerCase().includes(q) || (termsOf.get(e.id) ?? []).some((t) => String(t.s.title).toLowerCase().includes(q))) : envs;
   const working = sessions.filter((s) => s.status === 'running' && paneState(s, workingIds, pending) === 'working').length;
-  const activeName = envs.find((e) => e.active)?.name ?? null;
   const fa = useMemo(() => flowsActivity(flows, { seenAt: view === 'missions' ? Infinity : flowsSeenAt }), [flows, flowsSeenAt, view]); // estado das Missões em tempo real, em qualquer página
 
   // ⌘K / Ctrl+K: foca a busca (de qualquer lugar fora de um campo de texto)
@@ -209,11 +208,6 @@ export default function Sidebar({ rail = false, modal = false, onClose, onOpenWo
     <aside id="nav-drawer" ref={box} className={`fx-side${modal ? ' modal' : ''}${rail ? ' rail' : ''}`} {...(modal ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'Navegação e workspaces' } : { 'aria-label': 'Navegação e workspaces' })}>
       <AsciiBackdrop className="fx-side-bg" scene="sword" themeOnly="ascii" cx={0.5} cy={0.74} h={2.6} smoke={0} />
       <div className={`fx-side-top${desktop ? ' desktop' : ''}`}>
-        {/* seletor do topo: a marca + o workspace aberto; abre a janela de workspaces (abrir, trocar ou adicionar) */}
-        <button type="button" className="fx-org" onClick={onOpenWorkspaces} aria-label={`Forge${activeName ? `, workspace aberto: ${activeName}` : ''}. Abrir, trocar ou adicionar workspace`} title={activeName ? `${activeName}: trocar ou adicionar workspace` : 'Abrir ou adicionar workspace'}>
-          <span className="fx-org-sub">{activeName ?? 'Nenhum workspace aberto'}</span>
-          <span className="fx-org-chev" aria-hidden="true"><Icon name="chevronsUpDown" size={14} /></span>
-        </button>
         {modal
           ? <button type="button" className="fx-ibtn" onClick={onClose} aria-label="Fechar a navegação"><Icon name="close" size={15} /></button>
           : onCollapse && (rail
