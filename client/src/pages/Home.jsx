@@ -10,8 +10,6 @@ import { WsIcon } from '../components/Sidebar.jsx';
 import { Icon } from '../components/ui.jsx';
 import { BirgonaWelcome, BirgonaEmpty, BirgonaLoader } from '../components/Birgona.jsx';
 import { useAuth, displayName } from '../auth-view.js';
-import { useLimits } from '../use-limits.js';
-import { LimitsCard } from '../components/LimitsStrip.jsx';
 
 const PREFS_KEY = 'forge.home.prefs';
 const readPrefs = () => { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; return { period: periodById(p.period).id, mode: modeById(p.mode).id, cache: p.cache === true }; } catch { return { period: '30', mode: 'daily', cache: false }; } };
@@ -103,9 +101,10 @@ function TokenActivity() {
   const caption = `Tokens por ${mode.noun}${mode.id === 'cumulative' ? ' (acumulado)' : ''} e por provider, ${withCache ? 'com cache' : 'entrada e saída'}, desde ${since}`;
 
   return (
-    <section className="hm-card hm-act" aria-labelledby="hm-act-h">
+    <section className="hm-act" aria-labelledby="hm-act-h">
+      <h2 id="hm-act-h" className="hm-h2">Atividade de tokens</h2>
       <div className="hm-ctrls">
-        <h2 id="hm-act-h" className="hm-ttl">Atividade de tokens</h2>
+        <span className="hm-since">desde {since}</span>
         <Segmented label="Período" items={PERIODS} value={period.id} onPick={(id) => set({ period: id })} />
         <Segmented label="Agrupamento" items={MODES} value={mode.id} onPick={(id) => set({ mode: id })} />
       </div>
@@ -146,101 +145,49 @@ function TokenActivity() {
   );
 }
 
-/** Cartão "Workspaces recentes": os usados mais recentemente (do registro real de atividade, terminais, missões e tópicos). Clicar abre o workspace no Cockpit. A busca mora no campo grande do topo. */
-function RecentCard({ recents, count, envOf, onOpenWorkspace, onOpenWorkspaces }) {
-  const list = recents.slice(0, RECENT_LIMIT);
+/** Coluna "Workspaces": busca e os usados mais recentemente (do registro real de atividade, terminais, missões e tópicos). Clicar abre o workspace no Cockpit. */
+function WorkspaceColumn({ recents, count, query, setQuery, envOf, onOpenWorkspace, onOpenWorkspaces }) {
+  const list = query.trim() ? recents.slice(0, SEARCH_LIMIT) : recents.slice(0, RECENT_LIMIT);
   return (
-    <section className="hm-card hm-side" aria-labelledby="hm-ws-h">
-      <header className="hm-cardhead">
-        <h2 id="hm-ws-h" className="hm-ttl">Workspaces <span className="hm-n">{count}</span></h2>
+    <aside className="hm-side" aria-label="Workspaces">
+      <div className="hm-sidehead">
+        <h2 className="hm-h3">Workspaces <span className="hm-n">{count}</span></h2>
         <button type="button" className="hm-link" onClick={onOpenWorkspaces}>Todos <Icon name="chevronRight" size={12} /></button>
-      </header>
+      </div>
+      <div className="hm-search">
+        <Icon name="search" size={14} />
+        <input type="search" value={query} placeholder="Buscar workspace" aria-label="Buscar workspace" autoComplete="off" spellCheck={false} maxLength={80}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.preventDefault(); setQuery(''); } else if (e.key === 'Enter' && list[0]) { e.preventDefault(); onOpenWorkspace(list[0].id); } }} />
+      </div>
+      <h3 className="hm-sub"><span>{query.trim() ? 'Resultados' : 'Recentes'}</span>{!query.trim() && <span>por último uso</span>}</h3>
       {count === 0
         ? <BirgonaEmpty size={44} title="Nenhum workspace ainda" description="Um workspace é a pasta de um projeto onde as IAs trabalham." action={<button type="button" className="btn sm" onClick={onOpenWorkspaces}>Adicionar um workspace</button>} />
-        : <RecentList list={list} envOf={envOf} onOpenWorkspace={onOpenWorkspace} />}
-    </section>
-  );
-}
-
-/** Lista de workspaces (recentes no cartão, resultados da busca no campo do topo). */
-function RecentList({ list, envOf, onOpenWorkspace, id }) {
-  return (
-    <ul className="hm-recents" id={id}>
-      {list.map((r) => {
-        const e = envOf.get(r.id);
-        return (
-          <li key={r.id}>
-            <button type="button" className="hm-recent" onClick={() => onOpenWorkspace(r.id)} title={r.path} aria-label={`${r.name}${r.ago ? `, usado ${r.ago}` : ''}`}>
-              <WsIcon tone={e ? wsTone(e) : 'idle'} agent={e?.agent ?? null} />
-              <span className="hm-rname">{r.name}</span>
-              <span className="hm-ago">{r.ago}</span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/**
- * Campo grande em pílula (no espírito do composer): busca um workspace e o abre. Enter ou a seta abrem o primeiro resultado; vazio, a seta continua de onde parou.
- * O "+" é o mesmo "Novo workspace" de antes. Nada novo: só as ações que o Início já tinha, reunidas num lugar.
- */
-function OpenField({ query, setQuery, matches, cont, envOf, onOpenWorkspace, onOpenWorkspaces }) {
-  const q = query.trim(), first = q ? matches[0] : null;
-  const go = () => { if (first) onOpenWorkspace(first.id); else if (!q && cont) onOpenWorkspace(cont.workspaceId); };
-  const can = !!first || (!q && !!cont);
-  const goLabel = first ? `Abrir ${first.name}` : cont && !q ? `Continuar: ${cont.parts.join(', ')}` : 'Abrir workspace';
-  return (
-    <div className={`hm-field${q ? ' has-q' : ''}`}>
-      <div className="hm-q">
-        <Icon name="search" size={18} />
-        <input type="search" value={query} placeholder="Abrir ou continuar um workspace…" aria-label="Buscar workspace" autoComplete="off" spellCheck={false} maxLength={80}
-          aria-controls={q ? 'hm-matches' : undefined}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.preventDefault(); setQuery(''); } else if (e.key === 'Enter' && can) { e.preventDefault(); go(); } }} />
-      </div>
-      {q && (matches.length
-        ? <div className="hm-matches"><h3 className="hm-label">Resultados</h3><RecentList id="hm-matches" list={matches} envOf={envOf} onOpenWorkspace={onOpenWorkspace} /></div>
-        : <p className="hm-muted hm-nomatch" role="status">Nenhum workspace encontrado.</p>)}
-      <div className="hm-fieldbar">
-        <button type="button" className="hm-round hm-plus" onClick={onOpenWorkspaces} aria-label="Novo workspace" title="Novo workspace"><Icon name="plus" size={18} /></button>
-        <button type="button" className="hm-chipbtn" onClick={onOpenWorkspaces}><Icon name="workspace" size={15} /><span>Workspaces</span></button>
-        <button type="button" className="hm-round hm-go" onClick={go} disabled={!can} aria-label={goLabel} title={goLabel}><Icon name="arrowRight" size={18} /></button>
-      </div>
-    </div>
-  );
-}
-
-/** Cartão "Continuar": onde você parou (workspace e tópico mais recentes). */
-function ContinueCard({ cont, ago, env, onOpenWorkspace }) {
-  const [ws, ...rest] = cont.parts;
-  return (
-    <button type="button" className="hm-card hm-cont" onClick={() => onOpenWorkspace(cont.workspaceId)} aria-label={`Continuar: ${cont.parts.join(', ')}`}>
-      <span className="hm-cont-k"><Icon name="play" size={12} />Continuar</span>
-      <span className="hm-cont-ws"><WsIcon tone={env ? wsTone(env) : 'idle'} agent={env?.agent ?? null} /><span>{ws}</span></span>
-      {rest.length > 0 && <span className="hm-cont-path">{rest.map((p, i) => <React.Fragment key={i}>{i > 0 && <em aria-hidden="true"> › </em>}<span>{p}</span></React.Fragment>)}</span>}
-      {ago && <span className="hm-cont-ago">usado {ago}</span>}
-      <span className="hm-cont-go" aria-hidden="true">Abrir <Icon name="arrowRight" size={14} /></span>
-    </button>
-  );
-}
-
-/** Cartão "Limites": o uso das contas conectadas (5 h e semana) por provedor; o botão de cada um abre o mesmo painel da barra de status. */
-function LimitsCardBox() {
-  const { limits, now, refresh } = useLimits();
-  return (
-    <section className="hm-card hm-limits" aria-labelledby="hm-lim-h">
-      <header className="hm-cardhead"><h2 id="hm-lim-h" className="hm-ttl">Limites</h2></header>
-      <LimitsCard limits={limits} now={now} refresh={refresh} />
-    </section>
+        : list.length === 0
+          ? <p className="hm-muted" role="status">Nenhum workspace encontrado.</p>
+          : (
+            <ul className="hm-recents">
+              {list.map((r) => {
+                const e = envOf.get(r.id);
+                return (
+                  <li key={r.id}>
+                    <button type="button" className="hm-recent" onClick={() => onOpenWorkspace(r.id)} title={r.path} aria-label={`${r.name}${r.ago ? `, usado ${r.ago}` : ''}`}>
+                      <span className="hm-rname">{r.name}</span>
+                      <WsIcon tone={e ? wsTone(e) : 'idle'} agent={e?.agent ?? null} />
+                      <span className="hm-ago">{r.ago}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+    </aside>
   );
 }
 
 /**
- * Página Início (a de abertura do app), no espírito do Grok: a Birgona grande com a saudação, um campo grande em pílula que abre ou continua um workspace
- * e, embaixo, uma grade de cartões leves (Continuar, Workspaces recentes, Limites e Atividade).
- * Tudo vem do servidor (workspaces, atividade, terminais, /api/limits e /api/provider-activity); sem dado, a tela diz isso em vez de preencher.
+ * Página Início (a de abertura do app): boas-vindas com a Birgona, faixa CONTINUAR, atividade de tokens por provider e a coluna de workspaces.
+ * Tudo vem do servidor (workspaces, atividade, terminais e /api/provider-activity); sem dado, a tela diz isso em vez de preencher.
  */
 export default function Home({ onOpenWorkspaces, onOpenWorkspace }) {
   const { workspaces, activity, terminals, topics, activeTopicIds, state, workingIds, maestro } = useStore();
@@ -251,25 +198,29 @@ export default function Home({ onOpenWorkspaces, onOpenWorkspace }) {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []); // "há 39 min" anda sozinho
   const sessions = terminals?.sessions ?? [];
   const base = { workspaces, activity, sessions, topics, now };
-  const recents = useMemo(() => recentWorkspaces(base), [workspaces, activity, terminals, topics, now]); // eslint-disable-line react-hooks/exhaustive-deps
-  const matches = useMemo(() => (query.trim() ? recentWorkspaces({ ...base, query }).slice(0, SEARCH_LIMIT) : []), [workspaces, activity, terminals, topics, query, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const recents = useMemo(() => recentWorkspaces({ ...base, query }), [workspaces, activity, terminals, topics, query, now]); // eslint-disable-line react-hooks/exhaustive-deps
   const cont = useMemo(() => continueTarget({ ...base, activeTopicIds }), [workspaces, activity, terminals, topics, activeTopicIds, now]); // eslint-disable-line react-hooks/exhaustive-deps
   const envOf = useMemo(() => new Map(environments({ workspaces, sessions, activeId: state?.activeWorkspace?.id ?? null, workingIds, maestroTasks: maestro?.tasks ?? [] }).map((e) => [e.id, e])), [workspaces, terminals, state, workingIds, maestro]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="hm-scroll" data-testid="home-page">
       <div className="hm">
-        <header className="hm-hero">
-          <BirgonaWelcome name={firstName} size={104} subtitle={workspaces.length ? `${plural(workspaces.length, 'workspace', 'workspaces')} prontos para trabalhar` : 'Comece abrindo a pasta de um projeto'}>
-            <OpenField query={query} setQuery={setQuery} matches={matches} cont={cont} envOf={envOf} onOpenWorkspace={onOpenWorkspace} onOpenWorkspaces={onOpenWorkspaces} />
-          </BirgonaWelcome>
+        <header className="hm-head">
+          <BirgonaWelcome name={firstName} size={52} subtitle={`Início · ${plural(workspaces.length, 'workspace', 'workspaces')}`} />
+          <button type="button" className="hm-new" onClick={onOpenWorkspaces}><Icon name="plus" size={14} /><span>Novo workspace</span></button>
         </header>
 
-        <div className="hm-grid">
-          {cont && <ContinueCard cont={cont} ago={recents.find((r) => r.id === cont.workspaceId)?.ago ?? null} env={envOf.get(cont.workspaceId)} onOpenWorkspace={onOpenWorkspace} />}
-          <RecentCard recents={recents} count={workspaces.length} envOf={envOf} onOpenWorkspace={onOpenWorkspace} onOpenWorkspaces={onOpenWorkspaces} />
-          <LimitsCardBox />
+        {cont && (
+          <button type="button" className="hm-continue" onClick={() => onOpenWorkspace(cont.workspaceId)} aria-label={`Continuar: ${cont.parts.join(', ')}`}>
+            <b>Continuar</b>
+            <span className="hm-cont-path">{cont.parts.map((p, i) => <React.Fragment key={i}>{i > 0 && <em aria-hidden="true"> › </em>}<span>{p}</span></React.Fragment>)}</span>
+            <Icon name="chevronRight" size={14} />
+          </button>
+        )}
+
+        <div className="hm-cols">
           <TokenActivity />
+          <WorkspaceColumn recents={recents} count={workspaces.length} query={query} setQuery={setQuery} envOf={envOf} onOpenWorkspace={onOpenWorkspace} onOpenWorkspaces={onOpenWorkspaces} />
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { mergeAttachments, removeAttachment, toAttachment } from '../../chat-attachments.js';
-import { canStop, chatStatus, groupItems, modelName } from '../../chat-view.js';
+import { canStop, chatStatus, groupItems } from '../../chat-view.js';
 import { liveText } from '../../chat-live.js';
 import { getDraft, getDraftAttachments, setDraft, setDraftAttachments, useChat, useVoiceMode } from '../../use-chat.js';
 import { useStore } from '../../store.jsx';
@@ -24,8 +24,6 @@ const turnText = (v) => { const t = v?.elapsed ? liveText({ ...v, elapsed: null 
 const NO_LIVE = { get: () => null, subscribe: () => () => {} };
 // última leitura de cada conversa (por registro: a troca de modelo muda o terminal, não a conversa): o resumo do turno sobrevive à remontagem do painel
 const lastTurn = new Map();
-/** Movimento reduzido (sistema ou preferência do app): a troca de lugar do campo acontece sem deslizar. */
-const still = () => document.documentElement.dataset.motion === 'reduced' || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /** Tempo e tokens do passo em curso, lidos da linha de status do terminal (chat-live.js): os mesmos números que o terminal mostra, ao vivo. */
 function LiveMeta({ live, turnKey }) {
@@ -45,7 +43,7 @@ export default function ChatPane({ autonomous = false, session, stream, visible,
   const write = useCallback((t) => { setDraft(session.id, t); setText(t); }, [session.id]);
   const writeAttachments = useCallback((list) => { setDraftAttachments(session.id, list); setAttachments(list); }, [session.id]);
   const [fail, setFail] = useState(''), [below, setBelow] = useState(false);
-  const log = useRef(null), foot = useRef(null), footTop = useRef(null), stick = useRef(true), shown = useRef(new Set()), composer = useId();
+  const log = useRef(null), stick = useRef(true), shown = useRef(new Set()), composer = useId();
   const blocks = useMemo(() => groupItems(items), [items]);
   const requests = chat?.requests ?? [], open = requests.filter((r) => r.status === 'open'), st = chatStatus(chat, session);
   const full = (chat ? chat.fullAccess : session.fullAccess) === true;
@@ -90,15 +88,6 @@ export default function ChatPane({ autonomous = false, session, stream, visible,
     return () => ro.disconnect();
   }, []);
 
-  // Conversa vazia: a saudação e o campo ficam no meio, como no começo; com a primeira mensagem o campo desce para o pé, deslizando (só transform, e nada com movimento reduzido)
-  const empty = st.kind === 'empty' && !items.length;
-  useLayoutEffect(() => {
-    const el = foot.current; if (!el) return;
-    const top = el.getBoundingClientRect().top, was = footTop.current; footTop.current = top;
-    if (was === null || empty || Math.abs(was - top) < 24 || still() || typeof el.animate !== 'function') return;
-    el.animate([{ transform: `translateY(${was - top}px)` }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(.2, .8, .2, 1)' });
-  }, [empty]);
-
   const send = (text) => { write(''); writeAttachments([]); setFail(''); stick.current = true; actions.send(text); };
   const off = st.kind === 'none' || st.kind === 'ended';
   const voice = useVoiceMode({ disabled: off || !visible, onError: (msg) => setFail(msg) });
@@ -123,21 +112,11 @@ export default function ChatPane({ autonomous = false, session, stream, visible,
   return (
     <div className="ch" data-state={st.kind}>
       <VoiceBanner voice={voice.voice} onStop={voice.stop} />
-      {/* cabeçalho fino: a conversa, o modelo e a troca Chat | Terminal (só quando o painel está sozinho; na grade, o cabeçalho do painel já faz isso) */}
-      <header className="ch-head">
-        <span className="ch-head-t" title={session.title}>{session.title}</span>
-        {chat?.model && <span className="ch-head-m">{modelName(chat.model, options)}</span>}
-        <span className="ch-head-g" />
-        <div className="ch-mode" role="group" aria-label="Ver esta sessão como">
-          <span className="ch-mode-o on" aria-current="true"><Icon name="chat" size={13} />Chat</span>
-          <button type="button" className="ch-mode-o" onClick={goTerminal} title="Ver esta conversa no terminal"><Icon name="terminal" size={13} />Terminal</button>
-        </div>
-      </header>
       <div className="ch-view">
         <div className="ch-log" ref={log} onScroll={onScroll} role="log" aria-live="off" aria-label={`Conversa com ${session.title}`} tabIndex={0}>
           <div className="ch-col">
             {chat?.hasMore && <p className="ch-notice">O começo da conversa não aparece aqui.</p>}
-            {empty && <div className="ch-empty"><Birgona size={72} className="ch-empty-fig" /><h3>O que você quer fazer?</h3><p>Escreva como falaria com uma pessoa. O agente mostra aqui o que faz{full ? '.' : ' e pede a sua permissão quando precisar.'}</p></div>}
+            {st.kind === 'empty' && !items.length && <div className="ch-empty"><Birgona size={56} className="ch-empty-fig" /><h3>O que você quer fazer?</h3><p>Escreva como falaria com uma pessoa. O agente mostra aqui o que faz{full ? '.' : ' e pede a sua permissão quando precisar.'}</p></div>}
             {blocks.map((b) => (b.kind === 'tools' ? <ToolGroup key={b.id} tools={b.tools} /> : <Message key={b.id} it={b.item} actions={itemActions} onTerminal={goTerminal} />))}
             <AgentRequests sessionId={session.id} />
             {requests.map((r) => <RequestCard key={r.id} r={r} busy={busy === `req:${r.id}`} onAnswer={actions.answer} onTerminal={goTerminal} />)}
@@ -156,7 +135,7 @@ export default function ChatPane({ autonomous = false, session, stream, visible,
         {below && <button type="button" className="btn ch-below" onClick={toEnd}><Icon name="chevronDown" size={12} />{open.length ? 'O agente espera você' : 'Novas mensagens'}</button>}
       </div>
       <span className="sr" role="status" aria-live="polite">{say}</span>
-      <div className="ch-foot" ref={foot}>
+      <div className="ch-foot">
         {error && <p className="ch-fail" role="status">{error.status === 404 ? 'Esta conversa não está mais disponível.' : 'Sem resposta do FORGE. Tentando de novo…'}</p>}
         {fail && <p className="ch-fail" role="alert">{fail}</p>}
         <Composer id={composer} value={draft} onChange={write} onSend={send} disabled={off} label={`Mensagem para ${session.title}`} placeholder={off ? st.text : 'Escreva para o agente…'}
@@ -177,6 +156,7 @@ export default function ChatPane({ autonomous = false, session, stream, visible,
           </>} />
         <div className="ch-meta">
           <span className="ch-kbd">Enter envia · Shift+Enter quebra a linha</span>
+          <button type="button" className="ch-link" onClick={goTerminal}>Ver no terminal</button>
         </div>
       </div>
     </div>

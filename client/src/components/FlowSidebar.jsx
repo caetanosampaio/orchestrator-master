@@ -33,15 +33,9 @@ function MissionRow({ row, selected, onPick }) {
     <li>
       <button type="button" className={`fx-term fl-mrow fl-t-${meta.tone}${selected ? ' on' : ''}`} onClick={() => onPick(flow.id)} aria-current={selected ? 'true' : undefined}
         title={`${flow.title}: ${meta.label} (${row.kind})`} aria-label={`${flow.title}: ${meta.label}; ${row.kind}; progresso ${progress.label}`}>
-        <span className="fl-mrow-top">
-          <StatusGlyph state={toneGlyph(meta.tone)} size={12} />
-          <span className="fx-term-t">{flow.title}</span>
-          <span className="fx-term-m mono">{progress.label}</span>
-        </span>
-        <span className="fl-mrow-foot" aria-hidden="true">
-          <span className={`fl-mrow-chip fl-t-${meta.tone}`}>{meta.label}</span>
-          {progress.total > 0 && <span className="fl-mrow-bar">{Array.from({ length: Math.min(progress.total, 12) }, (_, i) => <i key={i} className={progress.done != null && i < Math.round((progress.done / progress.total) * Math.min(progress.total, 12)) ? 'on' : ''} />)}</span>}
-        </span>
+        <StatusGlyph state={toneGlyph(meta.tone)} size={12} />
+        <span className="fx-term-t">{flow.title}</span>
+        <span className="fx-term-m mono">{progress.label}</span>
       </button>
     </li>
   );

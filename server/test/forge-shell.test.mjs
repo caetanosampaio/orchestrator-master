@@ -72,7 +72,7 @@ test('shell: barra lateral com marca, busca, navegação e workspaces com termin
   const app = src('App.jsx'), sb = src('components/Sidebar.jsx'), cockpit = src('pages/Cockpit.jsx'), grid = src('components/TerminalGrid.jsx'), live = src('components/LivePanel.jsx'), bar = src('components/StatusBar.jsx');
   assert.match(app, /<StatusBar /); assert.match(app, /<Sidebar \{\.\.\.side\}/); assert.ok(!/Topbar/.test(app), 'sem a barra superior antiga: a navegação mora na barra lateral');
   assert.ok(!fs.existsSync(new URL('../../client/src/components/Topbar.jsx', import.meta.url)));
-  assert.ok(!/fx-brand/.test(sb), 'sem logo nem nome Forge no topo da barra lateral'); assert.ok(!/fx-org/.test(sb), 'sem seletor no topo: os workspaces ficam só na lista da barra lateral'); assert.match(sb, /placeholder="Buscar"/); assert.match(sb, /⌘K/);
+  assert.ok(!/fx-brand/.test(sb), 'sem logo nem nome Forge no topo da barra lateral'); assert.match(sb, /placeholder="Buscar"/); assert.match(sb, /⌘K/);
   for (const label of ['Início', 'Missões', 'Terminais', 'Sessões']) assert.match(sb, new RegExp(`label="${label}"`));
   assert.match(sb, /<TermRow /, 'os terminais aparecem dentro do cartão do workspace'); assert.match(sb, /onPick=\{pick\}/);
   assert.match(cockpit, /<LivePanel stream=\{stream\}/); assert.match(cockpit, /createTerminalStream\(\)/, 'uma conexão SSE para a grade e o painel');

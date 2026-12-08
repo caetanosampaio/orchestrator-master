@@ -10,26 +10,7 @@
 .ch-view { position: relative; flex: 1; min-height: 0; display: flex; }
 .ch-log { position: relative; flex: 1; min-width: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .ch-log:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-
-/* ---------- cabeçalho fino: a conversa, o modelo e a troca Chat | Terminal em pílula (na grade, o cabeçalho do painel já mostra isso) ---------- */
-.ch-head { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 8px 12px 8px 22px; }
-.oc-pane:has(> .oc-ph) .ch-head { display: none; }
-.ch-head-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--strong); font: 600 13.5px/1.3 var(--sans); letter-spacing: var(--tracking-tight); }
-.ch-head-m { flex: none; padding: 2px 10px; border-radius: var(--r-pill); background: rgb(var(--tint) / .05); color: var(--dim); font: 500 11.5px/1.6 var(--sans); white-space: nowrap; }
-.ch-head-g { flex: 1; }
-.ch-mode { flex: none; display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-pill); background: rgb(var(--tint) / .05); box-shadow: inset 0 0 0 1px var(--line); }
-.fx-app .ch-mode-o { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin: 0; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: transparent; box-shadow: none; color: var(--dim); font: 500 12.5px/28px var(--sans); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-1) ease, color var(--dur-1) ease, box-shadow var(--dur-1) ease; }
-.fx-app .ch-mode-o.on { background: var(--card); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); color: var(--strong); cursor: default; }
-.fx-app button.ch-mode-o:hover { background: rgb(var(--tint) / .05); color: var(--strong); }
-.fx-app button.ch-mode-o:focus { outline: none; }
-.fx-app button.ch-mode-o:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-
-/* conversa ainda vazia: a saudação e o campo no meio, como no começo; com a primeira mensagem o campo desce (ChatPane desliza com transform) */
-.ch:has(.ch-empty) > .ch-head { margin-bottom: auto; }
-.ch:has(.ch-empty) > .ch-view { flex: 0 1 auto; }
-.ch:has(.ch-empty) > .ch-foot { margin-bottom: auto; padding-bottom: 48px; }
-.ch:has(.ch-empty) .ch-col { min-height: 0; padding-bottom: 20px; }
-.ch-col { display: flex; flex-direction: column; gap: 24px; box-sizing: border-box; min-height: 100%; width: 100%; max-width: 760px; margin: 0 auto; padding: 28px 28px 32px; }
+.ch-col { display: flex; flex-direction: column; gap: 20px; box-sizing: border-box; min-height: 100%; width: 100%; max-width: 800px; margin: 0 auto; padding: 32px 28px 24px; }
 .ch-col > :first-child { margin-top: auto; } /* poucas mensagens ficam junto do campo */
 .ch :is(p, h3, h4, ul, ol, pre, figure, blockquote, fieldset) { margin: 0; }
 .ch-note { color: var(--dim); font-size: var(--fs-xs); line-height: 1.45; }
@@ -44,7 +25,7 @@
 @starting-style { .ch-col > :is(.ch-user, .ch-ai, .ch-tools, .ch-req, .ch-err, .ch-notice) { opacity: 0; transform: translateY(6px); } }
 
 /* ---------- mensagens ---------- */
-.ch-user { align-self: flex-end; box-sizing: border-box; max-width: min(78%, 600px); padding: 11px 18px; border-radius: 22px 22px 8px 22px; background: var(--raise2); color: var(--strong); line-height: 1.55; }
+.ch-user { align-self: flex-end; box-sizing: border-box; max-width: min(80%, 620px); padding: 10px 16px; border-radius: 20px 20px 6px 20px; background: var(--raise2); color: var(--strong); line-height: 1.55; }
 .ch-user > p:not(.ch-note) { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ch-user.wait { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); }
 .ch-user.maestro { align-self: stretch; max-width: none; padding: 12px 16px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); color: var(--text); }
@@ -52,13 +33,13 @@
 .ch-user-s { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin-top: 4px; color: var(--dim); font-size: 12px; line-height: 1.45; }
 .ch-user-s.err { color: var(--danger-text); }
 .ch-notice { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--dim); font-size: 12px; text-align: center; }
-.ch-err { display: flex; gap: 12px; padding: 14px 18px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line-strong); overflow-wrap: anywhere; }
+.ch-err { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line-strong); overflow-wrap: anywhere; }
 .ch-err > svg { flex: none; margin-top: 3px; color: var(--st-err); }
 .ch-err b { color: var(--strong); font-weight: 600; }
 .ch-err p { color: var(--text); }
-.ch-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 480px; margin: 0 auto; text-align: center; color: var(--dim); text-wrap: balance; }
-.ch-empty-fig { margin-bottom: 4px; color: var(--strong); }
-.ch-empty h3, .ch-start h3 { color: var(--strong); font: 600 var(--fs-2xl)/1.25 var(--sans); letter-spacing: var(--tracking-title); }
+.ch-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 440px; margin: 0 auto auto; text-align: center; color: var(--dim); }
+.ch-empty-fig { margin-bottom: 6px; color: var(--strong); }
+.ch-empty h3, .ch-start h3 { color: var(--strong); font: 600 var(--fs-xl)/1.3 var(--sans); letter-spacing: var(--tracking-title); }
 .ch-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 28px; color: var(--dim); font-size: 13px; }
 .ch-status > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
 .ch-status-fig { flex: none; color: var(--strong); }
@@ -92,14 +73,12 @@
 .ch :is(pre, .ch-table, .ch-diff-b):focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 /* ---------- ferramentas: cabeçalho recolhível com os ícones sobrepostos; aberto, uma linha do tempo ---------- */
+.ch-tools { min-width: 0; }
 .ch-tools-h { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 32px; padding: 3px 10px 3px 3px; border: 0; border-radius: var(--r-pill); background: none; color: var(--dim); font: 500 13px/1.4 var(--sans); text-align: left; cursor: pointer; transition: background-color var(--dur-1) ease, color var(--dur-1) ease; }
 .ch-tools-h:hover { background: rgb(var(--tint) / .05); color: var(--strong); }
 .ch-tools-h:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ch-tools-h > svg:last-child { flex: none; opacity: .7; transform: rotate(-90deg); transition: transform var(--dur-2) var(--ease-out); }
 .ch-tools.open .ch-tools-h > svg:last-child { transform: none; }
-.ch-tools { align-self: flex-start; max-width: 100%; box-sizing: border-box; border-radius: var(--r-card); }
-.ch-tools.open { align-self: stretch; padding: 6px 18px 16px 6px; background: rgb(var(--tint) / .025); box-shadow: inset 0 0 0 1px var(--line); }
-.ch-tools.open .ch-tools-l { margin: 10px 0 0 6px; }
 .ch-tools-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-tools-av { flex: none; display: inline-flex; align-items: center; padding-left: 6px; }
 .ch-tools-av > i { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-left: -6px; border-radius: 8px; background: var(--raise2); box-shadow: 0 0 0 2px var(--surface); color: var(--text); font: 600 10px/1 var(--sans); font-style: normal; }
@@ -135,7 +114,7 @@
 .ch-lit mark { padding: 0 2px; border-radius: 3px; background: color-mix(in srgb, var(--st-wait) 22%, transparent); color: var(--strong); }
 
 /* ---------- pedidos (permissão, pergunta, plano, abrir agentes): cartão branco com sombra leve; aprovar é o primário ---------- */
-.ch-req { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px 20px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line-strong); }
+.ch-req { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 18px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-2), inset 0 0 0 1px var(--line-strong); }
 .ch-req h3, .ch-agents h4 { display: flex; align-items: center; gap: 8px; color: var(--strong); font: 600 14.5px/1.4 var(--sans); letter-spacing: var(--tracking-tight); }
 .ch-req-l { color: var(--text); }
 .ch-subject, .ch-detail { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
@@ -170,9 +149,9 @@
 .fx-app .ch-below { position: absolute; left: 50%; bottom: 12px; z-index: 1; margin-left: -88px; width: 176px; min-height: 30px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-pill); box-shadow: var(--shadow-2); font-size: 12px; }
 
 /* ---------- campo de mensagem: cartão em pílula grande (texto em cima, barra embaixo com botões redondos) ---------- */
-.ch-foot { position: relative; z-index: 2; flex: none; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 760px; margin: 0 auto; padding: 4px 24px 18px; }
+.ch-foot { flex: none; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 800px; margin: 0 auto; padding: 4px 24px 16px; }
 .ch-compose { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.ch-box { display: flex; flex-direction: column; gap: 8px; padding: 14px 12px 12px 20px; border-radius: var(--r-composer); background: var(--card); box-shadow: var(--shadow-2), inset 0 0 0 1px var(--line-strong); cursor: text; transition: box-shadow var(--dur-2) ease, opacity var(--dur-2) ease; }
+.ch-box { display: flex; flex-direction: column; gap: 8px; padding: 14px 12px 12px 18px; border-radius: var(--r-composer); background: var(--card); box-shadow: var(--shadow-2), inset 0 0 0 1px var(--line-strong); cursor: text; transition: box-shadow var(--dur-2) ease, opacity var(--dur-2) ease; }
 .ch-box:focus-within { box-shadow: var(--shadow-2), inset 0 0 0 1px var(--line-control); } /* foco discreto: o contorno do cartão escurece (o cursor no campo já diz onde se está) */
 .ch-box.off { cursor: default; opacity: .7; box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); }
 :root:root .fx-app .ch-box textarea.ch-input { display: block; width: 100%; min-height: 26px; max-height: 240px; box-sizing: border-box; margin: 0; padding: 4px 4px 2px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; resize: none; color: var(--strong); font: 400 15px/24px var(--sans); }
@@ -263,7 +242,7 @@
 .fx-app .ch-file-x:hover { background: rgb(var(--tint) / .08); color: var(--strong); }
 .fx-app .ch-file-x:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 /* modo de voz no topo do chat: a Birgona ouvindo e um monte de pontos que sobe com o volume da fala e assenta no silêncio */
-.ch-voice-top { flex: none; box-sizing: border-box; width: 100%; max-width: 760px; margin: 0 auto; padding: 12px 24px 0; }
+.ch-voice-top { flex: none; box-sizing: border-box; width: 100%; max-width: 800px; margin: 0 auto; padding: 12px 24px 0; }
 .ch-voice { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 8px 6px 14px; border-radius: var(--r-pill); background: var(--card); box-shadow: var(--shadow-2), inset 0 0 0 1px var(--line-strong); color: var(--text); font-size: 12.5px; transition: box-shadow var(--dur-2) ease; }
 @starting-style { .ch-voice { opacity: 0; transform: translateY(-4px); } }
 .ch-voice { transition: box-shadow var(--dur-2) ease, opacity var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out); }
@@ -281,60 +260,42 @@
 .ch-voice-hint + .ch-voice-off { margin-left: 0; }
 .fx-app .ch-voice-off:hover { background: rgb(var(--tint) / .12); color: var(--strong); }
 .fx-app .ch-voice-off:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.ch-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 16px; padding: 0 14px; color: var(--faint); font-size: 11.5px; line-height: 1.4; }
+.ch-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; padding: 0 14px; color: var(--faint); font-size: 11.5px; line-height: 1.4; }
 .ch-meta .ch-link { min-height: 20px; color: var(--dim); font-size: 11.5px; font-weight: 400; text-decoration-color: transparent; }
 .ch-meta .ch-link:hover { color: var(--strong); text-decoration-color: currentColor; }
 
-/* ---------- começo de um workspace em modo chat (como o Grok): a Birgona e a saudação, o campo grande e, abaixo dele, as sugestões em pílulas, tudo no meio ---------- */
-.ch-start { position: relative; flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: safe center; width: 100%; padding: 40px 24px 32px; overflow-y: auto; background: var(--surface); color: var(--dim); font: 400 14px/1.55 var(--sans); }
+/* ---------- começo de um workspace em modo chat: a Birgona, a saudação e as sugestões no meio, o campo fixo embaixo ---------- */
+.ch-start { flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; width: 100%; overflow-y: auto; background: var(--surface); color: var(--dim); font: 400 14px/1.55 var(--sans); }
 .ch-start :is(h3, p) { margin: 0; overflow-wrap: anywhere; }
-.ch-start > .ch-voice-top { position: absolute; top: 0; left: 0; right: 0; z-index: 3; }
-.ch-hero { flex: none; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 760px; padding: 0 0 28px; text-align: center; }
-.ch-hero .ch-welcome { gap: 12px; padding: 0; }
-.ch-hero .birgona-welcome-title { font-size: clamp(28px, 3.8vw, 40px); letter-spacing: var(--tracking-title); text-wrap: balance; }
-.ch-hero .birgona-welcome-sub { color: var(--dim); font-size: var(--fs-lg); text-wrap: balance; }
+.ch-hero { flex: 1; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; width: 100%; max-width: 800px; margin: 0 auto; padding: 40px 24px 20px; text-align: center; }
+.ch-hero .ch-welcome { gap: 10px; padding: 0; }
+.ch-hero .birgona-welcome-title { font-size: clamp(24px, 3.4vw, 34px); text-wrap: balance; }
+.ch-hero .birgona-welcome-sub { color: var(--text); font-size: var(--fs-lg); text-wrap: balance; }
 .ch-hero .birgona-welcome-sub b { color: var(--strong); font-weight: 600; }
 .fx-app .ch-hero h3 { color: var(--strong); font: 600 24px/1.3 var(--sans); letter-spacing: var(--tracking-title); text-wrap: balance; }
-.ch-dock { flex: none; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 760px; }
-.ch-dock .ch-nochat { text-align: center; }
-.ch-below-start { flex: none; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 18px; width: 100%; max-width: 760px; padding-top: 22px; text-align: center; }
-.ch-hero-p { max-width: 520px; color: var(--faint); font-size: var(--fs-sm); text-wrap: balance; }
-.ch-ideas { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
-.fx-app .ch-idea { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; box-sizing: border-box; margin: 0; padding: 4px 16px 4px 5px; border: 0; border-radius: var(--r-pill); background: var(--card); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); color: var(--text); font: 500 13px/1.35 var(--sans); text-align: left; cursor: pointer; transition: background-color var(--dur-1) ease, color var(--dur-1) ease, box-shadow var(--dur-2) ease, transform var(--dur-2) var(--ease-out); }
+.ch-hero > p { max-width: 520px; text-wrap: balance; }
+.ch-hero-p { color: var(--dim); font-size: 13.5px; }
+.ch-ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 680px; margin-top: 20px; }
+.fx-app .ch-idea { display: flex; align-items: center; gap: 12px; min-height: 52px; box-sizing: border-box; padding: 8px 16px 8px 10px; border: 0; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); color: var(--text); font: 500 13px/1.35 var(--sans); text-align: left; cursor: pointer; transition: background-color var(--dur-1) ease, color var(--dur-1) ease, box-shadow var(--dur-2) ease, transform var(--dur-2) var(--ease-out); }
 .fx-app .ch-idea:hover:not(:disabled) { box-shadow: var(--shadow-2), inset 0 0 0 1px var(--line-strong); color: var(--strong); transform: translateY(-1px); }
 .fx-app .ch-idea:active:not(:disabled) { transform: scale(.98); }
 .fx-app .ch-idea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .fx-app .ch-idea:disabled { cursor: default; opacity: .55; }
-.ch-idea-ico { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--raise2); color: var(--strong); }
+.ch-idea-ico { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--raise2); color: var(--strong); }
+.ch-dock { position: sticky; bottom: 0; flex: none; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 800px; margin: 0 auto; padding: 8px 24px 16px; background: var(--surface); }
 :root:root .fx-app .ch-start textarea.ch-input { min-height: 52px; }
-
-/* ---------- a escolha Chat | Terminal (ViewChoice e a tela inicial): a Birgona, um título grande e dois cartões brancos de mesmo peso; a estrutura mora em workspace-menu.css ---------- */
-.fx-app .vc { gap: 10px; padding: 40px 24px; }
-.vc-fig { margin-bottom: 8px; color: var(--strong); }
-.fx-app .vc h2 { font: 600 clamp(24px, 3vw, 32px)/1.25 var(--sans); letter-spacing: var(--tracking-title); }
-.fx-app .vc-lead { color: var(--dim); font-size: var(--fs-md); }
-.fx-app .vc-cards { gap: 24px; margin: 30px 0 14px; }
-.fx-app .vc-card { gap: 14px; padding: 12px 12px 20px; border-radius: 20px; background: var(--card); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); transition: background-color var(--dur-2) ease, box-shadow var(--dur-2) ease, transform var(--dur-2) var(--ease-out); }
-.fx-app .vc-card:hover:not(:disabled) { background: var(--card); box-shadow: var(--shadow-2), inset 0 0 0 1px var(--line-strong); transform: translateY(-2px); }
-.fx-app .vc-card:active:not(:disabled) { transform: scale(.99); }
-.fx-app .vc-card .vc-art { border-radius: 12px; }
-.fx-app .vc-t { padding: 4px 10px 0; } .fx-app .vc-dd { padding: 0 10px; } .fx-app .vc-go { margin: 4px 10px 0; }
-.fx-app .vc-foot { color: var(--faint); }
 
 /* ---------- painel estreito ---------- */
 @media (max-width: 560px) {
   .ch-col { padding: 24px 16px 20px; }
-  .ch-foot, .ch-voice-top { padding-left: 12px; padding-right: 12px; }
-  .ch-start { padding: 28px 14px 20px; }
-  .ch-head { padding-left: 14px; }
-  .ch-head-m { display: none; } /* o modelo continua no botão da IA, no campo */
+  .ch-foot, .ch-dock, .ch-voice-top { padding-left: 12px; padding-right: 12px; }
   .ch-user { max-width: 94%; }
   .ch-kbd { display: none; } /* só a dica de teclado some; o acesso total continua visível no botão de permissões, ao lado da IA */
   .ch-voice-hint { display: none; }
-  .ch-idea-ico { width: 24px; height: 24px; }
+  .ch-ideas { grid-template-columns: minmax(0, 1fr); }
   :root:root .fx-app .ch-box textarea.ch-input { font-size: 16px; } /* abaixo de 16px o celular amplia a página ao focar */
 }
 
 /* ---------- movimento reduzido: nada aqui anima nem desliza (entradas, menus, pontos da voz, glifos e Birgona) ---------- */
-@media (prefers-reduced-motion: reduce) { .ch *, .ch-start *, .vc-card { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
-html[data-motion="reduced"] :is(:is(.ch, .ch-start) *, .vc-card) { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) { .ch *, .ch-start * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+html[data-motion="reduced"] :is(.ch, .ch-start) * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

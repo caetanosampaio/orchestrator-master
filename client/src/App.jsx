@@ -170,14 +170,13 @@ function ForgeApp() {
   const start = !showSetup && !showPrepare && ui.status.state !== 'loading' && needsStart(prefs); // tela inicial (Chat ou Terminal): o resto fica inerte por trás (foco e leitor de tela)
   const missions = view === 'missions'; // Missões tem a própria barra lateral (lista de missões + "Voltar ao Cockpit"), também como gaveta nas telas estreitas
   const showSide = !settings && !missions && !narrow && !sideHidden;
-  const showRail = !settings && !missions && !narrow && sideHidden; // recolhida = trilho de ícones (a mesma barra, estreita): o botão do topo dela a expande
-  const menu = narrow ? () => setNavOpen(true) : null; // telas estreitas: gaveta
+  const menu = narrow ? () => setNavOpen(true) : sideHidden ? toggleSide : null; // telas estreitas: gaveta; barra recolhida: reabre
   return (
-    <div className={`oc-app fx-app${desktop ? ' is-desktop' : ''}${settings ? ' in-settings' : ''}${showRail ? ' side-rail' : ''}`} data-view={view}>
+    <div className={`oc-app fx-app${desktop ? ' is-desktop' : ''}${settings ? ' in-settings' : ''}`}>
       <button type="button" className="skip" onClick={() => document.getElementById('main')?.focus()}>Pular para o conteúdo</button>
       {settings && <DesktopTitleBar />}
       <div className="fx-body" inert={start ? '' : undefined}>
-        {(showSide || showRail) && <Sidebar {...side} rail={showRail} onCollapse={toggleSide} />}
+        {showSide && <Sidebar {...side} onCollapse={toggleSide} />}
         {narrow && navOpen && !settings && !missions && <><div className="oc-scrim fx-scrim" onClick={closeNav} aria-hidden="true" /><Sidebar modal onClose={closeNav} {...side} /></>}
         <div className="fx-main">
           {menu && view !== 'cockpit' && !settings && !missions && <button type="button" ref={menuRef} className="fx-ibtn fx-reopen" onClick={menu} aria-label={narrow ? 'Abrir a navegação' : 'Mostrar a barra lateral'} title={narrow ? 'Navegação' : 'Mostrar a barra lateral'}><Icon name={narrow ? 'menu' : 'panel'} size={15} /></button>}
@@ -191,7 +190,7 @@ function ForgeApp() {
           <main id="main" tabIndex={-1} className="oc-content fx-content">
             {/* O Cockpit fica SEMPRE montado (só escondido nas outras páginas): os terminais não são recriados ao voltar, então rolagem e texto digitado se mantêm.
                 Escondido, o contêiner mede 0 e o terminal não se reajusta (TerminalGrid só ajusta acima de 40px): nenhum redimensionamento vai ao servidor. */}
-            <div className="oc-view fx-view" hidden={view !== 'cockpit'}><Cockpit stream={termStream} hiddenIds={flowTermIds} flows={flowsData.flows} liveHint={liveHint} liveVisible={view === 'cockpit'} onOpenWorkspaces={openWorkspaces} onOpenSettings={openSettings} onOpenSessions={openSessions} liveOpen={liveOpen} onToggleLive={toggleLive} narrow={narrow} onMenu={menu} menuIcon="menu" focusRequest={focusReq} onFocusHandled={() => setFocusReq(null)} request={cockpitReq} onRequestHandled={() => setCockpitReq(null)} onWorkspaceMenu={onWorkspaceMenu} onWorkspaceDialog={onWorkspaceDialog} /></div>
+            <div className="oc-view fx-view" hidden={view !== 'cockpit'}><Cockpit stream={termStream} hiddenIds={flowTermIds} flows={flowsData.flows} liveHint={liveHint} liveVisible={view === 'cockpit'} onOpenWorkspaces={openWorkspaces} onOpenSettings={openSettings} onOpenSessions={openSessions} liveOpen={liveOpen} onToggleLive={toggleLive} narrow={narrow || sideHidden} onMenu={menu} menuIcon={narrow ? 'menu' : 'panel'} focusRequest={focusReq} onFocusHandled={() => setFocusReq(null)} request={cockpitReq} onRequestHandled={() => setCockpitReq(null)} onWorkspaceMenu={onWorkspaceMenu} onWorkspaceDialog={onWorkspaceDialog} /></div>
             {view === 'home' && <div className="fx-view fx-page"><AsciiBackdrop className="fx-ascii-bg" scene="forge" themeOnly="ascii" cx={0.8} h={4.6} /><Home onOpenWorkspaces={openWorkspaces} onOpenWorkspace={openCockpit} /></div>}
             {view === 'missions' && <div className="fx-view fx-page"><AsciiBackdrop className="fx-ascii-bg" scene="sword" themeOnly="ascii" cx={0.8} cy={0.73} h={2.8} smoke={0.08} /><Missions onOpenCockpit={openCockpit} data={flowsData} stream={termStream} onBack={backToCockpit} backLabel={cockpitFrom.current === 'cockpit' ? 'Terminais' : 'Início'} narrow={narrow}
               side={{ onView: goView, onOpenSessions: openSessions, onOpenSettings: openSettings, onOpenWorkspaces: openWorkspaces, desktop }} /></div>}

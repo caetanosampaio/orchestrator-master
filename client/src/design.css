@@ -20,105 +20,52 @@ code, kbd, pre, samp, .mono { font-family: var(--mono); letter-spacing: 0; }
 ::-webkit-scrollbar-thumb:hover { background-color: rgb(var(--tint) / .32); }
 ::-webkit-scrollbar-corner { background: transparent; }
 
-/* ======================================================================= 2. casca: chassi tonal + folha de conteúdo flutuante
-   O chassi (--side) é o fundo do app; a folha (--surface) flutua sobre ele com cantos de 22px, sombra suave e um respiro de 10px.
-   A barra lateral não tem caixa nem borda: ela é o próprio chassi. */
-.fx-app { --sheet-gap: 10px; --sheet-r: 22px; background: var(--side); color: var(--text); font-family: var(--sans); }
-.fx-app .fx-body { gap: 0; }
-.fx-app .fx-main { margin: var(--sheet-gap) var(--sheet-gap) 0 var(--sheet-gap); border-radius: var(--sheet-r); background: var(--surface); box-shadow: var(--shadow-2), 0 0 0 1px var(--line); overflow: hidden; isolation: isolate; }
+/* ======================================================================= 2. casca: chassi + folha de conteúdo flutuante */
+.fx-app { background: var(--side); color: var(--text); font-family: var(--sans); }
+.fx-app .fx-main { margin: 8px 8px 0 8px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); overflow: hidden; isolation: isolate; }
 .fx-app .fx-side:not(.modal) + .fx-main { margin-left: 0; }
 .fx-app.in-settings .fx-main { background: var(--surface); }
-.fx-app .banner { margin: 12px 16px 0; border-radius: var(--r-4); }
-.fx-app .fx-reopen { top: 14px; left: 14px; border-radius: var(--r-pill); background: var(--raise); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }
+.fx-app .banner { margin: 10px 12px 0; border-radius: var(--r-3); }
+.fx-app .fx-reopen { top: 12px; left: 12px; }
 .fx-app .fx-scrim { background: rgb(var(--shadow-c) / .32); backdrop-filter: blur(3px); }
 .skip { border-radius: var(--r-pill); box-shadow: var(--shadow-2); }
 
-/* ======================================================================= 3. barra lateral (Orca/Maestri): seletor no topo, navegação em pílula, workspaces em lista limpa, conta no rodapé */
-.fx-app .fx-side:not(.modal) { width: var(--w-side); border-right: 0; padding: 0 12px; background: var(--side); overflow: hidden; transition: width var(--dur-3) var(--ease-out), padding var(--dur-3) var(--ease-out); }
-.fx-app .fx-side.modal { background: var(--side); border-radius: 0 var(--sheet-r) var(--sheet-r) 0; box-shadow: var(--shadow-3); }
-.fx-app .fx-side > * { min-width: 0; }
-
-/* topo: o seletor (Birgona + "Forge" + workspace aberto + chevron) e o recolher */
-.fx-app .fx-side-top { height: auto; min-height: 60px; gap: 4px; padding: 10px 0 8px; justify-content: flex-end; }
-.fx-app .fx-side-top.desktop { padding-left: 72px; }
-.fx-app .fx-side-top.desktop .fx-org { -webkit-app-region: no-drag; }
-
-/* busca: pílula baixa e discreta */
-.fx-app .fx-search { height: 34px; margin: 2px 0 14px; padding: 0 10px 0 12px; border-radius: var(--r-pill); background: rgb(var(--tint) / .05); border: 1px solid transparent; color: var(--dim); }
+/* ======================================================================= 3. barra lateral */
+.fx-app .fx-side { border-right: 0; padding: 0 10px; background: var(--side); }
+.fx-app .fx-side.modal { background: var(--side); border-radius: 0 var(--r-card) var(--r-card) 0; box-shadow: var(--shadow-3); }
+.fx-app .fx-side-top { height: 52px; padding: 0 4px 0 8px; }
+.fx-app .fx-brand { gap: 9px; font: 650 15px var(--sans); letter-spacing: var(--tracking-title); color: var(--strong); }
+.fx-app .fx-brand-mark { width: 24px; height: 24px; }
+/* busca: campo em pílula */
+.fx-app .fx-search { height: 36px; margin: 0 0 10px; padding: 0 10px 0 12px; border-radius: var(--r-pill); background: rgb(var(--tint) / .055); border: 1px solid transparent; color: var(--dim); }
 .fx-app .fx-search:hover { background: rgb(var(--tint) / .075); }
 .fx-app .fx-search:focus-within { background: var(--field); border-color: var(--line-strong); box-shadow: var(--shadow-1); color: var(--text); }
-.fx-app .fx-search input { font: 450 13px var(--sans); }
-.fx-app .fx-search kbd { border: 0; background: transparent; box-shadow: none; color: var(--faint); padding: 0 2px; }
-
-/* navegação: ícone linear + rótulo; o ativo é uma pílula elevada (branca no claro) */
-.fx-app .fx-nav { gap: 2px; padding-bottom: 6px; }
-.fx-app .fx-nav-i { height: 36px; padding: 0 12px; gap: 12px; border-radius: var(--r-pill); color: var(--text); font: 500 13.5px var(--sans); letter-spacing: var(--tracking-tight); transition: var(--t-color), transform var(--dur-1) var(--ease-out); }
+.fx-app .fx-search input { font: 450 13.5px var(--sans); }
+.fx-app .fx-search kbd { border: 0; background: rgb(var(--tint) / .07); border-radius: 6px; color: var(--dim); }
+/* navegação: item ativo em pílula elevada (branca no claro), hover em pílula translúcida */
+.fx-app .fx-nav { gap: 2px; padding-bottom: 12px; }
+.fx-app .fx-nav-i { height: 36px; padding: 0 12px; gap: 11px; border-radius: var(--r-pill); color: var(--text); font: 500 13.5px var(--sans); letter-spacing: var(--tracking-tight); transition: var(--t-color), transform var(--dur-1) var(--ease-out); }
 .fx-app .fx-nav-i:hover { background: rgb(var(--tint) / .06); color: var(--strong); }
 .fx-app .fx-nav-i:active { transform: scale(.985); }
-.fx-app .fx-nav-i.on { background: var(--raise); color: var(--strong); font-weight: 580; box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }
+.fx-app .fx-nav-i.on { background: var(--raise); color: var(--strong); font-weight: 560; box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }
 .fx-app .fx-nav-ico { width: 18px; color: var(--dim); }
 .fx-app .fx-nav-run { font: 600 11.5px var(--sans); }
-
-/* seção "Workspaces": cabeçalho discreto com contagem e "+" */
-.fx-app .fx-sec-h { height: 34px; margin-top: 10px; padding: 0 2px 0 12px; color: var(--faint); font: 550 12px var(--sans); letter-spacing: 0; }
-.fx-app .fx-sec-h .fx-n { color: var(--faint); font-weight: 450; font-variant-numeric: tabular-nums; }
-.fx-app .fx-sec-h .fx-ibtn { opacity: .75; }
-.fx-app .fx-sec-h:hover .fx-ibtn, .fx-app .fx-sec-h .fx-ibtn:focus-visible { opacity: 1; }
-.fx-app .fx-wslist { margin: 0 -4px; padding: 2px 4px 12px; }
-.fx-app .fx-wslist > ul { gap: 2px; }
-/* cada workspace: uma linha limpa (sem caixa); o aberto ganha a pílula elevada; o "+" e o "…" só aparecem no hover/foco */
-.fx-app .fx-ws { border: 0; border-radius: 16px; padding: 2px 0; transition: background-color var(--dur-2) ease, box-shadow var(--dur-2) ease; }
-.fx-app .fx-ws:hover { background: rgb(var(--tint) / .035); }
-.fx-app .fx-ws.on { background: var(--raise); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); padding-bottom: 6px; }
-.fx-app .fx-ws-row { position: relative; }
-.fx-app .fx-ws-head { height: 34px; padding: 0 8px 0 8px; gap: 10px; border-radius: 12px; font: 520 13.5px var(--sans); letter-spacing: var(--tracking-tight); }
-.fx-app .fx-ws.on .fx-ws-head { font-weight: 590; }
-.fx-app .fx-ws-ini { position: relative; flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: rgb(var(--tint) / .07); color: var(--text); font: 650 11.5px/1 var(--sans); }
-.fx-app .fx-ws.on .fx-ws-ini { background: var(--bone); color: var(--ink); }
-/* o estado do workspace vira um selo discreto no canto da inicial */
-.fx-app .fx-ws-ini > * { position: absolute; right: -4px; bottom: -4px; padding: 1px; border-radius: 50%; background: var(--side); box-shadow: 0 0 0 1px var(--line); transform: scale(.82); }
-.fx-app .fx-ws.on .fx-ws-ini > * { background: var(--raise); }
-.fx-app .fx-ws-head.tone-idle .fx-ws-ini > * { opacity: 0; }
-.fx-app .fx-ws-acts { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: inline-flex; gap: 0; padding-left: 10px; opacity: 0; pointer-events: none; transition: opacity var(--dur-1) ease; background: linear-gradient(to right, transparent, var(--side) 10px); }
-.fx-app .fx-ws.on .fx-ws-acts { background: linear-gradient(to right, transparent, var(--raise) 10px); }
-.fx-app .fx-ws:is(:hover, :focus-within, .menu) .fx-ws-acts { opacity: 1; pointer-events: auto; }
+/* seção "Workspaces" e lista */
+.fx-app .fx-sec-h { height: 32px; padding: 10px 4px 2px 12px; color: var(--dim); font: 600 12.5px var(--sans); letter-spacing: 0; }
+.fx-app .fx-sec-h .fx-n { color: var(--faint); }
+.fx-app .fx-wslist > ul { gap: 3px; }
+.fx-app .fx-ws { border: 0; border-radius: 14px; padding: 3px 0 5px; transition: background-color var(--dur-2) ease, box-shadow var(--dur-2) ease; }
+.fx-app .fx-ws:hover { background: rgb(var(--tint) / .04); }
+.fx-app .fx-ws.on { background: var(--raise); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }
+.fx-app .fx-ws-head { height: 30px; padding: 0 6px 0 11px; border-radius: 10px; font: 560 13.5px var(--sans); letter-spacing: var(--tracking-tight); }
 .fx-app .fx-ws-input { height: 26px; border-radius: 8px; border-color: var(--line-control); background: var(--field); font: 500 13px var(--sans); }
 .fx-app .fx-ws-input:focus { border-color: var(--focus); box-shadow: var(--glow-sm); }
-/* a pasta só no workspace aberto (ela segue na dica de todos) */
-.fx-app .fx-ws-sub { padding-left: 42px; margin-top: -4px; font: 400 11px var(--mono); color: var(--faint); }
-.fx-app .fx-ws:not(.on) .fx-ws-sub { display: none; }
-.fx-app .fx-terms { padding: 2px 6px 0 26px; gap: 1px; margin-top: 4px; }
-.fx-app .fx-term { height: 28px; padding: 0 8px; gap: 8px; border-radius: var(--r-pill); font: 450 12.5px var(--sans); }
+.fx-app .fx-ws-sub { padding-left: 32px; font: 400 11.5px var(--mono); color: var(--faint); }
+.fx-app .fx-terms { padding: 0 6px 0 20px; gap: 2px; }
+.fx-app .fx-term { height: 26px; padding: 0 8px; border-radius: var(--r-pill); font: 450 12.5px var(--sans); }
 .fx-app .fx-term:hover { background: rgb(var(--tint) / .06); }
-.fx-app .fx-empty-side { color: var(--dim); padding: 12px; }
-
-/* o ferreiro e o rodapé (conta + atalhos) */
-.fx-app .fx-smith-wrap { margin: 0 -12px; }
-.fx-app .fx-smith { border-top: 0; background: transparent; }
-.fx-app .fx-side-foot { height: 56px; gap: 2px; border-top: 0; margin: 0; padding: 0 0 6px; }
-.fx-app .fx-acct { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 5px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text); font: 520 13px var(--sans); text-align: left; cursor: pointer; transition: var(--t-color); }
-.fx-app .fx-acct:hover { background: rgb(var(--tint) / .06); color: var(--strong); }
-.fx-app .fx-acct-av { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--raise); color: var(--strong); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); font: 650 12px/1 var(--sans); }
-.fx-app .fx-acct-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* recolhida: trilho de ícones (a mesma barra, estreita). Rótulos somem; tudo continua com nome acessível e dica. */
-.fx-app .fx-side.rail { width: 68px; padding: 0 10px; }
-.fx-app .fx-side.rail .fx-side-top { flex-direction: column; align-items: center; gap: 6px; padding-top: 12px; }
-.fx-app .fx-side.rail .fx-side-top.desktop { padding-left: 0; padding-top: 36px; }
-.fx-app .fx-side.rail :is(.fx-org-sub, .fx-nav-l, .fx-nav-run b, .fx-sec-h > span, .fx-ws-name, .fx-ws-acts, .fx-ws-sub, .fx-terms, .fx-chip, .fx-new, .fx-acct-n, .fx-search kbd, .fx-search input, .fx-smith-wrap, .fx-empty-side p) { display: none; }
-.fx-app .fx-side.rail .fx-search { width: 48px; justify-content: center; padding: 0; cursor: pointer; }
-.fx-app .fx-side.rail .fx-nav-i { position: relative; justify-content: center; padding: 0; }
-.fx-app .fx-side.rail .fx-nav-run { position: absolute; top: 2px; right: 4px; }
-.fx-app .fx-side.rail .fx-sec-h { justify-content: center; padding: 0; margin-top: 8px; border-top: 1px solid var(--line); height: 40px; }
-.fx-app .fx-side.rail .fx-ws, .fx-app .fx-side.rail .fx-ws.on { padding: 2px 0; }
-.fx-app .fx-side.rail .fx-ws-head { justify-content: center; padding: 0; }
-.fx-app .fx-side.rail .fx-ws-ini { width: 30px; height: 30px; border-radius: 10px; font-size: 12.5px; }
-.fx-app .fx-side.rail .fx-empty-side { padding: 8px 0; text-align: center; }
-.fx-app .fx-side.rail .fx-empty-side .fx-link { font-size: 0; }
-.fx-app .fx-side.rail .fx-empty-side .fx-link::before { content: '+'; font: 600 16px var(--sans); }
-.fx-app .fx-side.rail .fx-side-foot { flex-direction: column; height: auto; gap: 4px; padding: 8px 0 12px; }
-.fx-app .fx-side.rail .fx-acct { flex: none; width: 40px; padding: 0 5px; }
-.fx-app .fx-side:not(.fl-side) .fx-side-foot .fx-ibtn[aria-label^="Sessões"] { display: none; } /* Sessões já está na navegação acima: o rodapé fica com a conta e três atalhos */
+.fx-app .fx-empty-side { color: var(--dim); }
+.fx-app .fx-side-foot { height: 48px; gap: 2px; border-top: 1px solid var(--line); margin: 0 -10px; padding: 0 10px; }
 
 /* ======================================================================= 4. botões de ícone, chips de contagem e atalhos */
 .fx-app .fx-ibtn { width: 30px; height: 30px; border-radius: 10px; color: var(--dim); }
@@ -154,16 +101,11 @@ code, kbd, pre, samp, .mono { font-family: var(--mono); letter-spacing: 0; }
 .fx-app .fx-drop span { border-radius: var(--r-pill); background: var(--raise); }
 .fx-app .fx-live { background: var(--panel); }
 
-/* ======================================================================= 6. barra de status: mínima, sem fundo próprio (é o chassi), texto em tom suave */
-.fx-app .fx-sb { height: 32px; padding: 0 calc(var(--sheet-gap) + 4px); gap: 6px; background: transparent; border-top: 0; color: var(--faint); font: 500 11.5px var(--sans); }
-.fx-app .fx-sb-g { gap: 2px; }
-.fx-app .fx-sb-i, .fx-app .fx-sb-status .ss-btn { height: 24px; padding: 0 9px; border-radius: var(--r-pill); color: var(--dim); }
-.fx-app .fx-sb-i.dim { color: var(--faint); }
-.fx-app .fx-sb-i.err { color: var(--danger-text); background: var(--err-bg); }
-.fx-app button.fx-sb-i:hover, .fx-app .fx-sb-status .ss-btn:hover, .fx-app .fx-sb-btn.on { background: rgb(var(--tint) / .07); color: var(--strong); }
-.fx-app .fx-sb-btn.on { background: var(--raise); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }
-.fx-app .fx-sb-bar { width: 36px; height: 4px; border-radius: 99px; background: rgb(var(--tint) / .1); }
-.fx-app .fx-sb-dot { width: 6px; height: 6px; }
+/* ======================================================================= 6. barra de status */
+.fx-app .fx-sb { height: 30px; padding: 0 10px; gap: 4px; background: var(--side); border-top: 0; color: var(--dim); font: 500 11.5px var(--sans); }
+.fx-app .fx-sb-i, .fx-app .fx-sb-status .ss-btn { height: 22px; padding: 0 8px; border-radius: var(--r-pill); }
+.fx-app button.fx-sb-i:hover, .fx-app .fx-sb-btn.on { background: rgb(var(--tint) / .07); color: var(--strong); }
+.fx-app .fx-sb-bar { height: 5px; border-radius: 99px; background: rgb(var(--tint) / .1); }
 
 /* ======================================================================= 7. primitivos
    .btn (padrão = secundário) + .primary | .secondary | .quiet (.ghost) | .danger | .circular | .sm
@@ -250,11 +192,9 @@ code, kbd, pre, samp, .mono { font-family: var(--mono); letter-spacing: 0; }
 @keyframes dz-toast { from { opacity: 0; transform: translate(-50%, 12px) scale(.96); } }
 
 /* ======================================================================= 9. movimento reduzido: nada anima, nada sobe */
-html[data-motion="reduced"] :is(.fx-side, .fx-org, .fx-acct, .fx-ws-acts, .fx-ws) { transition: none !important; }
 html[data-motion="reduced"] :is(.menu, .fx-add-menu, .ss-panel, .lm-pop, .mpo-panel, .oc-modal, .oc-dialog, .dialog, .toast, .fx-page, .set-page, .thm, .card, .fx-nav-i, .btn) { animation: none !important; transition: none !important; }
 html[data-motion="reduced"] :is(.card.interactive, .thm):hover { transform: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  :is(.fx-side, .fx-org, .fx-acct, .fx-ws-acts, .fx-ws) { transition: none !important; }
   :is(.menu, .fx-add-menu, .ss-panel, .lm-pop, .mpo-panel, .oc-modal, .oc-dialog, .dialog, .toast, .fx-page, .set-page, .thm, .card, .fx-nav-i, .btn) { animation: none !important; transition: none !important; }
   :is(.card.interactive, .thm):hover { transform: none !important; }
 }
@@ -262,12 +202,4 @@ html[data-motion="reduced"] :is(.card.interactive, .thm):hover { transform: none
 /* ======================================================================= 10. tema ASCII: o caráter de terminal (mono e cantos retos), legível */
 :root[data-theme="ascii"] { --sans: var(--mono); --r-1: 0; --r-2: 2px; --r-3: 3px; --r-4: 4px; --r-card: 4px; --r-pop: 4px; --r-pill: 4px; --r-composer: 6px; --tracking-tight: 0; --tracking-title: 0; }
 :root[data-theme="ascii"] .fx-app .fx-main { border-radius: 4px; }
-:root[data-theme="ascii"] .fx-app :is(.fx-org .fx-brand-mark, .fx-ws-ini, .fx-acct-av) { border-radius: 2px; }
 :root[data-theme="ascii"] .fx-app :is(.fx-nav-i.on, .fx-ws.on) { box-shadow: inset 0 0 0 1px var(--bone); }
-
-/* ======================================================================= 11. telas estreitas: a folha encosta nas bordas (a barra vira gaveta) */
-@media (max-width: 900px) {
-  .fx-app { --sheet-gap: 6px; --sheet-r: 16px; }
-  .fx-app .fx-sb { padding: 0 8px; }
-  .fx-app .fx-side.modal { padding: 0 12px; }
-}
