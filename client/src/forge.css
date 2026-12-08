@@ -797,7 +797,10 @@ html[data-motion="reduced"] .fx-app .set-page *, html[data-motion="reduced"] .fx
 :root[data-theme="ascii"] .fx-app .fx-sidebar, :root[data-theme="ascii"] .fx-app .fx-side { border-right: 1px dashed var(--line-control); }
 :root[data-theme="ascii"] .fx-app :focus-visible { outline: 1px solid var(--strong); outline-offset: 2px; }
 /* páginas com a arte ao fundo (Home, Missões) */
-.fx-ascii-bg { opacity: .3; z-index: 0; }
+.fx-ascii-bg { opacity: .55; z-index: 0; }
 :root[data-theme="ascii"] .fx-page { position: relative; background: transparent; }
 :root[data-theme="ascii"] .fx-page > :not(.ascii-bg) { position: relative; z-index: 1; }
 :root[data-theme="ascii"] .fx-page .ascii-bg { position: absolute; }
+/* arte fixa no pé da barra lateral: aparece em qualquer tela (cockpit, Home, Missões) enquanto o tema ASCII estiver ativo */
+.fx-side .fx-side-art { position: relative; inset: auto; flex: none; height: 200px; margin: 0 -8px; border-top: 1px dashed var(--line-control); opacity: .95; }
+.fx-side .fx-side-art .ascii-bg-pre { color: var(--text); }

@@ -16,6 +16,7 @@ import { useLevelUp } from './SmithLevelUp.jsx';
 import { useSmith, smithActions } from '../use-smith.js';
 import { shownIndex, STAGES } from '../smith.js';
 import '../smith.css';
+import { AsciiBackdrop } from './AsciiScene.jsx';
 
 const BRAND = logoSvg({ variant: 'mark', ink: 'currentColor', stroke: 3 }); // SVG fixo gerado do código (nenhum dado externo entra nele)
 
@@ -234,6 +235,7 @@ export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOp
           : <ul>{shown.map((e) => <EnvCard key={e.id} env={e} terms={termsOf.get(e.id) ?? []} now={now} menuOpen={menuId === e.id} onPick={pick} onMenu={onWorkspaceMenu} onOpenTerm={openTerm} />)}</ul>}
       </nav>
 
+      <AsciiBackdrop className="fx-side-art" scene="forge" themeOnly="ascii" cx={0.5} h={3.3} smoke={0} />
       <SideSmith onOpen={() => onOpenSettings?.('ferreiro')} workspaces={workspaces} />
       <div className="fx-side-foot">
         <button type="button" className={`fx-ibtn${view === 'settings' ? ' on' : ''}`} onClick={() => onOpenSettings?.()} aria-label="Configurações" title="Configurações"><Icon name="gear" size={15} /></button>

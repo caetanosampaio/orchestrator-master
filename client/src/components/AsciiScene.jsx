@@ -22,7 +22,7 @@ function useThemeIs(only) {
  * Para com a aba oculta e com "Animações reduzidas". Decorativo: fora da árvore de acessibilidade.
  * `cx`/`cy`: centro da cena (fração da tela); `h`: altura do mundo visível (menor = objeto maior); `broken`: espada quebrada.
  */
-export function AsciiBackdrop({ className = '', cx = 0.3, cy = 0.5, h = 3.8, broken = false, fps = 12, scene = 'forge', themeOnly = '' }) {
+export function AsciiBackdrop({ className = '', cx = 0.3, cy = 0.5, h = 3.8, broken = false, fps = 12, scene = 'forge', themeOnly = '', smoke = 0.35 }) {
   const box = useRef(null), pre = useRef(null), on = useThemeIs(themeOnly);
   useEffect(() => {
     if (!on) return undefined;
@@ -36,14 +36,14 @@ export function AsciiBackdrop({ className = '', cx = 0.3, cy = 0.5, h = 3.8, bro
       const cw = probe.getBoundingClientRect().width / 20 || fs * 0.6; p.removeChild(probe);
       const lh = fs * 1.15; cols = Math.max(20, Math.floor(w / cw)); rows = Math.max(10, Math.floor(hgt / lh)); aspect = lh / cw;
     };
-    const draw = (t) => { if (cols) p.textContent = renderFrame(cols, rows, { t, aspect, cx, cy, h, broken, scene }); };
+    const draw = (t) => { if (cols) p.textContent = renderFrame(cols, rows, { t, aspect, cx, cy, h, broken, scene, smoke }); };
     const t0 = performance.now();
     const loop = () => { if (dead) return; if (!document.hidden) draw((performance.now() - t0) / 1000); timer = setTimeout(() => { raf = requestAnimationFrame(loop); }, 1000 / fps); };
     const start = () => { clearTimeout(timer); cancelAnimationFrame(raf); measure(); if (reducedNow()) draw(STILL_T); else loop(); };
     start();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(start) : null; ro?.observe(el);
     return () => { dead = true; clearTimeout(timer); cancelAnimationFrame(raf); ro?.disconnect(); };
-  }, [cx, cy, h, broken, fps, scene, on]);
+  }, [cx, cy, h, broken, fps, scene, on, smoke]);
   if (!on) return null;
   return <div ref={box} className={`ascii-bg ${className}`.trim()} aria-hidden="true"><pre ref={pre} className="ascii-bg-pre" /></div>;
 }
