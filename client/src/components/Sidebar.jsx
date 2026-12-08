@@ -9,7 +9,6 @@ import StatusGlyph from './StatusGlyph.jsx';
 import { elapsed, shortPath } from '../forge-shell.js';
 import { flowsActivity } from '../flows-view.js';
 import { withoutFlowTerminals } from '../flow-terminals.js';
-import { logoSvg } from '../forge-logo.mjs';
 import SmithSprite from './SmithSprite.jsx';
 import SmithPanel from './SmithPanel.jsx';
 import { useLevelUp } from './SmithLevelUp.jsx';
@@ -18,7 +17,6 @@ import { shownIndex, STAGES } from '../smith.js';
 import '../smith.css';
 import { AsciiBackdrop } from './AsciiScene.jsx';
 
-const BRAND = logoSvg({ variant: 'mark', ink: 'currentColor', stroke: 3 }); // SVG fixo gerado do código (nenhum dado externo entra nele)
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const TONE_LABEL = { idle: 'sem atividade', work: 'executando', wait: 'aguardando você', done: 'concluído', err: 'com falha', cancel: 'cancelada' };
@@ -213,7 +211,6 @@ export default function Sidebar({ rail = false, modal = false, onClose, onOpenWo
       <div className={`fx-side-top${desktop ? ' desktop' : ''}`}>
         {/* seletor do topo: a marca + o workspace aberto; abre a janela de workspaces (abrir, trocar ou adicionar) */}
         <button type="button" className="fx-org" onClick={onOpenWorkspaces} aria-label={`Forge${activeName ? `, workspace aberto: ${activeName}` : ''}. Abrir, trocar ou adicionar workspace`} title={activeName ? `${activeName}: trocar ou adicionar workspace` : 'Abrir ou adicionar workspace'}>
-          <span className="fx-brand"><span className="fx-brand-mark" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BRAND }} />Forge</span>
           <span className="fx-org-sub">{activeName ?? 'Nenhum workspace aberto'}</span>
           <span className="fx-org-chev" aria-hidden="true"><Icon name="chevronsUpDown" size={14} /></span>
         </button>

@@ -57,7 +57,7 @@ test('página: cada seção da navegação tem um componente, a busca e o cartã
 
 test('barra lateral no formato do Orca: marca Forge no topo (com recolher), busca ⌘K, navegação, workspaces em cartões e, no rodapé, Configurações, Arquivos e Sessões; o terminal leva a logo do agente', () => {
   const sb = src('components/Sidebar.jsx'), grid = src('components/TerminalGrid.jsx'), app = src('App.jsx');
-  assert.match(sb, /className="fx-brand"><span className="fx-brand-mark" aria-hidden="true" dangerouslySetInnerHTML=\{\{ __html: BRAND \}\} \/>Forge</, 'a marca mora no topo da barra lateral'); assert.match(sb, /aria-label="Recolher a barra lateral"/); assert.match(app, /onCollapse=\{toggleSide\}/);
+  assert.ok(!/fx-brand/.test(sb), 'sem logo nem nome Forge no topo da barra lateral: só o seletor do workspace'); assert.match(sb, /aria-label="Recolher a barra lateral"/); assert.match(app, /onCollapse=\{toggleSide\}/);
   assert.match(sb, /placeholder="Buscar"/); assert.match(sb, /e\.metaKey \|\| e\.ctrlKey/, '⌘K / Ctrl+K foca a busca'); assert.match(sb, /onPick=\{pick\}/, 'abrir workspace continua como antes');
   assert.ok(!/MascotLogo|ForgeMascot|PixelMascot/.test(sb), 'sem mascote na barra lateral (eles moram nas Configurações)');
   assert.ok(sb.indexOf('<nav className="fx-wslist"') < sb.indexOf('className="fx-side-foot"'), 'o rodapé vem depois dos workspaces');
