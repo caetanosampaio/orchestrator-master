@@ -17,7 +17,6 @@ import { useSmith, smithActions } from '../use-smith.js';
 import { shownIndex, STAGES } from '../smith.js';
 import '../smith.css';
 import { AsciiBackdrop } from './AsciiScene.jsx';
-import { useAuth } from '../auth-view.js';
 
 const BRAND = logoSvg({ variant: 'mark', ink: 'currentColor', stroke: 3 }); // SVG fixo gerado do código (nenhum dado externo entra nele)
 
@@ -151,8 +150,6 @@ export default function Sidebar({ rail = false, modal = false, onClose, onOpenWo
   const box = useRef(null), searchRef = useRef(null), railRef = useRef(rail);
   railRef.current = rail;
   const onCollapseRef = useRef(onCollapse); onCollapseRef.current = onCollapse;
-  const user = useAuth()?.user ?? null;
-  const who = user?.name || user?.email || 'Sua conta';
   const [query, setQuery] = useState('');
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
@@ -257,11 +254,6 @@ export default function Sidebar({ rail = false, modal = false, onClose, onOpenWo
 
       <SideSmith onOpen={() => onOpenSettings?.('ferreiro')} workspaces={workspaces} />
       <div className="fx-side-foot">
-        <button type="button" className="fx-acct" onClick={() => onOpenSettings?.('perfil')} aria-label={`Sua conta: ${who}. Abrir o perfil`} title={user?.email ? `${who}
-${user.email}` : who}>
-          <span className="fx-acct-av" aria-hidden="true">{initial(who)}</span>
-          <span className="fx-acct-n">{who}</span>
-        </button>
         <button type="button" className={`fx-ibtn${view === 'settings' ? ' on' : ''}`} onClick={() => onOpenSettings?.()} aria-label="Configurações" title="Configurações"><Icon name="gear" size={15} /></button>
         <button type="button" className="fx-ibtn" onClick={onOpenWorkspaces} aria-label="Arquivos: abrir, trocar ou adicionar workspace" title="Arquivos: abrir, trocar ou adicionar workspace"><Icon name="folderOpen" size={15} /></button>
         <GitHubButton onOpenSettings={onOpenSettings} />
