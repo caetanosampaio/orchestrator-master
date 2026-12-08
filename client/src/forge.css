@@ -801,8 +801,18 @@ html[data-motion="reduced"] .fx-app .set-page *, html[data-motion="reduced"] .fx
 :root[data-theme="ascii"] .fx-page { position: relative; background: transparent; }
 :root[data-theme="ascii"] .fx-page > :not(.ascii-bg) { position: relative; z-index: 1; }
 :root[data-theme="ascii"] .fx-page .ascii-bg { position: absolute; }
-/* arte fixa no pé da barra lateral: aparece em qualquer tela (cockpit, Home, Missões) enquanto o tema ASCII estiver ativo */
-.fx-side .fx-side-art { position: relative; inset: auto; flex: none; height: 200px; margin: 0 -8px; border-top: 1px dashed var(--line-control); opacity: .95; }
-.fx-side .fx-side-art .ascii-bg-pre { color: var(--text); }
-/* a arte de fundo só aparece se os contêineres da página não pintarem o próprio fundo (Home: .hm-scroll; Missões: .fl-page e .fl-main) */
-:root[data-theme="ascii"] .fx-app .fx-page :is(.hm-scroll, .fl-page, .fl-main) { background: transparent !important; } /* !important: forge.css pinta .fl-main com !important */
+/* barra lateral inteira em ASCII (tema ASCII): a espada em glifos ocupa o fundo da barra; itens com contorno de terminal por cima */
+:root[data-theme="ascii"] .fx-side { position: relative; }
+:root[data-theme="ascii"] .fx-side > :not(.ascii-bg) { position: relative; z-index: 1; }
+:root[data-theme="ascii"] .fx-side > .ascii-bg { position: absolute; inset: 0; z-index: 0; opacity: .5; }
+:root[data-theme="ascii"] .fx-side .ascii-bg-pre { color: var(--text); }
+:root[data-theme="ascii"] .fx-side .fx-brand { text-transform: uppercase; letter-spacing: .32em; }
+:root[data-theme="ascii"] .fx-side .fx-search { border: 1px solid var(--line-control); border-radius: 0; background: rgba(11, 11, 12, .86); }
+:root[data-theme="ascii"] .fx-side .fx-nav-i { border: 1px solid transparent; border-radius: 0; background: rgba(11, 11, 12, .72); text-transform: uppercase; letter-spacing: .06em; font-size: 11.5px; }
+:root[data-theme="ascii"] .fx-side .fx-nav-i.on { border-color: var(--bone); color: var(--strong); }
+:root[data-theme="ascii"] .fx-side .fx-nav-i.on::before { content: '> '; white-space: pre; }
+:root[data-theme="ascii"] .fx-side .fx-sec-h { text-transform: uppercase; letter-spacing: .1em; font-size: 11px; }
+:root[data-theme="ascii"] .fx-side .fx-sec-h > span:first-child::before { content: '+-- '; white-space: pre; color: var(--dim); }
+:root[data-theme="ascii"] .fx-side .fx-ws { border: 1px solid var(--line-control); border-radius: 0; background: rgba(11, 11, 12, .84); }
+:root[data-theme="ascii"] .fx-side .fx-smith-wrap { display: none; }
+:root[data-theme="ascii"] .fx-side .fx-side-foot { background: rgba(11, 11, 12, .9); border-top: 1px dashed var(--line-control); }

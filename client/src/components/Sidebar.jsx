@@ -199,6 +199,7 @@ export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOp
 
   return (
     <aside id="nav-drawer" ref={box} className={`fx-side${modal ? ' modal' : ''}`} {...(modal ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'Navegação e workspaces' } : { 'aria-label': 'Navegação e workspaces' })}>
+      <AsciiBackdrop className="fx-side-bg" scene="sword" themeOnly="ascii" cx={0.5} cy={0.74} h={2.6} smoke={0} />
       <div className={`fx-side-top${desktop ? ' desktop' : ''}`}>
         <span className="fx-brand"><span className="fx-brand-mark" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BRAND }} />Forge</span>
         <span className="grow" />
@@ -235,7 +236,6 @@ export default function Sidebar({ modal = false, onClose, onOpenWorkspaces, onOp
           : <ul>{shown.map((e) => <EnvCard key={e.id} env={e} terms={termsOf.get(e.id) ?? []} now={now} menuOpen={menuId === e.id} onPick={pick} onMenu={onWorkspaceMenu} onOpenTerm={openTerm} />)}</ul>}
       </nav>
 
-      <AsciiBackdrop className="fx-side-art" scene="forge" themeOnly="ascii" cx={0.5} h={3.3} smoke={0} />
       <SideSmith onOpen={() => onOpenSettings?.('ferreiro')} workspaces={workspaces} />
       <div className="fx-side-foot">
         <button type="button" className={`fx-ibtn${view === 'settings' ? ' on' : ''}`} onClick={() => onOpenSettings?.()} aria-label="Configurações" title="Configurações"><Icon name="gear" size={15} /></button>
