@@ -12,20 +12,35 @@
 /* o botão do status global: LED + faixa de limites (os contadores de agentes foram para o painel) */
 .ss-btn .lm-strip { margin-left: 2px; }
 
-/* Painel de UM provedor (abre ao clicar nas barras dele) */
-.lm-pop { position: fixed; z-index: var(--z-pop, 60); overflow: auto; padding: var(--sp-3) var(--sp-4) var(--sp-3); background: var(--raise, #1a1414); border-radius: 2px; box-shadow: 0 0 0 1px var(--line-strong), 0 10px 28px rgba(0, 0, 0, .55); font-size: 12.5px; color: var(--text); outline: none; white-space: normal; }
-.lm-pop-h { display: flex; align-items: center; gap: 8px; margin: 0 0 var(--sp-2); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--line); } .lm-pop-h b { font: 700 12.5px var(--mono); color: var(--strong); } .lm-pop-h span { margin-left: auto; color: var(--dim); font-size: 11.5px; }
-.lm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.lm-row { padding: 8px 10px; box-shadow: inset 0 0 0 1px var(--line); }
-.lm-row-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; } .lm-row-h b { color: var(--strong); font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lm-plan { margin-left: auto; padding: 0 6px; font: 600 10.5px var(--mono); text-transform: uppercase; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.lm-win { margin: 0 0 10px; } .lm-win:last-child { margin-bottom: 0; }
-.lm-win-h { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }
-.lm-w-n { font: 600 11px var(--mono); letter-spacing: var(--caps-track); text-transform: uppercase; color: var(--dim); }
-.lm-win-h b { font: 700 20px/1 var(--mono); color: var(--strong); font-variant-numeric: tabular-nums; }
-.lm-win.band-warn .lm-win-h b { color: var(--warn-text, #d1a24c); } .lm-win.band-crit .lm-win-h b { color: var(--danger-text, #f06a6a); }
-.lm-track { position: relative; display: block; height: 9px; background: var(--line-strong); overflow: hidden; } .lm-track u { position: absolute; inset: 0 auto 0 0; display: block; transition: width .6s ease, background-color .6s ease; }
-.lm-win p { margin: 5px 0 0; } .lm-win.off { opacity: .7; }
-.lm-note { margin: 0; } .lm-foot { margin: 10px 0 0; }
+/* Painel de UM provedor (abre ao clicar nele no rodapé). Clean: superfície escura com contorno fino, lista plana separada por linhas finas, sem cartões nem cores de fundo; cor só onde há informação (uso e limite). */
+.lm-pop { position: fixed; z-index: var(--z-pop, 60); overflow: auto; padding: 4px 0; background: var(--raise, #161618); border-radius: 12px; box-shadow: 0 0 0 1px rgb(var(--tint) / .09), 0 14px 36px rgba(0, 0, 0, .5); font: 400 12px/1.4 var(--sans); color: var(--text); outline: none; white-space: normal; scrollbar-width: thin; }
+.lm-pop-h { display: flex; align-items: center; gap: 8px; padding: 10px 14px 8px; color: var(--dim); } .lm-pop-h b { font: 600 12.5px var(--sans); color: var(--strong); } .lm-pop-h span { margin-left: auto; font-size: 11.5px; }
+.lm-list { list-style: none; margin: 0; padding: 0; }
+.lm-row { padding: 11px 14px 12px; border-top: 1px solid rgb(var(--tint) / .07); }
+.lm-row-h { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.lm-row-h b { min-width: 0; color: var(--strong); font: 600 13px/1.3 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lm-lim { flex: none; color: var(--danger-text); font-size: 11.5px; }
+.lm-use { margin-left: auto; flex: none; padding: 0; border: 0; background: none; color: var(--faint); font: 400 11.5px var(--sans); cursor: pointer; transition: color .15s ease; }
+button.lm-use:hover { color: var(--strong); } button.lm-use:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 3px; }
+.lm-use.on { color: var(--ok-text); cursor: default; } .lm-use.on::before { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 5px 1px 0; border-radius: 50%; background: currentColor; }
+.lm-meta { margin: 1px 0 0; color: var(--dim); font-size: 11.5px; }
+.lm-row .lm-win:first-of-type, .lm-meta + .lm-win, .lm-row-h + .lm-win { margin-top: 9px; }
+.lm-win { display: grid; grid-template-columns: 44px 1fr 32px 28px; align-items: center; column-gap: 10px; height: 20px; }
+.lm-w-n { font: 400 11.5px var(--sans); color: var(--dim); white-space: nowrap; }
+.lm-win b { font: 600 11.5px var(--sans); color: var(--strong); text-align: right; font-variant-numeric: tabular-nums; }
+.lm-win em { font: 400 11px var(--sans); color: var(--faint); text-align: right; font-style: normal; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lm-win.band-warn b { color: var(--warn-text, #d1a24c); } .lm-win.band-crit b { color: var(--danger-text, #f06a6a); }
+.lm-track { position: relative; display: block; height: 4px; border-radius: 999px; background: rgb(var(--tint) / .1); overflow: hidden; } .lm-track u { position: absolute; inset: 0 auto 0 0; display: block; border-radius: 999px; transition: width .6s ease, background-color .6s ease; }
+.lm-win.off { opacity: .55; } .lm-win.off em { grid-column: 3 / 5; }
+.lm-note { margin: 6px 0 0; line-height: 1.45; }
+
+/* Pílula "continuar em outra conta" no cabeçalho do terminal: mesma altura e família dos outros chips/botões do cabeçalho */
+.fx-swap { display: inline-flex; align-items: center; gap: 5px; flex: none; max-width: 130px; height: 22px; padding: 0 9px 0 7px; border-radius: 999px; border: 0; background: rgba(245, 163, 92, .15); color: var(--warn-text); font: 500 11px/1 var(--sans); cursor: pointer; white-space: nowrap; transition: background-color .15s ease, transform .1s ease; }
+.fx-swap > span { overflow: hidden; text-overflow: ellipsis; }
+.fx-swap:hover:not(:disabled) { background: rgba(245, 163, 92, .28); color: var(--bone-hover, #fff); }
+.fx-swap:active:not(:disabled) { transform: scale(.96); }
+.fx-swap:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fx-swap:disabled { opacity: .6; cursor: progress; }
+.fx-swap.static { cursor: default; }
 @media (max-width: 900px) { .lm-btn { padding: 0 5px; gap: 5px; } .lm-bars { width: 32px; } }
 @media (prefers-reduced-motion: reduce) { .lm-bar u, .lm-track u, .lm-btn { transition: none; } }

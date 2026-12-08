@@ -7,7 +7,10 @@ import { useStore } from '../store.jsx';
 import { usePrefs, useLayouts, useLayoutMode, useAutoRestore } from '../hooks.js';
 import { orderSessions, mergeOrder, sameList, EMPTY as EMPTY_LAYOUT } from '../layout-state.js';
 import { historyRows, resumeBody, needsConfigAck, restorePlan, batchSummary, lastShutdownRestore, attemptKey } from '../session-history.js';
-import { paneAccountTag, accountsOf, pickAccount } from '../accounts-view.js';
+import { paneAccountTag, pickAccount } from '../accounts-view.js';
+import { useLimits } from '../use-limits.js';
+import { useChosenAccounts } from '../account-choice.js';
+import { accountAtLimit, pickReplacement, limitWindow, fmtResetLong } from '../limits-view.js';
 import { Btn, Icon } from './ui.jsx';
 import { paneUsage, squadUsage } from '../usage-view.js';
 import { createTerminalStream, isOld } from '../terminal-stream.js';
@@ -62,7 +65,34 @@ function TeamSwitch({ session, sessions, notify, reload }) {
   );
 }
 
-export function TerminalPane({ session, role, state, waiting, maximized, fontSize, stream, onClose, onMaximize, onFocus, onView = null, chatMode = false, visible = true, bare = false, switchOptions = null, onMenu = null }) { // onMenu(e): botão direito no cabeçalho = as ações deste terminal; // onView: troca Chat | Terminal (só na grade; os terminais de missão não têm)
+/**
+ * Conta no limite: uma pílula no cabeçalho (ao lado do selo da conta) avisa e oferece continuar a MESMA conversa em outra conta do provider (servidor: POST /api/terminals/:id/switch-account).
+ * A conta é a de mais folga (pickReplacement); com só duas, a outra. Sem outra conta fora do limite, só o aviso. Etapa de missão e planejador não trocam (o servidor recusa e o erro vai ao aviso geral).
+ */
+function AccountLimitSwitch({ session, limits, now, notify, reload }) {
+  const [busy, setBusy] = useState(false);
+  const prov = session.provider || 'claude';
+  const mine = limits?.providers?.find((p) => p.provider === prov)?.accounts ?? [];
+  const cur = mine.find((a) => a.id === session.accountId);
+  if (session.status !== 'running' || session.role === 'planner' || mine.length < 2 || !accountAtLimit(cur)) return null;
+  const next = pickReplacement(limits, prov, session.accountId), lw = limitWindow(cur), back = lw ? fmtResetLong(lw.resetsAt, now) : null;
+  const go = async () => {
+    setBusy(true);
+    try {
+      const url = `/api/terminals/${session.id}/switch-account`;
+      try { await api.post(url, { accountId: next.id }); } catch (e) {
+        if (e?.code !== 'project_config_unreviewed' || !window.confirm(`${e.message}\n\nContinuar mesmo assim?`)) throw e;
+        await api.post(url, { accountId: next.id, acknowledgeProjectConfig: true });
+      }
+      notify(`Conversa continuando na conta ${next.label}.`);
+    } catch (e) { notify(e.message, 'error'); } finally { setBusy(false); await reload(); }
+  };
+  const lwText = lw ? `${cur.label}: ${lw.label} esgotada${back ? `, volta em ${back}` : ''}.` : `${cur.label} está no limite.`;
+  if (!next) return <span className="fx-swap static" role="status" title={`${lwText} As outras contas também estão no limite.`}>no limite</span>;
+  return <button type="button" className="fx-swap" disabled={busy} onClick={go} aria-label={`${lwText} Continuar esta conversa na conta ${next.label}`} title={`${lwText}\nContinuar esta mesma conversa na conta ${next.label}, sem abrir outro terminal.`}><Icon name="refresh" size={11} /><span>{busy ? 'Trocando…' : next.label}</span></button>;
+}
+
+export function TerminalPane({ session, role, state, waiting, maximized, fontSize, stream, onClose, onMaximize, onFocus, onView = null, chatMode = false, visible = true, bare = false, switchOptions = null, onMenu = null, limits = null, limitsNow = Date.now() }) { // onMenu(e): botão direito no cabeçalho = as ações deste terminal; // onView: troca Chat | Terminal (só na grade; os terminais de missão não têm)
   const { noteInteraction, notify, accounts, maestro, terminals, loadTerminals } = useStore();
   const accTag = paneAccountTag(session, accounts); // só quando o provider do terminal tem mais de uma conta
   const hostRef = useRef(null), termRef = useRef(null), fitRef = useRef(null);
@@ -209,6 +239,7 @@ Clique para copiar`} aria-label={`Copiar o ID do terminal ${sid}`} onClick={() =
         {waiting?.length > 0 && <span className="fx-chip warn fx-pwait" role="status" title={waitTitle}>{waiting.length > 1 ? `${waiting.length} tarefas aguardando você` : waitText ? `Aguardando você: ${waitText}` : 'Aguardando você'}</span>}
         <span className="oc-pgrow" />
         {conn === 'reconnecting' && <span className="fx-pmeta warn" role="status" title="A conexão com os terminais caiu; tentando de novo automaticamente.">reconectando…</span>}
+        {running && limits && <AccountLimitSwitch session={session} limits={limits} now={limitsNow} notify={notify} reload={loadTerminals} />}
         {accTag && <span className="fx-chip" title={`Conta: ${accTag}`}><span className="sr">Conta: </span>{accTag}</span>}
         {session.fullAccess === true && !asChat && <span className="fx-chip warn" title="Acesso total: este agente executa sem pedir confirmação de permissão">acesso total</span>}
         {session.worktreeId && !asChat && <span className="fx-chip" title={session.branch ? `Worktree próprio na branch ${session.branch}` : 'Roda num worktree próprio'}>{session.branch ? shortCwd(session.branch) : 'worktree'}</span>}
@@ -262,10 +293,11 @@ function TermTab({ s, state, on, onPick, onClose, onMenu = null }) { // onMenu(e
 
 export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenSessions, stream: shared = null, liveOpen = false, onToggleLive = null, narrow = false, onMenu = null, menuIcon = 'menu', focusRequest = null, onFocusHandled = null, request = null, onRequestHandled = null, onWorkspaceMenu = null, onWorkspaceDialog = null, hiddenIds = null }) {
   const { state, workspaces, act, refresh, notify, terminals, maestro, setMaestro, workingIds, loadTerminals, accounts, lastAccount, loadAccounts } = useStore();
+  const { limits, now: limitsNow } = useLimits(); // uma só consulta para a grade inteira (aviso de conta no limite em cada cabeçalho)
   const [prefs, setPref] = usePrefs();
   const [busy, setBusy] = useState(false);
   // Conta por provider ao abrir terminais: a escolhida no seletor (nesta sessão da tela), senão a última usada (servidor). Sem nenhuma das duas, o servidor escolhe a única ou responde account_required.
-  const [chosenAccount, setChosenAccount] = useState({});
+  const chosenAccount = useChosenAccounts(); // a conta dos próximos terminais é escolhida no rodapé (limites por conta)
   const accountFor = (p) => pickAccount({ accounts, provider: p, chosen: chosenAccount[p], lastUsed: lastAccount });
   const sq = useSquads(); // equipes salvas (/api/team-templates); a gestão delas mora em Configurações > Equipes
   const [launchingId, setLaunchingId] = useState(null);
@@ -403,7 +435,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
         onSession?.(ses);
       }
       const bad = rs.filter((r) => r.status === 'rejected');
-      const needAccount = bad.some((x) => x.reason?.code === 'account_required') ? ' Escolha a conta no seletor da barra do workspace.' : bad.some((x) => ['no_account', 'account_disconnected'].includes(x.reason?.code)) ? ' Veja Configurações > Contas.' : '';
+      const needAccount = bad.some((x) => x.reason?.code === 'account_required') ? ' Escolha a conta no rodapé (clique na conta e em "usar nos novos").' : bad.some((x) => ['no_account', 'account_disconnected'].includes(x.reason?.code)) ? ' Veja Configurações > Contas.' : '';
       if (bad.length) notify(`${bad.length} de ${list.length} terminais não abriram: ${bad[0].reason?.message ?? 'erro'}${needAccount}`, 'error');
       else if (okNote && !said && rs.some((x) => x.status === 'fulfilled' && x.value?.session)) notify(okNote);
     } finally { opening.current = false; setBusy(false); loadTerminals(); loadAccounts?.(); } // o servidor lembra a última conta usada: relê para o seletor
@@ -453,7 +485,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
     const at = visible && focusPlan ? focusPlan.cells[i] : null, strip = !!at && at.col === 2;
     return (
       <div key={s.id} className={`oc-cell${maxId === s.id ? ' is-max' : ''}${strip ? ' is-strip' : ''}`} hidden={!visible || (!!maxId && maxId !== s.id)} style={{ ...(span ? { gridColumn: '1 / -1' } : {}), ...(at ? { gridColumn: at.col, gridRow: at.row } : {}), order: i }}>
-        <TerminalPane session={s} stream={stream} role={byRole[s.role]} state={paneState(s, workingIds, pendingIds)} waiting={waitingBy.get(s.id)} fontSize={prefs.fontSize} maximized={maxId === s.id} visible={visible && (!maxId || maxId === s.id)} onView={(v) => changeView(s, v)} chatMode={wsView === 'chat'} bare={mine.length === 1 || maxId === s.id} switchOptions={providers.find((p) => p.id === (s.provider || 'claude'))?.capabilities?.modelOnResume === true ? slotOptions(sq.options, s.provider || 'claude') : null} onClose={() => close(s)} onMenu={termMenu(s)} onMaximize={() => layoutActions.setMaximized(ws.id, maxId === s.id ? null : (s.recordId ?? null))} onFocus={strip ? () => setFocusBy({ ...focusBy, [ws.id]: s.id }) : undefined} />
+        <TerminalPane session={s} stream={stream} role={byRole[s.role]} state={paneState(s, workingIds, pendingIds)} waiting={waitingBy.get(s.id)} fontSize={prefs.fontSize} maximized={maxId === s.id} visible={visible && (!maxId || maxId === s.id)} onView={(v) => changeView(s, v)} chatMode={wsView === 'chat'} bare={mine.length === 1 || maxId === s.id} switchOptions={providers.find((p) => p.id === (s.provider || 'claude'))?.capabilities?.modelOnResume === true ? slotOptions(sq.options, s.provider || 'claude') : null} onClose={() => close(s)} onMenu={termMenu(s)} limits={limits} limitsNow={limitsNow} onMaximize={() => layoutActions.setMaximized(ws.id, maxId === s.id ? null : (s.recordId ?? null))} onFocus={strip ? () => setFocusBy({ ...focusBy, [ws.id]: s.id }) : undefined} />
       </div>
     );
   };
@@ -530,19 +562,6 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
             <label className="oc-iso fx-switch" title="Desligado (automático): cada agente que edita ganha um worktree Git próprio assim que há mais de um no workspace, sem conflito de arquivos (sem Git, abre na pasta normal e avisa). Ligado: sempre worktree, e um squad inteiro compartilha UM (os terminais do squad editam os mesmos arquivos). Exige repositório Git.">
               <input type="checkbox" role="switch" checked={isolate} onChange={(e) => setPref('isolate', e.target.checked)} /><span className="oc-switch-track" aria-hidden="true"><i /></span>Worktree
             </label>
-            {/* Seletor de conta: só para a IA com MAIS de uma conta (com uma só, o servidor usa ela). Vale para os próximos terminais desta IA, avulsos ou de equipe. */}
-            {providers.filter((p) => p.available && accountsOf(accounts, p.id).length > 1).map((p) => {
-              const cur = accountFor(p.id) ?? '';
-              return (
-                <label key={p.id} className="acc-tbx" title={`Conta do ${p.label} nos próximos terminais`}>
-                  <ProviderLogo id={p.id} size={12} />
-                  <select value={cur} aria-label={`Conta do ${p.label} nos próximos terminais`} onChange={(e) => setChosenAccount((c) => ({ ...c, [p.id]: e.target.value || null }))}>
-                    {!cur && <option value="">Escolher conta…</option>}
-                    {accountsOf(accounts, p.id).map((a) => <option key={a.id} value={a.id}>{a.label}{a.home === 'machine' ? ' (deste computador)' : ''}</option>)}
-                  </select>
-                </label>
-              );
-            })}
             {total.panes > 0 && <span className="oc-total" title={total.partialCost ? 'Há panes sem custo conhecido: o total em dólares não é exibido. Crie data/pricing.json com os preços por modelo (USD por milhão de tokens) para ver o custo.' : total.cost === '—' ? 'Custo indisponível: crie data/pricing.json com os preços por modelo (USD por milhão de tokens).' : 'Soma dos terminais deste workspace'}>{total.tokens} tok · {total.cost}</span>}
             {mine.length > 1 && <Btn kind="quiet" disabled={busy} onClick={closeAll} title="Encerrar todos os terminais deste workspace (pede confirmação)" aria-label="Encerrar todos">Encerrar<span className="tbx-l"> todos</span></Btn>}
             {maestro && (maestro.autonomous || maestro.tasks.length > 0 || maestro.openings?.length > 0 || mine.some((x) => (x.role === 'maestro' || x.role === 'assistant') && x.status === 'running')) && <MaestroPopover onOpenSettings={onOpenSettings} />}

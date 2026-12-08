@@ -61,7 +61,7 @@ test('textos: motivo da falta de leitura e resumo para leitor de tela', () => {
 
 test('interface: os limites moram na barra de status (rodapé), um item por provedor com a barra fina e "5 h · semana", e o painel traz os detalhes abrindo para cima', () => {
   const ss = src('components/SystemStatus.jsx'), ls = src('components/LimitsStrip.jsx'), bar = src('components/StatusBar.jsx');
-  assert.match(bar, /const \{ limits, now, refresh \} = useLimits\(\)/); assert.match(bar, /sums\.map\(\(x\) => <ProviderItem key=\{x\.provider\}/, 'um item por provedor');
+  assert.match(bar, /const \{ limits, now, refresh \} = useLimits\(\)/); assert.match(bar, /<ProviderItem key=\{x\.provider\}/, 'provedor com uma conta: um item'); assert.match(bar, /x\.accounts\.map\(\(a\) => <AccountItem key=\{a\.id\}/, 'provedor com várias contas: um item por conta'); assert.match(bar, /chooseAccount\(x\.provider, id\)/, 'a conta dos próximos terminais se escolhe no rodapé');
   assert.match(bar, /<ProviderLogo id=\{sum\.provider\} size=\{12\} \/>/); assert.match(bar, /<i className="fx-sb-bar" aria-hidden="true">/); assert.match(bar, /`\$\{win\(sum\.session, now\)\} · \$\{win\(sum\.week, now\)\}`/);
   assert.match(bar, /<ProviderPanel sum=\{sum\} now=\{now\} anchor=\{btn\}/, 'clicar no provedor abre os limites das contas dele'); assert.match(ls, /export function ProviderPanel/);
   assert.match(ls, /const up = r\.top > window\.innerHeight \/ 2/, 'âncora embaixo: o painel abre para cima'); assert.match(ls, /win\.label/); assert.match(ls, /WINDOWS\.map/); assert.match(ls, /role="progressbar"/);
@@ -98,4 +98,40 @@ test('última leitura: fonte aceita e aviso de idade só quando a leitura não �
   assert.equal(staleNote(norm(raw(at(-60)), now).providers[0].accounts[0], now), null, 'recente: sem aviso');
   assert.equal(staleNote({ source: 'sem-dados', session: null, week: null }, now), null); assert.equal(staleNote(null, now), null);
   assert.equal(fmtAgo(at(-30), now), 'menos de 1 min'); assert.equal(fmtAgo(at(-7200), now), '2 h'); assert.equal(fmtAgo(at(-3 * 86400), now), '3 d'); assert.equal(fmtAgo(at(+9999), now), null); assert.equal(fmtAgo('lixo', now), null);
+});
+
+// ---- troca de conta quando o limite estoura (cabeçalho do terminal) ----
+test('accountAtLimit e pickReplacement: só conta estourada troca; a escolhida é a de mais folga; com duas contas, a outra; nenhuma livre = null', async () => {
+  const { accountAtLimit, pickReplacement } = await import('../../client/src/limits-view.js');
+  const w = (usedPct) => ({ usedPct, resetsAt: at(3_600_000), windowMinutes: 300 });
+  const acc = (id, o = {}) => ({ id, label: id, connected: true, plan: null, source: 'api', session: null, week: null, home: 'forge', index: 1, ...o });
+  assert.equal(accountAtLimit(acc('a', { session: w(100) })), true);
+  assert.equal(accountAtLimit(acc('a', { week: w(99.6) })), true, 'arredondado');
+  assert.equal(accountAtLimit(acc('a', { session: w(99.4), week: w(10) })), false);
+  assert.equal(accountAtLimit(acc('a')), false, 'sem leitura não é limite');
+  assert.equal(accountAtLimit(null), false);
+  const mk = (accounts) => ({ providers: [{ provider: 'claude', label: 'Claude', accounts }, { provider: 'codex', label: 'Codex', accounts: [acc('cx', { index: 1 })] }] });
+  // duas contas: a outra
+  assert.equal(pickReplacement(mk([acc('a', { session: w(100) }), acc('b', { session: w(80) })]), 'claude', 'a').id, 'b');
+  // duas contas, a outra também estourada: ninguém
+  assert.equal(pickReplacement(mk([acc('a', { session: w(100) }), acc('b', { week: w(100) })]), 'claude', 'a'), null);
+  // várias: a de menor uso entre as janelas; desconectada nunca; do outro provider nunca
+  const many = mk([acc('a', { session: w(100) }), acc('b', { session: w(70), week: w(20) }), acc('c', { session: w(30), week: w(40) }), acc('d', { connected: false, session: w(1) }), acc('e', { session: w(100) })]);
+  assert.equal(pickReplacement(many, 'claude', 'a').id, 'c');
+  // sem leitura conta como 50: perde para 30 e ganha de 70
+  assert.equal(pickReplacement(mk([acc('a', { session: w(100) }), acc('b', { session: w(70) }), acc('c')]), 'claude', 'a').id, 'c');
+  // empate: a do computador primeiro
+  assert.equal(pickReplacement(mk([acc('a', { session: w(100) }), acc('b', { session: w(10) }), acc('m', { session: w(10), home: 'machine', index: 2 })]), 'claude', 'a').id, 'm');
+  assert.equal(pickReplacement(null, 'claude', 'a'), null);
+  assert.equal(pickReplacement(mk([acc('a', { session: w(100) })]), 'claude', 'a'), null, 'conta única: não há para onde ir');
+});
+
+test('account-choice: a conta dos próximos terminais é escolhida por provider, limpa com null e ignora provider inválido (módulo do rodapé)', async () => {
+  const { chooseAccount, getChosenAccounts } = await import('../../client/src/account-choice.js');
+  assert.deepEqual(getChosenAccounts(), {});
+  chooseAccount('claude', 'acc_aaaaaaaa'); chooseAccount('codex', 'acc_bbbbbbbb');
+  assert.deepEqual(getChosenAccounts(), { claude: 'acc_aaaaaaaa', codex: 'acc_bbbbbbbb' });
+  const before = getChosenAccounts(); chooseAccount('claude', 'acc_aaaaaaaa'); assert.equal(getChosenAccounts(), before, 'mesma escolha: nada muda');
+  chooseAccount('claude', null); assert.equal(getChosenAccounts().claude, null);
+  chooseAccount('', 'acc_x'); chooseAccount(7, 'acc_x'); chooseAccount('claude', 7); assert.deepEqual(Object.keys(getChosenAccounts()).sort(), ['claude', 'codex']);
 });

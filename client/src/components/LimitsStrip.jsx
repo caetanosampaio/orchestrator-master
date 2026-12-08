@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ProviderLogo from './ProviderLogo.jsx';
-import { WINDOWS, DASH, usageColor, usageBand, providerSummary, resetLabel, fmtResetLong, fmtResetAt, sourceNote, staleNote, clampPct } from '../limits-view.js';
+import { WINDOWS, DASH, usageColor, usageBand, providerSummary, resetLabel, fmtReset, fmtResetLong, fmtResetAt, sourceNote, staleNote, clampPct, accountAtLimit } from '../limits-view.js';
 import '../limits.css';
 
 const W = 350, GAP = 6, EDGE = 8;
@@ -18,6 +18,20 @@ function Bars({ source }) {
   );
 }
 
+/** Uma janela no painel, numa linha só: rótulo, barra, % e quanto falta para o reset (a hora do relógio fica na dica). */
+function WindowRow({ win, data, now }) {
+  const pct = data?.usedPct ?? null;
+  if (pct === null) return <div className="lm-win off"><span className="lm-w-n" title={win.hint}>{win.short}</span><i className="lm-track" /><b>{DASH}</b><em>sem leitura</em></div>;
+  const long = fmtResetLong(data.resetsAt, now), clock = fmtResetAt(data.resetsAt, now), p = Math.round(pct);
+  return (
+    <div className={`lm-win band-${usageBand(pct)}`} title={`${win.label}: ${p}% usado. Reseta em ${long ?? 'instantes'}${clock ? ` (${clock})` : ''}.`}>
+      <span className="lm-w-n">{win.short}</span>
+      <i className="lm-track" role="progressbar" aria-label={`${win.label}: ${p}% usado`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={p}><u style={{ width: `${Math.max(pct > 0 ? 3 : 0, clampPct(pct))}%`, background: usageColor(pct) }} /></i>
+      <b>{p}%</b>
+      <em>{fmtReset(data.resetsAt, now) ?? 'agora'}</em>
+    </div>
+  );
+}
 /** Uma janela no painel: rótulo, % grande, barra e o reset (em tempo e em hora do relógio). */
 function WindowBlock({ win, data, now }) {
   const pct = data?.usedPct ?? null;
@@ -32,13 +46,16 @@ function WindowBlock({ win, data, now }) {
   );
 }
 
-/** Painel de UM provedor: as contas conectadas dele, cada uma com o limite diário e o semanal (% e reset), ou o motivo de não haver leitura. */
-export function ProviderPanel({ sum, now, anchor, onClose }) {
+/**
+ * Painel de UM provedor: as contas conectadas dele, uma abaixo da outra, cada uma com o limite da janela de 5 h e o semanal (ou o motivo de não haver leitura).
+ * Com `onlyId` mostra só aquela conta. Com `onSelect` (rodapé) e mais de uma conta, cada conta mostra se é a dos PRÓXIMOS terminais e deixa escolher outra.
+ */
+export function ProviderPanel({ sum, now, anchor, onClose, selectedId = null, onSelect = null, onlyId = null }) {
   const box = useRef(null), [pos, setPos] = useState(null);
   useLayoutEffect(() => {
     const place = () => {
       const r = anchor.current?.getBoundingClientRect(); if (!r) return;
-      const w = Math.min(W, window.innerWidth - EDGE * 2), left = Math.max(EDGE, Math.min(r.right - w, window.innerWidth - w - EDGE));
+      const w = Math.min(W, window.innerWidth - EDGE * 2), left = Math.max(EDGE, Math.min(r.left, window.innerWidth - w - EDGE));
       const up = r.top > window.innerHeight / 2; // âncora na barra de status (embaixo): o painel abre para cima
       setPos(up ? { left, width: w, bottom: window.innerHeight - r.top + GAP, maxHeight: Math.min(window.innerHeight * 0.7, r.top - GAP - EDGE) } : { left, width: w, top: r.bottom + GAP, maxHeight: Math.min(window.innerHeight * 0.7, window.innerHeight - r.bottom - GAP - EDGE) });
     };
@@ -51,22 +68,29 @@ export function ProviderPanel({ sum, now, anchor, onClose }) {
     document.addEventListener('pointerdown', down); document.addEventListener('keydown', key, true);
     return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key, true); };
   }, [anchor, onClose]);
+  const many = sum.accounts.length > 1, shown = onlyId ? sum.accounts.filter((a) => a.id === onlyId) : sum.accounts; // onlyId: aberto pela conta no rodapé = só os limites dela
   return createPortal(
     <div id={`lm-pop-${sum.provider}`} ref={box} tabIndex={-1} className="lm-pop" role="dialog" aria-label={`Limites do ${sum.label}`} style={pos ?? { visibility: 'hidden' }}>
-      <p className="lm-pop-h"><ProviderLogo id={sum.provider} size={16} /><b>{sum.label}</b><span>limites {sum.accounts.length > 1 ? 'das contas' : 'da conta'}</span></p>
+      <div className="lm-pop-h"><ProviderLogo id={sum.provider} size={14} /><b>{sum.label}</b>{many && !onlyId && <span>{sum.accounts.length} contas</span>}</div>
       <ul className="lm-list">
-        {sum.accounts.map((a) => {
-          const note = !a.session && !a.week ? sourceNote(a, sum.provider) : null;
+        {shown.map((a) => {
+          const note = !a.session && !a.week ? sourceNote(a, sum.provider) : null, lim = accountAtLimit(a), sel = many && onSelect && a.id === selectedId;
           return (
-            <li key={a.id} className="lm-row">
-              <div className="lm-row-h"><b>{a.index !== null && sum.accounts.length > 1 ? `Conta ${a.index} · ${a.label}` : a.label}</b>{a.home === 'machine' && <span className="lm-plan" title="O login que este computador já usa fora do FORGE">deste computador</span>}{a.plan && <span className="lm-plan">{a.plan}</span>}</div>
-              {note ? <p className="small dim lm-note">{note}</p> : WINDOWS.map((w) => <WindowBlock key={w.key} win={w} data={a[w.key]} now={now} />)}
+            <li key={a.id} className={`lm-row${lim ? ' is-limit' : ''}`}>
+              <div className="lm-row-h">
+                <b title={a.label}>{a.label}</b>
+                {lim && <span className="lm-lim">no limite</span>}
+                {many && onSelect && (sel
+                  ? <span className="lm-use on" title="Os próximos terminais abrem nesta conta">novos terminais</span>
+                  : <button type="button" className="lm-use" onClick={() => onSelect(a.id)} title="Abrir os próximos terminais nesta conta">usar nos novos</button>)}
+              </div>
+              {a.plan && <p className="lm-meta">{a.plan}</p>}
+              {note ? <p className="small dim lm-note">{note}</p> : WINDOWS.map((w) => <WindowRow key={w.key} win={w} data={a[w.key]} now={now} />)}
               {!note && staleNote(a, now) && <p className="small dim lm-note">{staleNote(a, now)}</p>}
             </li>
           );
         })}
       </ul>
-      <p className="small dim lm-foot">Quanto mais cheia a barra, mais perto do limite: verde, âmbar e depois vermelho.{sum.accounts.length > 1 ? ' Na barra do topo vale a conta mais perto do limite.' : ''}</p>
     </div>, document.body);
 }
 

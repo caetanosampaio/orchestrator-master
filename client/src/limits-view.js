@@ -147,3 +147,28 @@ export function limitsSummary(norm, now = Date.now()) {
   }
   return parts.length ? `Limites das contas. ${parts.join('. ')}.` : 'Limites das contas: nenhuma conta conectada.';
 }
+
+/** Uso (%) a partir do qual a janela conta como estourada (a leitura chega arredondada: 99,6 já é "no limite"). */
+export const AT_LIMIT_PCT = 99.5;
+/** A conta está no limite em alguma janela (5 h ou semana)? Só com dado vigente: janela que já reiniciou não conta (normalizeLimits a omite). */
+export const accountAtLimit = (a) => !!a && [a.session, a.week].some((w) => w && clampPct(w.usedPct) >= AT_LIMIT_PCT);
+
+/**
+ * Conta para onde continuar quando a `fromId` bateu o limite: outra do MESMO provider, conectada (ou de login não verificado) e fora do limite; entre várias, a que tem mais folga
+ * (menor uso entre as janelas; sem leitura conta como 50 %, nem melhor nem pior que o desconhecido), e a do computador desempata. Com só duas contas é simplesmente a outra.
+ * Devolve a linha normalizada da conta ou null (não há para onde ir).
+ */
+export function pickReplacement(norm, provider, fromId) {
+  const p = norm?.providers?.find((x) => x.provider === provider);
+  const score = (a) => Math.max(...[a.session, a.week].map((w) => (w ? clampPct(w.usedPct) : null)).filter((v) => v !== null), 0) || (a.session || a.week ? 0 : 50);
+  const cands = (p?.accounts ?? []).filter((a) => a.id !== fromId && a.connected !== false && !accountAtLimit(a));
+  cands.sort((x, y) => score(x) - score(y) || (x.home === 'machine' ? 0 : 1) - (y.home === 'machine' ? 0 : 1) || x.index - y.index);
+  return cands[0] ?? null;
+}
+
+/** A janela estourada da conta (a de maior uso; empate: a que reseta mais tarde, pois é a que segura por mais tempo): { key, label, resetsAt } ou null se a conta não está no limite. */
+export function limitWindow(a) {
+  const hit = WINDOWS.map((w) => ({ w, d: a?.[w.key] })).filter(({ d }) => d && clampPct(d.usedPct) >= AT_LIMIT_PCT)
+    .sort((x, y) => y.d.usedPct - x.d.usedPct || Date.parse(y.d.resetsAt) - Date.parse(x.d.resetsAt))[0];
+  return hit ? { key: hit.w.key, label: hit.w.key === 'session' ? 'janela de 5 h' : 'limite semanal', resetsAt: hit.d.resetsAt } : null;
+}

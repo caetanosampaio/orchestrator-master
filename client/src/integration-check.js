@@ -19,7 +19,7 @@ export function integrationTerminalBody({ provider, name = provider, accountId =
 
 /** Texto do erro ao ABRIR o terminal de teste (código do servidor), com a saída que existe para cada caso. */
 export function integrationOpenError(e) {
-  if (e?.code === 'account_required') return 'Há mais de uma conta desta IA e nenhuma escolhida: escolha a conta no seletor da barra do workspace (Cockpit) e teste de novo.';
+  if (e?.code === 'account_required') return 'Há mais de uma conta desta IA e nenhuma escolhida: escolha a conta no rodapé (clique na conta e em "usar nos novos") e teste de novo.';
   if (e?.code === 'project_config_unreviewed') return 'Teste cancelado: o projeto tem configuração não revisada e ela não foi confirmada.';
   return e?.message || 'Não foi possível abrir o terminal de teste.';
 }

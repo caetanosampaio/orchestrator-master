@@ -62,7 +62,7 @@ test('integration-check: só IA instalada e com coordenação pode ser testada; 
   assert.deepEqual(IC.integrationTerminalBody({ provider: 'claude', name: 'Claude', accountId: 'acc_1', ack: true }), { provider: 'claude', role: 'scout', title: 'Teste de integração · Claude', isolate: false, accountId: 'acc_1', acknowledgeProjectConfig: true });
   assert.equal('acknowledgeProjectConfig' in IC.integrationTerminalBody({ provider: 'x' }), false, 'nunca confirma a configuração do projeto sozinho');
   assert.equal(IC.INTEGRATION_WAIT_MS, 90_000, 'o mesmo prazo que uma etapa de missão dá a um terminal recém-aberto');
-  assert.match(IC.integrationOpenError({ code: 'account_required', message: 'x' }), /seletor da barra do workspace/, 'várias contas: diz onde escolher');
+  assert.match(IC.integrationOpenError({ code: 'account_required', message: 'x' }), /escolha a conta no rodapé/, 'várias contas: diz onde escolher');
   assert.equal(IC.integrationOpenError({ message: 'Nenhum espaço de trabalho ativo' }), 'Nenhum espaço de trabalho ativo');
 });
 
@@ -166,7 +166,7 @@ test('acompanhamento: configuração do projeto não revisada só abre com a con
   const no = apiWorld({ createError: cfg }); no.runner = createIntegrationRunner({ post: async () => { throw cfg; }, get: async () => ({ sessions: [] }), confirm: () => false });
   await no.runner.start({ provider: 'gemini' }); assert.equal(no.runner.state('gemini').verdict.kind, 'error'); assert.match(no.runner.state('gemini').verdict.text, /não foi confirmada/);
   const acc = createIntegrationRunner({ post: async () => { throw Object.assign(new Error('Há mais de uma conta'), { code: 'account_required' }); }, get: async () => ({ sessions: [] }) });
-  await acc.start({ provider: 'claude' }); assert.match(acc.state('claude').verdict.text, /seletor da barra do workspace/);
+  await acc.start({ provider: 'claude' }); assert.match(acc.state('claude').verdict.text, /escolha a conta no rodapé/);
   const cf = apiWorld({ closeFails: true }); await cf.runner.start({ provider: 'gemini' }); cf.sessions[0].maestro = 'connected'; await cf.runner.tick();
   assert.equal(cf.runner.state('gemini').verdict.kind, 'ok'); assert.match(cf.runner.state('gemini').verdict.text, /feche-o no Cockpit/, 'avisa quando não conseguiu fechar');
 });

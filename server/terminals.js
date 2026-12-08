@@ -26,6 +26,7 @@ import os from 'node:os';
 
 const plannerBlock = (prov) => (prov.capabilities?.readOnly === false ? `${prov.label} não garante somente leitura: o planejador não pode usar esta IA.` : prov.capabilities?.planner === false ? `${prov.label} ainda não abre o planejador de missão: use o Claude Code ou o Codex CLI.` : null);
 import { resolveLegacyAccountId } from './account-compat.js';
+import { transplantTranscript, machineClaudeDir } from './account-transplant.js';
 import { cleanLine } from './harness.js';
 import { restrictDir } from './maestro.js';
 import { shellPtyArgs, cmdSafe } from './win-cmdline.js';
@@ -741,6 +742,61 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     } finally { creating--; resuming.delete(rec.id); }
   }
   /**
+   * Troca a CONTA de uma conversa em andamento (a atual bateu o limite) sem perder a conversa: encerra o processo, leva a transcrição para a pasta da conta nova
+   * (account-transplant.js) e retoma a MESMA sessão (--resume) nessa conta, no mesmo diretório, papel, título e worktree. Só para IA com retomada e transcrição (Claude Code).
+   * A conta nova é do mesmo provider, utilizável (resolveFor) e diferente da atual. Etapa de missão e planejador não trocam (a conta delas é a da missão).
+   * Falhou depois de parar o agente: tenta voltar na conta anterior (o registro volta a apontar para ela).
+   */
+  async function switchAccount(id, { accountId, acknowledgeProjectConfig = false } = {}) {
+    const s = get(id); if (!s) return fail(404, 'Terminal não encontrado.');
+    if (s.status !== 'running') return fail(409, 'Esta conversa já foi encerrada.');
+    const prov = provOf(s.provider);
+    if (!accounts || !accountSpecOf(prov.id) || !can(prov, 'resume') || !can(prov, 'transcript')) return fail(409, `${prov.label} não troca de conta no meio da conversa: abra uma conversa nova na outra conta.`, { code: 'provider_no_switch' });
+    const rec = s.recordId ? records().find((x) => x && x.id === s.recordId && x.terminalId === s.id) : null;
+    if (!rec) return fail(409, 'Esta conversa não tem registro para continuar em outra conta.', { code: 'invalid_record' });
+    if (rec.role === 'planner' || rec.supersededBy) return fail(409, 'Esta sessão não pode ser retomada em outra conta.', { code: 'not_switchable' });
+    if (rec.worktreeId && (db.worktrees ?? []).find((w) => w && w.id === rec.worktreeId)?.flow) return fail(409, 'Esta conversa é de uma etapa de missão: a conta dela é a da missão.', { code: 'flow_session' });
+    if ((db.flowRuns ?? []).some((r) => (Array.isArray(r?.ownedTerminalIds) && r.ownedTerminalIds.includes(s.id)) || (Array.isArray(r?.steps) && r.steps.some((x) => x?.recordId === rec.id)))) return fail(409, 'Esta conversa é de uma etapa de missão: a conta dela é a da missão.', { code: 'flow_session' });
+    if (typeof accountId !== 'string' || !accountId) return fail(400, 'Escolha a conta para onde continuar.', { code: 'invalid_choice', field: 'accountId' });
+    const from = accOf(rec);
+    if (accountId === from) return fail(400, 'Esta conversa já está nessa conta.', { code: 'same_account' });
+    const r0 = accounts.resolveFor(prov.id, accountId); // existe, é deste provider, utilizável e não sabidamente desconectada
+    if (!r0?.ok) return fail(r0?.status ?? 409, r0?.error ?? 'Conta indisponível.', { code: r0?.code ?? 'no_account' });
+    const to = r0.account.id;
+    if (resuming.has(rec.id)) return fail(409, 'Esta conversa já está sendo trocada ou retomada.');
+    const has = transcriptLookup([rec]);
+    if (!has(rec)) return fail(409, 'A conversa ainda não começou: mande a primeira mensagem antes de trocar de conta.', { code: 'transcript_missing' });
+    const pre = resumeBlock(rec, has, { self: s.id }); if (pre.block) return fail(pre.block.status, pre.block.message, { code: pre.block.code });
+    if (acknowledgeProjectConfig !== true) {
+      const pc = await inspectConfig(pre.cwd, prov.projectConfig);
+      if (pc.length) return fail(409, `Este espaço de trabalho tem configuração do ${prov.label} que executa comandos e não está revisada no Git: ${pc.map((f) => `${f.path} (${f.why})`).join('; ')}. Confirme só se foi você quem a escreveu.`, { code: 'project_config_unreviewed', files: pc });
+    }
+    // depois do await: confere de novo, de forma síncrona, imediatamente antes de parar o agente (e a conta nova ainda existe)
+    if (get(id) !== s || s.status !== 'running' || resuming.has(rec.id) || rec.terminalId !== s.id) return fail(409, 'A conversa mudou enquanto a troca era preparada; tente de novo.');
+    if (!accounts.usable(to)) return fail(409, 'A conta escolhida não está mais disponível.', { code: 'account_missing' });
+    const sessionId = rec.claudeSessionId, fromDir = dirOf(from) ?? machineClaudeDir(), toDir = dirOf(to) ?? machineClaudeDir();
+    resuming.add(rec.id); creating++;
+    try {
+      const { cols, rows } = s, closed = close(id);
+      if (!closed.ok) return closed;
+      if (closed.stillAlive) return fail(409, 'O agente não confirmou que parou. Em instantes, continue a conversa pelas Sessões.', { code: 'session_active' });
+      const moved = await transplantTranscript({ sessionId, from: fromDir, to: toDir });
+      const prevAccount = rec.accountId;
+      if (moved.ok) rec.accountId = to; // a retomada lê a conta DO REGISTRO (resumeBlock/launch)
+      const r = moved.ok ? await resumeReserved(rec, { fork: false, cols, rows, acknowledgeProjectConfig }) : moved;
+      if (r.ok) {
+        persistLoose();
+        try { store.log('terminal', `Conta da conversa trocada (${prov.id}): ${from ?? 'nenhuma'} -> ${to}`, { terminalId: r.session.id, workspaceId: rec.workspaceId }); } catch { /* o log é informativo */ }
+        return r;
+      }
+      if (prevAccount === undefined) delete rec.accountId; else rec.accountId = prevAccount; // volta para a conta anterior
+      if (moved.ok && moved.created) { try { fs.rmSync(moved.dest, { force: true }); } catch { /* resíduo na pasta da conta nova: inofensivo */ } } // a cópia só existia por causa desta troca
+      const back = await resumeReserved(rec, { fork: false, cols, rows, acknowledgeProjectConfig });
+      return back.ok ? fail(409, `Não deu para trocar de conta (${r.error}). O agente voltou na conta anterior.`, { code: 'switch_failed', session: back.session, ...(r.files ? { files: r.files } : {}) })
+        : fail(409, `O agente parou, mas não voltou: ${r.error} A conversa continua nas Sessões.`, { code: 'switch_failed', ...(r.files ? { files: r.files } : {}) });
+    } finally { creating--; resuming.delete(rec.id); }
+  }
+  /**
    * Histórico para a interface: sem o UUID do Claude Code, sem caminhos e sem ids de processo. `resumable`/`blockedReason` são INFORMATIVOS (a retomada refaz todas as
    * checagens); sessão interrompida é retomável, a ativa ou bloqueada não.
    */
@@ -928,7 +984,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     for (const id of [ws?.provider, readUi(db).provider]) if (typeof id === 'string' && isProvider(id)) { try { if (cmdOf(provOf(id))) return id; } catch { /* tenta a próxima */ } }
     return provider.id;
   }
-  return { setTeamRole, defaultProvider, bypassAvailable: () => allowBypass() === true, create, resume, switchModel, recordInfo, chatPane, announceChat, setView, noteHook, adoptSession, history, write, resize, readOutput, peek, close, subscribe, subscribeAll, killAllSync, get: (id) => { const s = get(id); return s ? describe(s) : null; }, list: () => [...sessions.values()].map(describe), count: () => live().length, usesAccount: (accountId) => typeof accountId === 'string' && (live().some((x) => x.accountId === accountId) || [...lingering.values()].some((l) => l.accountId === accountId)), roles: () => roleIds().map((k) => ({ id: k, label: ROLES[k].label, color: ROLES[k].color, edits: ROLES[k].edits === true, team: TEAM_ROLES.includes(k) })), providers: () => providerIdsList().map((id) => { const p = provOf(id); let ok = false; try { ok = !!cmdOf(p); } catch { ok = false; } return { id: p.id, label: p.label, available: ok, capabilities: { resume: can(p, 'resume'), plugins: can(p, 'plugins'), mcp: can(p, 'mcp'), readOnly: can(p, 'readOnly'), ...(p.capabilities?.chat === true ? { chat: true } : {}), ...(p.capabilities?.modelOnResume === true ? { modelOnResume: true } : {}), ...Object.fromEntries(['mcpVerified', 'planner', 'state', 'rolePrompt'].filter((k) => p.capabilities?.[k] === false).map((k) => [k, false])) }, ...(typeof p.install === 'string' ? { install: p.install } : {}), ...(typeof p.permissionsNote === 'string' ? { note: p.permissionsNote } : {}) }; }) };
+  return { setTeamRole, defaultProvider, bypassAvailable: () => allowBypass() === true, create, resume, switchModel, switchAccount, recordInfo, chatPane, announceChat, setView, noteHook, adoptSession, history, write, resize, readOutput, peek, close, subscribe, subscribeAll, killAllSync, get: (id) => { const s = get(id); return s ? describe(s) : null; }, list: () => [...sessions.values()].map(describe), count: () => live().length, usesAccount: (accountId) => typeof accountId === 'string' && (live().some((x) => x.accountId === accountId) || [...lingering.values()].some((l) => l.accountId === accountId)), roles: () => roleIds().map((k) => ({ id: k, label: ROLES[k].label, color: ROLES[k].color, edits: ROLES[k].edits === true, team: TEAM_ROLES.includes(k) })), providers: () => providerIdsList().map((id) => { const p = provOf(id); let ok = false; try { ok = !!cmdOf(p); } catch { ok = false; } return { id: p.id, label: p.label, available: ok, capabilities: { resume: can(p, 'resume'), plugins: can(p, 'plugins'), mcp: can(p, 'mcp'), readOnly: can(p, 'readOnly'), ...(p.capabilities?.chat === true ? { chat: true } : {}), ...(p.capabilities?.modelOnResume === true ? { modelOnResume: true } : {}), ...Object.fromEntries(['mcpVerified', 'planner', 'state', 'rolePrompt'].filter((k) => p.capabilities?.[k] === false).map((k) => [k, false])) }, ...(typeof p.install === 'string' ? { install: p.install } : {}), ...(typeof p.permissionsNote === 'string' ? { note: p.permissionsNote } : {}) }; }) };
 }
 
 export function setupTerminals(app, { manager }) {
@@ -957,7 +1013,8 @@ export function setupTerminals(app, { manager }) {
   app.get('/api/terminals/history', (req, res) => res.json({ sessions: manager.history() }));
   // Retomada: campos mapeados um a um e SEM o 2º parâmetro (`audited` é só do runner de missões, depois de conferir a cópia da etapa)
   app.post('/api/terminals/resume', asyncRoute(async (req, res) => { const b = body(req); out(res, await manager.resume({ recordId: typeof b.recordId === 'string' ? b.recordId : '', fork: b.fork === true, reopen: b.reopen === true, cols: b.cols, rows: b.rows, acknowledgeProjectConfig: b.acknowledgeProjectConfig === true }), (r) => ({ session: r.session })); }));
-  app.post('/api/terminals/:id/team', (req, res) => out(res, manager.setTeamRole(req.params.id, body(req).role ?? null, { announce: true }), (r) => ({ session: r.session })));
+  app.post('/api/terminals/:id/switch-account', asyncRoute(async (req, res) => { const b = body(req); out(res, await manager.switchAccount(req.params.id, { accountId: b.accountId, acknowledgeProjectConfig: b.acknowledgeProjectConfig === true }), (r) => ({ session: r.session })); })); // troca a conta da conversa mantendo a sessão (limite estourado)
+  app.post('/api/terminals/:id/team',(req, res) => out(res, manager.setTeamRole(req.params.id, body(req).role ?? null, { announce: true }), (r) => ({ session: r.session })));
   app.post('/api/terminals/:id/input', (req, res) => out(res, manager.write(req.params.id, body(req).data)));
   app.post('/api/terminals/:id/resize', (req, res) => out(res, manager.resize(req.params.id, body(req).cols, body(req).rows), (r) => ({ session: r.session })));
   app.post('/api/terminals/:id/close', (req, res) => out(res, manager.close(req.params.id), (r) => ({ closed: r.closed, wasRunning: r.wasRunning, worktreeId: r.worktreeId, stillAlive: r.stillAlive === true })));
