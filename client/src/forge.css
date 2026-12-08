@@ -7,22 +7,22 @@
 
 /* ======================================================================= 0. tokens */
 :root {
-  color-scheme: dark; --tint: 255 255 255; /* cor das sobreposições translúcidas (themes.css troca nos temas claros) */
+  color-scheme: dark; --tint: 239 236 227; /* cor das sobreposições translúcidas (themes.css troca nos temas claros) */
   /* planos: barra lateral e rodapé (--side), editor/terminais (--surface), painel direito (--panel), elevado (cartão, campo, popover) */
-  --side: #232323; --surface: #1c1c1c; --panel: #212121; --term-bg: #1c1c1c;
+  --side: #0b0b0c; --surface: #0e0e10; --panel: #101012; --term-bg: #0b0b0c;
   --bg: var(--side); --canvas: var(--surface);
-  --raise: #2a2a2a; --raise2: #303030; --raise3: #383838; --raise-quiet: rgb(var(--tint) / .03);
-  --card: #222222; --field: #181818; /* cartões sobre o editor (Configurações, Missões) e campos de texto rebaixados */
-  --line: rgb(var(--tint) / .07); --line-strong: rgb(var(--tint) / .12); --line-control: rgb(var(--tint) / .18);
+  --raise: #161618; --raise2: #1d1d20; --raise3: #26262a; --raise-quiet: rgb(var(--tint) / .03);
+  --card: #121214; --field: #0d0d0f; /* cartões sobre o editor (Configurações, Missões) e campos de texto rebaixados */
+  --line: rgb(var(--tint) / .12); --line-strong: rgb(var(--tint) / .22); --line-control: rgb(var(--tint) / .34);
   /* texto (todos ≥ 4,5:1 sobre --surface, exceto --faint, só para metadado ao lado de texto principal) */
-  --strong: #f3f3f3; --text: #d8d8d8; --dim: #a1a1a1; --faint: #858585;
+  --strong: #efece3; --text: #d8d4c8; --dim: #9a968b; --faint: #85817a;
   /* ação primária neutra: chip claro com texto escuro (como o "Create PR" do Orca); foco em branco translúcido */
-  --bone: #e9e9e9; --bone-hover: #ffffff; --ink: #141414; --focus: rgb(var(--tint) / .55);
+  --bone: #efece3; --bone-hover: #ffffff; --ink: #0b0b0c; --focus: rgb(var(--tint) / .55);
   --brand: #3a3a3a; --brand-soft: #d6d6d6; --brand-bg: rgb(var(--tint) / .06); --brand-line: rgb(var(--tint) / .16);
   --glow-sm: 0 0 0 2px rgb(var(--tint) / .22); --glow-md: 0 0 0 2px rgb(var(--tint) / .3);
   /* estado */
-  --st-work: #e3b341; --st-wait: #f08c3a; --st-ok: #4fbf7f; --st-err: #ef5f5f; --st-idle: #707070;
-  --run: var(--st-work); --run-text: #ecc25c; --ok: var(--st-ok); --warn: var(--st-wait); --err: var(--st-err); --muted: var(--dim); --interrupted: #9b9bb0;
+  --st-work: #d9d2b4; --st-wait: #c99a62; --st-ok: #4fbf7f; --st-err: #ef5f5f; --st-idle: #707070;
+  --run: var(--st-work); --run-text: #e6dfc2; --ok: var(--st-ok); --warn: var(--st-wait); --err: var(--st-err); --muted: var(--dim); --interrupted: #9b9bb0;
   --ok-text: #6fd29b; --warn-text: #f5a35c; --danger-text: #f27b7b;
   --ok-bg: rgba(79, 191, 127, .12); --warn-bg: rgba(240, 140, 58, .12); --err-bg: rgba(239, 95, 95, .12);
   --led-run: var(--st-work); --led-ok: var(--st-ok); --led-warn: var(--st-wait); --led-err: var(--st-err); --led-idle: #5a5a5a;
@@ -30,12 +30,12 @@
   /* sem cor por papel: todos os papéis no mesmo cinza */
   --c-builder: #9a9a9a; --c-pilot: #9a9a9a; --c-review: #9a9a9a; --c-scout: #9a9a9a; --c-tower: #9a9a9a;
   /* tipografia */
-  --sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  --sans: var(--mono); /* o app inteiro na fonte de terminal, como a arte ASCII */
   --mono: 'Geist Mono Variable', 'Geist Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
   --fs-xs: 11.5px; --fs-sm: 12.5px; --fs-md: 13px; --fs-lg: 15px; --fs-xl: 20px; --fs-2xl: 26px;
   --caps-track: .02em; --caps-size: 11.5px;
   /* forma */
-  --r-1: 4px; --r-2: 6px; --r-3: 8px; --r-4: 10px;
+  --r-1: 0; --r-2: 1px; --r-3: 2px; --r-4: 2px; /* cantos retos, de terminal */
   --w-side: 272px;
   /* movimento */
   --ease: cubic-bezier(.2, .8, .2, 1); --ease-in-out: cubic-bezier(.65, 0, .35, 1);

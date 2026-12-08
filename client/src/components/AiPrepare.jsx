@@ -91,7 +91,7 @@ export default function AiPrepare({ mode = 'first', onDone }) {
 
   return (
     <div className="ap" role="dialog" aria-modal="true" aria-labelledby="ap-title">
-      <AsciiBackdrop className="ap-bg" cx={0.5} h={4.6} />
+      <AsciiBackdrop className="ap-bg" scene="castle" cx={0.5} h={3.4} />
       <div className="ap-card">
 
         {phase === 'scan' ? (

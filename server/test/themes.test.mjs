@@ -19,7 +19,7 @@ test('lista: há um tema preto, um branco e um anoitecer, com nomes próprios, m
   assert.deepEqual(THEMES.map((t) => t.name), ['Bigorna', 'Obsidiana', 'Marfim', 'Crepúsculo', 'Brasa', 'Musgo', 'Pergaminho']);
   assert.equal(DEFAULT_THEME, 'bigorna'); assert.equal(token('obsidiana', 'surface'), '#000000'); assert.ok(lum(token('marfim', 'surface')) > 0.9);
   assert.equal(new Set(THEMES.map((t) => t.id)).size, THEMES.length); assert.ok(THEMES.every((t) => t.hint && /^[a-z]+$/.test(t.id)));
-  assert.equal(token('bigorna', 'surface'), '#1c1c1c', 'o padrão continua sendo o grafite do forge.css'); assert.equal(block('bigorna'), undefined);
+  assert.equal(token('bigorna', 'surface'), '#0e0e10', 'o padrão continua sendo o carvão do forge.css'); assert.equal(block('bigorna'), undefined);
 });
 
 test('paridade: cliente e servidor conhecem exatamente os mesmos temas e o mesmo padrão', () => {
@@ -55,7 +55,7 @@ test('contraste AA em todos os temas: textos sobre todas as superfícies, botõe
 
 test('terminais: o fundo é o do tema, o texto e as cores ANSI são legíveis, e nos temas claros o xterm corrige o contraste dos programas', () => {
   for (const t of THEMES) {
-    const o = termOptions(t.id); assert.equal(o.theme.background, t.id === DEFAULT_THEME ? '#1c1c1c' : token(t.id, 'term-bg'), `${t.id}: igual ao --term-bg`);
+    const o = termOptions(t.id); assert.equal(o.theme.background, t.id === DEFAULT_THEME ? '#0b0b0c' : token(t.id, 'term-bg'), `${t.id}: igual ao --term-bg`);
     assert.equal(o.minimumContrastRatio, t.light ? 4.5 : 1); assert.ok(ratio(o.theme.foreground, o.theme.background) >= 7, t.id);
     for (const c of ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan']) assert.ok(ratio(o.theme[c], o.theme.background) >= 4.5, `${t.id}: ${c} ${ratio(o.theme[c], o.theme.background).toFixed(2)}`);
     for (const c of ['black', 'white', 'brightBlack', 'brightWhite', 'cursor', 'cursorAccent', 'selectionBackground']) assert.ok(o.theme[c], `${t.id}: ${c}`);
@@ -77,7 +77,7 @@ test('Configurações > Aparência: todos os temas aparecem, em rádios de verda
 test('as camadas usadas pelo app não têm mais branco translúcido fixo: toda sobreposição segue o tema', () => {
   for (const f of ['forge.css', 'flows.css', 'home.css', 'smith.css', 'live.css', 'missions-workflow.css']) assert.ok(!/rgba\(255, ?255, ?255/.test(src(f)), f);
   for (const f of ['flows.css', 'forge.css', 'teams.css', 'missions-workflow.css']) assert.ok(!/background: (#0|#1[0-9a-c]|#2[0-9a-f]{5}|rgba\(28, 28, 28|rgba\(0, 0, 0, \.9)/.test(src(f).replace(/\.fx-setup-art \{[^}]*\}/, '')), `${f}: fundo escuro fixo não acompanha o tema claro`);
-  assert.match(forge, /--tint: 255 255 255;/); for (const id of ['marfim', 'pergaminho']) { const [r] = /--tint: (\d+)/.exec(block(id)).slice(1).map(Number); assert.ok(r < 90, `${id}: sobreposição escura`); }
+  assert.match(forge, /--tint: 239 236 227;/); for (const id of ['marfim', 'pergaminho']) { const [r] = /--tint: (\d+)/.exec(block(id)).slice(1).map(Number); assert.ok(r < 90, `${id}: sobreposição escura`); }
 });
 
 test('sincronização: o tema escolhido vai ao servidor, o do servidor vence o cache, e o cache antigo é migrado uma vez', async () => {

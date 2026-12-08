@@ -28,3 +28,12 @@ test('renderFrame: cena do elmo tem forma própria e não tem faíscas', () => {
   const h = renderFrame(100, 40, { t: 0.5, scene: 'helm' }), f = renderFrame(100, 40, { t: 0.5, scene: 'forge' });
   assert.equal(h.split('\n').length, 40); assert.match(h, /[#%@]/); assert.notEqual(h, f);
 });
+
+test('renderFrame: dragão e castelo (cenas 2D) têm forma, são determinísticos e animam', () => {
+  for (const scene of ['dragon', 'castle']) {
+    const a = renderFrame(120, 44, { t: 1, scene, h: 4 }), b = renderFrame(120, 44, { t: 1, scene, h: 4 });
+    assert.equal(a, b); assert.equal(a.split('\n').length, 44); assert.match(a, /[#%@]/);
+    assert.notEqual(a, renderFrame(120, 44, { t: 2.3, scene, h: 4 }), `${scene}: anima com o tempo`);
+  }
+  assert.notEqual(renderFrame(80, 30, { scene: 'dragon' }), renderFrame(80, 30, { scene: 'castle' }));
+});

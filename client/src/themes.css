@@ -3,7 +3,7 @@
    --tint é a cor das sobreposições translúcidas (contornos, hover, seleção): clara nos temas escuros, escura nos claros. As cores de ESTADO mantêm o significado em todos. */
 /* a miniatura parte das cores base, não das do tema ativo: assim cada uma se parece com o tema de verdade */
 .thm-prev { --tint: 255 255 255; --st-work: #e3b341; --st-ok: #4fbf7f; }
-.thm-prev[data-theme="bigorna"] { --side: #232323; --surface: #1c1c1c; --panel: #212121; --raise2: #303030; --strong: #f3f3f3; --dim: #a1a1a1; --bone: #efb956; --st-work: #e3b341; --st-ok: #4fbf7f; --tint: 255 255 255; --line-strong: rgb(var(--tint) / .12); }
+.thm-prev[data-theme="bigorna"] { --side: #0b0b0c; --surface: #0e0e10; --panel: #101012; --raise2: #1d1d20; --strong: #efece3; --dim: #9a968b; --bone: #efece3; --st-work: #d9d2b4; --st-ok: #4fbf7f; --tint: 239 236 227; --line-strong: rgb(var(--tint) / .22); }
 
 /* Obsidiana: preto total, com o branco como ação primária */
 :root[data-theme="obsidiana"], .thm-prev[data-theme="obsidiana"] {

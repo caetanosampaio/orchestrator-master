@@ -6,7 +6,7 @@ const term = (base, background, foreground, cursor, selectionBackground, over = 
 
 export const DEFAULT_THEME = 'bigorna';
 export const THEMES = Object.freeze([
-  { id: 'bigorna', name: 'Bigorna', hint: 'Grafite neutro, o padrão', light: false, term: term(DARK, '#1c1c1c', '#d6d6d6', '#e8e8e8', 'rgba(255, 255, 255, .16)') },
+  { id: 'bigorna', name: 'Bigorna', hint: 'Carvão e osso, o padrão', light: false, term: term(DARK, '#0b0b0c', '#d8d4c8', '#efece3', 'rgba(255, 255, 255, .16)') },
   { id: 'obsidiana', name: 'Obsidiana', hint: 'Preto total', light: false, term: term(DARK, '#000000', '#dcdcdc', '#f2f2f2', 'rgba(255, 255, 255, .2)') },
   { id: 'marfim', name: 'Marfim', hint: 'Branco, para o dia', light: true, term: term(LIGHT, '#fdfcf9', '#2f2c26', '#16140f', 'rgba(154, 92, 8, .22)') },
   { id: 'crepusculo', name: 'Crepúsculo', hint: 'O anoitecer, em índigo e ouro', light: false, term: term(DARK, '#100d20', '#ddd5ee', '#ffb454', 'rgba(150, 130, 230, .36)', { black: '#2b2553', brightBlack: '#8d82b0' }) },
