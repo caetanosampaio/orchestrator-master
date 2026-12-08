@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { Btn as BaseBtn } from './ui.jsx';
 import ProviderLogo from './ProviderLogo.jsx';
+import { BirgonaLoader, BirgonaEmpty } from './Birgona.jsx';
 import AiPrepare from './AiPrepare.jsx'; // import circular de propósito: cada um só é usado na hora de renderizar
 import {
   LOGIN_METHODS, DEFAULT_METHOD, LOGIN_INTRO, LOGIN_POLL_MS, NAME_MAX, MAX_ACCOUNTS,
@@ -280,7 +281,7 @@ export default function AccountsPanel({ noPrepare = false }) {
       <p className="dim small oc-lead">O FORGE usa as contas que você conectar aqui, de qualquer IA (Claude Code, Codex CLI). A conta “deste computador” é o login que você já usa fora do FORGE; as outras ficam isoladas, com o login guardado só pelo FORGE. Basta uma conta conectada de alguma IA.</p>
       {msg && <p className={`oc-note ${msg.kind === 'err' ? 'err' : 'ok'}`} role={msg.kind === 'err' ? 'alert' : 'status'}>{msg.text}</p>}
       {loadErr && <p className="oc-note err" role="alert">{loadErr}</p>}
-      {!loaded && <p className="dim small" role="status">Carregando contas…</p>}
+      {!loaded && <div className="set-loading"><BirgonaLoader text="Carregando contas…" /></div>}
       {groups.map((g) => (
         <section key={g.id} className="acc-group" aria-label={`Contas do ${g.label}`}>
           <h3 className="acc-gh"><ProviderLogo id={g.id} size={18} />{g.label}</h3>
@@ -289,7 +290,7 @@ export default function AccountsPanel({ noPrepare = false }) {
             : <p className="dim small">Nenhuma conta do {g.label} ainda.</p>}
         </section>
       ))}
-      {loaded && !loadErr && !data.accounts.length && !groups.length && <p className="dim small">Nenhuma conta ainda. Instale o Claude Code ou o Codex CLI e verifique de novo.</p>}
+      {loaded && !loadErr && !data.accounts.length && !groups.length && <BirgonaEmpty className="set-blank" mood="sleepy" size={56} title="Nenhuma conta ainda" description="Instale o Claude Code ou o Codex CLI e verifique de novo." />}
       {loaded && !loadErr && machines.length > 0 && (
         <div className="acc-actions">
           {machines.map((p) => <Btn key={p.id} onClick={() => linkMachine(p)} disabled={busyId === `machine:${p.id}`} title={`Usar no FORGE o login do ${p.label} que este computador já tem (não faz login nem logout).`}><ProviderLogo id={p.id} size={14} />{busyId === `machine:${p.id}` ? 'Vinculando…' : `Adicionar conta deste computador (${p.label})`}</Btn>)}

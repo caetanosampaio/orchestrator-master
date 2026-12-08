@@ -1,41 +1,49 @@
-/* painel do GitHub: sobe acima do ícone, do mesmo tamanho e na mesma linguagem do painel do ferreiro (smith.css) */
-.gh-pop { position: fixed; z-index: 60; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden auto; padding: 14px 14px 10px; border-radius: 12px; background: var(--raise, #2a2a2a); color: var(--dim, #a1a1a1); box-shadow: var(--shadow-pop, 0 18px 48px -12px rgba(0, 0, 0, .6)); font: 450 12px/1.4 var(--sans, system-ui); outline: none; animation: gm-in .16s var(--ease, ease) both; }
-.gh-pop b { color: var(--strong, #fff); font-weight: 560; }
-.gh-pop-h { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
-.gh-avatar { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgb(var(--tint, 255 255 255) / .08); color: var(--strong, #fff); }
+/* Painel do GitHub (components/GitHubButton.jsx): sobe acima do ícone, na linguagem dos menus do redesign (cartão claro, canto 14, sombra de popover).
+   Só tokens; estado com glifo e texto. Movimento para com "Animações reduzidas" e prefers-reduced-motion. */
+.gh-pop { position: fixed; z-index: var(--z-pop); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden auto; padding: var(--sp-4) var(--sp-4) var(--sp-3); border-radius: var(--r-pop); background: var(--raise); color: var(--dim); box-shadow: var(--shadow-pop); font: 450 var(--fs-sm)/1.45 var(--sans); outline: none; transform-origin: bottom left; animation: gh-in var(--dur-2) var(--ease-out) both; }
+.gh-pop b { color: var(--strong); font-weight: 600; }
+.gh-pop-h { display: flex; align-items: center; gap: 10px; margin-bottom: var(--sp-3); }
+.gh-avatar { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: rgb(var(--tint) / .07); color: var(--strong); }
 .gh-who { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.gh-who b { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.gh-who em { color: var(--faint, #858585); font-style: normal; font-size: 11px; }
-.gh-who em.ok { color: var(--ok-text, #4ade80); }
-.gh { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.gh-who b { overflow: hidden; font-size: var(--fs-md); text-overflow: ellipsis; white-space: nowrap; }
+.gh-who em { display: inline-flex; align-items: center; gap: 5px; color: var(--faint); font-style: normal; font-size: var(--fs-xs); }
+.gh-who em.ok { color: var(--ok-text); }
+.gh-who em.ok::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--st-ok); }
+.gh { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 .gh p { margin: 0; }
 .gh > .btn, .gh > a.btn { align-self: stretch; justify-content: center; text-align: center; }
-.gh-note { color: var(--faint, #858585); font-size: 11.5px; }
-.gh-code { color: var(--strong, #fff); font: 600 22px var(--mono, monospace); letter-spacing: .1em; text-align: center; padding: 8px; border-radius: 8px; background: rgb(var(--tint, 255 255 255) / .05); user-select: all; }
-.gh-repo { display: flex; flex-direction: column; padding: 10px 11px; border-radius: 10px; background: rgb(var(--tint, 255 255 255) / .045); min-width: 0; }
-.gh-owner { color: var(--faint, #858585); font-size: 11px; }
-.gh-repo > b { overflow: hidden; font-size: 14px; letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
-.gh-repo p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; font-size: 11px; }
-.gh-branch { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: rgb(var(--tint, 255 255 255) / .08); color: var(--strong, #fff); font-family: var(--mono, monospace); font-size: 10.5px; }
+.gh-loading { align-self: center; padding: var(--sp-3) 0; }
+.gh-note { color: var(--faint); font-size: var(--fs-xs); line-height: 1.5; }
+.gh-code { color: var(--strong); font: 600 22px var(--mono); letter-spacing: .1em; text-align: center; padding: 10px; border-radius: var(--r-4); background: rgb(var(--tint) / .05); box-shadow: inset 0 0 0 1px var(--line); user-select: all; }
+.gh-repo { display: flex; flex-direction: column; padding: var(--sp-3); border-radius: var(--r-4); background: var(--card); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); min-width: 0; }
+.gh-owner { color: var(--faint); font-size: var(--fs-xs); }
+.gh-repo > b { overflow: hidden; font-size: var(--fs-lg); letter-spacing: var(--tracking-tight); text-overflow: ellipsis; white-space: nowrap; }
+.gh-repo p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: var(--sp-2); font-size: var(--fs-xs); }
+.gh-branch { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: var(--r-pill); background: rgb(var(--tint) / .07); color: var(--strong); font-family: var(--mono); font-size: 11px; }
 .gh-sync { display: inline-flex; align-items: center; gap: 5px; }
-.gh-sync i { width: 6px; height: 6px; border-radius: 50%; background: var(--st-work, #e3b341); }
-.gh-sync.ok i { background: var(--run, #22c55e); }
+.gh-sync i { width: 6px; height: 6px; border-radius: 50%; background: var(--st-wait); }
+.gh-sync.ok i { background: var(--st-ok); }
 .gh-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
 .gh-stats li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 0; }
-.gh-stats li + li { border-left: 1px solid var(--line, rgb(255 255 255 / .08)); }
-.gh-stats b { font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.gh-stats li:not(.pend) b { color: var(--faint, #858585); }
-.gh-stats li.pend b { color: var(--st-work, #e3b341); }
-.gh-stats span { color: var(--faint, #858585); font-size: 10.5px; }
-.gh-h { margin: 2px 0 -2px; padding-top: 10px; border-top: 1px solid var(--line, rgb(255 255 255 / .08)); color: var(--dim, #a1a1a1); font: 450 12px var(--sans, system-ui); }
+.gh-stats li + li { border-left: 1px solid var(--line); }
+.gh-stats b { font-size: var(--fs-xl); font-weight: 650; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.gh-stats li:not(.pend) b { color: var(--faint); }
+.gh-stats li.pend b { color: var(--warn-text); }
+.gh-stats span { color: var(--faint); font-size: var(--fs-xs); }
+.gh-h { margin: 2px 0 -4px; padding-top: var(--sp-3); border-top: 1px solid var(--line); color: var(--strong); font: 600 var(--fs-sm) var(--sans); }
 .gh-commits { margin: 0; padding: 0; list-style: none; }
-.gh-commits li { display: flex; align-items: baseline; gap: 10px; padding: 4px 0; min-width: 0; }
-.gh-commits span { flex: 1; overflow: hidden; color: var(--dim, #a1a1a1); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.gh-commits li:first-child span { color: var(--strong, #fff); }
-.gh-commits time { flex: none; color: var(--faint, #858585); font-size: 11px; font-variant-numeric: tabular-nums; }
-.gh-foot { display: flex; align-items: center; justify-content: space-between; gap: 2px; margin: 0 -4px; padding-top: 8px; border-top: 1px solid var(--line, rgb(255 255 255 / .08)); }
-/* os três botões do rodapé reagem do mesmo jeito: texto claro sobre um fundo suave */
-.gh-link { padding: 4px 5px; border: 0; border-radius: 6px; background: none; color: var(--dim, #a1a1a1); font: 450 11.5px var(--sans, system-ui); text-decoration: none; white-space: nowrap; cursor: pointer; transition: color .12s, background-color .12s; }
-.gh-foot .gh-link:hover, .gh-leave .gh-link:hover, .gh-link:focus-visible { background: rgb(var(--tint, 255 255 255) / .09); color: var(--strong, #fff); text-decoration: none; }
-.gh-link.danger { color: #f87171; margin-right: 8px; }
-.gh-leave { display: flex; flex-direction: column; gap: 6px; padding-top: 9px; border-top: 1px solid var(--line, rgb(255 255 255 / .08)); }
+.gh-commits li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; min-width: 0; }
+.gh-commits span { flex: 1; overflow: hidden; color: var(--dim); font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
+.gh-commits li:first-child span { color: var(--strong); }
+.gh-commits time { flex: none; color: var(--faint); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.gh-foot { display: flex; align-items: center; justify-content: space-between; gap: 2px; margin: 0 -4px; padding-top: var(--sp-2); border-top: 1px solid var(--line); }
+/* os botões do rodapé reagem do mesmo jeito: texto forte sobre um fundo suave, em pílula */
+.gh-link { padding: 5px 10px; border: 0; border-radius: var(--r-pill); background: none; color: var(--dim); font: 550 var(--fs-xs) var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer; transition: var(--t-color); }
+.gh-foot .gh-link:hover, .gh-leave .gh-link:hover, .gh-link:focus-visible { background: rgb(var(--tint) / .08); color: var(--strong); text-decoration: none; }
+.gh-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.gh-link.danger { color: var(--danger-text); margin-right: 8px; }
+.gh-leave .gh-link.danger:hover { background: var(--err-bg); color: var(--danger-text); }
+.gh-leave { display: flex; flex-direction: column; gap: 6px; padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+@keyframes gh-in { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+html[data-motion="reduced"] .gh-pop, html[data-motion="reduced"] .gh-pop * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .gh-pop, .gh-pop * { animation: none !important; transition: none !important; } }

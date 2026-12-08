@@ -4,6 +4,7 @@ import { Icon } from './ui.jsx';
 import StatusGlyph from './StatusGlyph.jsx';
 import ProviderLogo from './ProviderLogo.jsx';
 import { toneGlyph } from './FlowHeader.jsx';
+import { BirgonaEmpty } from './Birgona.jsx';
 
 // Workflow da missão v2: pipeline em fases de CIMA PARA BAIXO, um cartão por etapa mais o nó de ENTREGA, na linguagem das superfícies do Cockpit (cartão grafite, contorno
 // fino, glifo de estado do shell). À esquerda, uma trilha discreta numera as fases (o nó de Entrega leva a bandeira de chegada). Os conectores saem da base de cada nó e
@@ -100,7 +101,7 @@ export default function FlowWorkflow({ workflow, selectedId, onSelect }) {
     return { ...e, d: edgePathDown(x1, y1 + 3, x2, y2 - 3, my, 12), x1, y1, x2, y2 };
   }).filter(Boolean), [edges, geom]);
 
-  if (!nodes.length) return <div className="mwf-root fl-wf mwf-empty" role="group" aria-label="Workflow da missão"><p>Esta missão não tem etapas.</p></div>;
+  if (!nodes.length) return <div className="mwf-root fl-wf mwf-empty" role="group" aria-label="Workflow da missão"><BirgonaEmpty size={48} title="Esta missão não tem etapas." description="Edite a missão para adicionar a primeira etapa." /></div>;
 
   return (
     <div className={`mwf-root fl-wf${entering ? ' fl-enter' : ''}`} role="group" aria-label="Workflow da missão">

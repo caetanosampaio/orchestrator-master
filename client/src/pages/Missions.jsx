@@ -12,6 +12,7 @@ import FlowTerminals from '../components/FlowTerminals.jsx';
 import FlowBriefing, { ProposalTray } from '../components/FlowBriefing.jsx';
 import { flowTerminalTabs, plannerTabs } from '../flow-terminals.js';
 import { Icon } from '../components/ui.jsx';
+import { Birgona, BirgonaLoader } from '../components/Birgona.jsx';
 import { api } from '../api.js';
 
 const SEL_KEY = 'forge.flows.selected';
@@ -294,9 +295,10 @@ export default function Missions({ onOpenCockpit, data, stream = null, onBack = 
         )}
         <ProposalTray rows={trayRows} onOpen={openProposal} onDismiss={onTrayDismiss} busyId={dismissingId} />
         {flows === null ? (
-          <div className="fl-center"><p className={`fl-note${unavailable ? ' err' : ''}`} role="status">{unavailable ? failure.message : 'Carregando…'}</p></div>
+          <div className="fl-center">{unavailable ? <p className="fl-note err" role="status">{failure.message}</p> : <div className="fl-loading"><BirgonaLoader text="Carregando missões…" /></div>}</div>
         ) : !flow ? (
           <div className="fl-scroll fl-scroll-blank"><div className="fl-blank">
+            <Birgona size={56} mood={failure ? 'error' : 'idle'} className="fl-blank-mascot" />
             <h1>Missões</h1>
             <p>Divida um objetivo em etapas e deixe cada uma com um agente (Claude ou Codex) rodando num terminal real. Aqui você vê o workflow e o andamento de verdade.</p>
             <p className="dim">Prefere descrever o que quer? Em “Nova por briefing” o Planejador conversa com você num terminal, lê o projeto e propõe as etapas; você revisa antes de criar.</p>

@@ -3,6 +3,7 @@ import { api } from '../../api.js';
 import { Btn } from '../ui.jsx';
 import { Row, Card } from './SettingsUi.jsx';
 import { installedText, changesText, targetVersion, confirmLines, jobView, commitHint } from '../../update-view.js';
+import { BirgonaLoader } from '../Birgona.jsx';
 
 /**
  * Atualização: a versão em uso, o que o código local tem de novo e o botão que faz o mesmo que `npm run enviar`.
@@ -24,7 +25,7 @@ export function UpdateSection() {
     finally { setBusy(false); load(); }
   };
 
-  if (!st) return err ? <p className="oc-note err" role="alert">{err}</p> : <p className="dim small" role="status">Lendo a versão…</p>;
+  if (!st) return err ? <p className="oc-note err" role="alert">{err}</p> : <div className="set-loading"><BirgonaLoader text="Lendo a versão…" /></div>;
   const job = jobView(st.job), hint = commitHint(st.job), next = targetVersion(st, big), cur = st.running?.version ?? '?';
   return (
     <div className="upd">

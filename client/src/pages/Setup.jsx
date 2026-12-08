@@ -3,13 +3,13 @@ import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { usePrefs, usePrefersReduced } from '../hooks.js';
 import { mountScene } from '../forge-scene.js';
-import { logoSvg } from '../forge-logo.mjs';
 import { prereqIssues } from '../prereqs.js';
 import AccountsPanel from '../components/AccountsPanel.jsx';
 import StatusGlyph from '../components/StatusGlyph.jsx';
 import ProviderLogo from '../components/ProviderLogo.jsx';
 import { Icon } from '../components/ui.jsx';
 import AgentPick from '../components/AgentPick.jsx';
+import { Birgona } from '../components/Birgona.jsx';
 
 const STEPS = [
   { id: 'welcome', label: 'Boas-vindas' },
@@ -19,7 +19,6 @@ const STEPS = [
   { id: 'workspace', label: 'Workspace' },
   { id: 'done', label: 'Pronto' },
 ];
-const LOGO = logoSvg({ variant: 'mark', ink: 'currentColor', stroke: 2.6 });
 
 /** A cena da forja animada (pixel art própria, forge-scene.js), escalada sem suavizar. Para com "Animações reduzidas". */
 function Scene() {
@@ -80,7 +79,7 @@ export default function Setup({ onFinish }) {
   return (
     <div className="fx-setup" role="dialog" aria-modal="true" aria-labelledby="fx-setup-t">
       <div className="fx-setup-art">
-        <div className="fx-setup-brand"><span className="fx-setup-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LOGO }} /><b>Forge</b></div>
+        <div className="fx-setup-brand"><span className="fx-setup-logo" aria-hidden="true"><Birgona size={30} mood={checking || busy ? 'working' : step.id === 'done' ? 'happy' : 'idle'} /></span><b>Forge</b></div>
         <div className="fx-setup-stage"><Scene /></div>
         <p className="fx-setup-tag">Seus agentes de IA, trabalhando juntos na mesma forja.</p>
       </div>
@@ -94,6 +93,7 @@ export default function Setup({ onFinish }) {
         </ol>
         <section key={step.id} ref={card} className={`fx-setup-card ${dir > 0 ? 'fwd' : 'back'}`}>
           {step.id === 'welcome' && <>
+            <Birgona size={64} mood="happy" className="fx-setup-mascot" />
             <h1 id="fx-setup-t">Bem-vindo ao Forge</h1>
             <p className="fx-setup-lead">Aqui cada agente (Claude Code, Codex) trabalha no próprio terminal, e você acompanha a equipe inteira ao vivo. Vamos acender a forja em poucos passos.</p>
             <label className="fx-setup-field">Como quer ser chamado?
@@ -159,6 +159,7 @@ export default function Setup({ onFinish }) {
             </form>
           </>}
           {step.id === 'done' && <>
+            <Birgona size={64} mood="happy" className="fx-setup-mascot" />
             <h1 id="fx-setup-t">A forja está acesa{prefs.name ? `, ${prefs.name}` : ''}.</h1>
             <p className="fx-setup-lead">Abra uma equipe pronta no Cockpit ou um terminal avulso. No painel Live, à direita, você vê o localhost do projeto e o que cada agente está fazendo.</p>
             <ul className="fx-setup-tips">

@@ -4,6 +4,7 @@ import { agoLabel, changeStatus, changesSummary, lineDelta, splitPath } from '..
 import ProviderLogo from './ProviderLogo.jsx';
 import StatusGlyph from './StatusGlyph.jsx';
 import { Icon } from './ui.jsx';
+import { BirgonaLoader } from './Birgona.jsx';
 
 // estado da etapa da missão -> estado do glifo (a forma diz o estado; o texto ao lado diz o mesmo)
 const STEP_GLYPH = { running: 'working', waiting: 'waiting', completed: 'done', failed: 'failed', pending: 'idle', skipped: 'exited', cancelled: 'exited' };
@@ -95,7 +96,7 @@ export default function LiveChanges({ wsId, active = true, busy = false, mission
           <button type="button" className="fx-ibtn sm" onClick={refresh} aria-label="Atualizar a lista de arquivos" title="Atualizar agora"><Icon name="refresh" size={13} /></button>
         </h3>
         {failure && <p className="lv-msg err" role="alert">{failure}</p>}
-        {!data && !failure && loading && <p className="lv-msg">Lendo as alterações do projeto…</p>}
+        {!data && !failure && loading && <div className="lv-msg"><BirgonaLoader text="Lendo as alterações do projeto…" size={18} /></div>}
         {data && (
           <>
             <p className={`lv-sum${sum.state === 'error' ? ' err' : ''}`}>

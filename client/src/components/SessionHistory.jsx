@@ -6,6 +6,7 @@ import { historyRows, resumeBody, needsConfigAck, restoreSummary, restorePlan, b
 import Dialog from './Dialog.jsx';
 import ConversationHistory from './ConversationHistory.jsx';
 import { Btn, Icon, fmtTime } from './ui.jsx';
+import { BirgonaLoader } from './Birgona.jsx';
 
 function Row({ r, busy, locked, onResume }) {
   const can = r.resumable || r.reopen; // reopen: volta como terminal novo (sem conversa para retomar)
@@ -108,7 +109,7 @@ export function SessionHistoryBody({ ws, topicId, where, order = [], autoRestore
         <Btn kind="quiet" onClick={load} title="Reler o histórico"><Icon name="restore" size={14} /> Atualizar</Btn>
       </div>
       {err && <div className="banner err" role="alert">{err}</div>}
-      {list === null && !err && <p className="dim" role="status">Carregando…</p>}
+      {list === null && !err && <BirgonaLoader text="Carregando sessões…" size={18} />}
       {list !== null && summary && <p className="sh-sum" role="status"><Icon name="alertCircle" size={14} /> {summary}.</p>}
       {list !== null && !rows.restore.length && !rows.others.length && <p className="dim">Nenhuma sessão registrada {onlyTopic ? 'neste tópico' : 'neste workspace'} ainda.</p>}
       {rows.restore.length > 0 && <section aria-label="Sessões que estavam abertas"><div className="sh-h"><h3 className="oc-h">Estavam abertas</h3><Btn kind="primary" disabled={busy !== null} onClick={restoreAll} title="Retoma todas as sessões desta lista, uma a uma (nunca faz fork)">{progress ? `Restaurando ${progress.i} de ${progress.n}…` : `Restaurar todas (${rows.restore.length})`}</Btn></div><ul className="sh-list">{rows.restore.map((r) => <Row key={r.id} r={r} busy={busy} locked={busy !== null} onResume={resume} />)}</ul></section>}

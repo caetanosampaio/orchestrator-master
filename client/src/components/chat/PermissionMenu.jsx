@@ -39,7 +39,7 @@ export default function PermissionMenu({ value, modes, locked = false, blocked =
     <div className="ch-perm" ref={wrap}>
       <button ref={btn} type="button" className={`ch-chip${full ? ' full' : ''}`} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? pop : undefined}
         onClick={() => { if (pending) return; if (open) close(); else setOpen(true); }} title={full ? 'O agente age sem pedir a sua permissão. Clique para mudar.' : `Permissões: ${cur.text} Clique para mudar.`}>
-        <span className="sr">Permissões: </span>{full && <Icon name="alert" size={12} />}<span>{working ? 'Trocando…' : cur.label}</span><Icon name="chevronDown" size={11} />
+        <span className="sr">Permissões: </span>{full && <Icon name="alert" size={13} />}<span>{working ? 'Trocando…' : cur.label}</span><Icon name="chevronDown" size={12} />
       </button>
       {open && (
         <div className="ch-perm-pop" id={pop} role="dialog" aria-label="Permissões do agente">

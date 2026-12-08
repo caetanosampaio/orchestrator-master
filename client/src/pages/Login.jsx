@@ -1,14 +1,12 @@
 import React, { useCallback, useEffect, useId, useReducer, useRef, useState } from 'react';
 import { auth } from '../api.js';
-import { logoSvg } from '../forge-logo.mjs';
-import { AsciiBackdrop, AsciiBanner, AsciiSpinner } from '../components/AsciiScene.jsx';
+import { mountEmbers } from '../login-embers.js';
+import { Birgona } from '../components/Birgona.jsx';
 import { desktopInfo } from '../components/DesktopTitleBar.jsx';
 import {
   FIELDS, LEGAL_LINKS, MODE_TEXT, OAUTH_LABEL, OAUTH_POLL_MS, RESET_SENT_TEXT,
   authErrorMessage, formReducer, initialForm, isBusy, oauthPollStep, passwordRules, safeExternalUrl, validateForm,
 } from '../auth-view.js';
-
-const LOGO = logoSvg({ variant: 'mark', ink: 'currentColor', stroke: 2.6 }); // a marca do ferreiro (SVG fixo gerado do código; nada externo entra nele)
 
 // Ícones monocromáticos (cor do texto): o login segue a paleta do tema, sem cores de marca de terceiros.
 const GoogleIcon = () => (
@@ -34,6 +32,23 @@ function Legal() {
   const L = ({ href, children }) => (href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> : <span>{children}</span>);
   return <p className="lg-legal">Ao continuar, você concorda com os <L href={LEGAL_LINKS.terms}>Termos de uso</L> e a <L href={LEGAL_LINKS.privacy}>Política de privacidade</L> do FORGE.</p>;
 }
+
+/** Fundo: brasas subindo devagar (login-embers.js); cores dos tokens, quadro fixo nas animações reduzidas, laço parado com a aba oculta. */
+function Embers() {
+  const ref = useRef(null);
+  useEffect(() => mountEmbers(ref.current), []);
+  return <canvas ref={ref} className="lg-embers" aria-hidden="true" />;
+}
+
+/** Humor da Birgona pelo estado da tela (só visual). */
+const moodOf = (st, unavailable, retrying) => {
+  if (unavailable) return retrying ? 'thinking' : 'sleepy';
+  if (st.phase === 'submitting' || st.phase === 'oauthStarting') return 'working';
+  if (st.phase === 'oauth') return 'thinking';
+  if (st.phase === 'oauthFailed' || st.error) return 'error';
+  if (st.phase === 'confirm' || st.phase === 'resetSent' || st.phase === 'signedIn') return 'happy';
+  return 'idle';
+};
 
 /** Painel de mensagem (confirmação, aguardando o navegador, falha): o título recebe o foco para o leitor de tela anunciar a mudança. */
 function Panel({ icon, title, children, actions, busy }) {
@@ -153,6 +168,7 @@ export default function Login({ unavailable = null, onRetry, retrying = false, o
   const describe = (...ids) => ids.filter(Boolean).join(' ') || undefined;
   const provider = OAUTH_LABEL[st.provider] ?? 'o provedor';
   // o que o leitor de tela ouve quando o estado muda (o erro tem a própria região role="alert")
+  const mood = moodOf(st, unavailable, retrying);
   const live = retrying ? 'Tentando de novo...' : st.phase === 'submitting' ? t.busy : st.phase === 'oauthStarting' ? 'Abrindo o navegador...' : st.phase === 'oauth' ? 'Aguardando o navegador...' : '';
 
   let body;
@@ -180,7 +196,7 @@ export default function Login({ unavailable = null, onRetry, retrying = false, o
     );
   } else if (st.phase === 'oauthStarting' || st.phase === 'oauth') {
     body = (
-      <Panel busy icon={<AsciiSpinner className="lg-spin" />} title={st.phase === 'oauth' ? 'Aguardando o navegador...' : 'Abrindo o navegador...'}
+      <Panel busy icon={<Birgona size={56} mood="thinking" lookAt="center" />} title={st.phase === 'oauth' ? 'Aguardando o navegador...' : 'Abrindo o navegador...'}
         actions={<button type="button" className="lg-btn" onClick={cancelOAuth}>Cancelar</button>}>
         <p className="lg-lead">Conclua o login com {provider} na página que abriu no seu navegador. Esta tela continua sozinha quando você terminar.</p>
         {st.url && <p className="lg-note">A página não abriu? <a href={st.url} target="_blank" rel="noopener noreferrer">Abrir de novo</a></p>}
@@ -188,7 +204,7 @@ export default function Login({ unavailable = null, onRetry, retrying = false, o
     );
   } else if (st.phase === 'oauthFailed') {
     body = (
-      <Panel title={`Não foi possível entrar com ${provider}`}
+      <Panel icon={<Birgona size={40} mood="error" lookAt="center" />} title={`Não foi possível entrar com ${provider}`}
         actions={<><button type="button" className="lg-btn primary" onClick={() => startOAuth(st.provider)}>Tentar de novo</button><button type="button" className="lg-btn" onClick={() => dispatch({ type: 'back' })}>Voltar</button></>}>
         <ErrorBox>{st.error}</ErrorBox>
       </Panel>
@@ -258,19 +274,20 @@ export default function Login({ unavailable = null, onRetry, retrying = false, o
 
   return (
     <div className="lg">
-      <AsciiBackdrop className="lg-bg" scene="skull" cx={0.33} h={2.9} />
+      <Embers />
+      <div className="lg-veil" aria-hidden="true" />
       {mac && <div className="lg-drag" aria-hidden="true" />}
       <div className="lg-shell">
         <aside className="lg-hero" aria-label="Sobre o FORGE">
-          <AsciiBanner className="lg-banner" />
-
+          <Birgona size={148} mood={mood} className="lg-hero-mark" />
+          <p className="lg-hero-word">FORGE</p>
           <div className="lg-hero-copy">
             <p className="lg-hero-title">Uma forja para o seu time de IAs.</p>
-            </div>
+          </div>
         </aside>
         <div className="lg-wrap">
           <main className="lg-card">
-            <div className="lg-brand"><span className="lg-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LOGO }} /><span className="lg-word">FORGE</span></div>
+            <div className="lg-brand"><Birgona size={32} mood={mood} /><span className="lg-word">FORGE</span></div>
             {body}
             <p className="lg-sr" role="status" aria-live="polite">{live}</p>
             {!unavailable && <Legal />}

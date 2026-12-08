@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import '../github.css';
 import { useStore } from '../store.jsx';
 import { Icon } from './ui.jsx';
+import { BirgonaLoader } from './Birgona.jsx';
 import { Btn } from './ui.jsx';
 
 const MARK = 'M8 0a8 8 0 0 0-2.5 15.6c.4.07.55-.17.55-.38v-1.5c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.23 1.87.87 2.33.67.07-.52.28-.88.5-1.08-1.77-.2-3.64-.89-3.64-3.96 0-.87.31-1.59.83-2.15-.09-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.52.56.82 1.28.82 2.15 0 3.08-1.87 3.76-3.65 3.96.29.25.54.74.54 1.5v2.22c0 .21.15.46.55.38A8 8 0 0 0 8 0Z';
@@ -92,7 +93,7 @@ function GitHubPanel({ at, button, onClose, onDismiss, onOpenSettings }) {
         <span className="gh-avatar"><Mark size={16} /></span>
         <span className="gh-who"><b>{st?.account?.login ?? 'GitHub'}</b><em className={st?.account ? 'ok' : ''}>{st?.account ? 'conectado' : st ? 'não conectado' : 'verificando…'}</em></span><button type="button" className="fx-ibtn sm" onClick={onClose} aria-label="Fechar"><Icon name="close" size={13} /></button></header>
       <div className="gh">
-        {!st && !err && <p className="dim" role="status">Verificando…</p>}
+        {!st && !err && <BirgonaLoader text="Verificando…" className="gh-loading" />}
         {st && !st.git.installed && <><p>Primeiro falta o <b>Git</b> neste computador.</p><Btn kind="primary" type="button" onClick={() => { onClose(); onOpenSettings?.('git'); }}>Ver como instalar</Btn></>}
         {st?.git.installed && !st.cli.installed && <><p>Para conectar, instale o <b>GitHub CLI</b>, o programa oficial do GitHub. Depois volte aqui.</p><a className="btn primary" href="https://cli.github.com" target="_blank" rel="noreferrer">Baixar o GitHub CLI</a><Btn kind="quiet" type="button" onClick={load}>Verificar de novo</Btn></>}
         {st?.git.installed && st.cli.installed && st.account && (

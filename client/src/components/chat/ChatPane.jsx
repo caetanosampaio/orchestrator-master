@@ -5,6 +5,7 @@ import { liveText } from '../../chat-live.js';
 import { getDraft, getDraftAttachments, setDraft, setDraftAttachments, useChat, useVoiceMode } from '../../use-chat.js';
 import { useStore } from '../../store.jsx';
 import { permsOf } from '../../workspace-menu.js';
+import { Birgona } from '../Birgona.jsx';
 import StatusGlyph from '../StatusGlyph.jsx';
 import { Icon } from '../ui.jsx';
 import AgentRequests from './AgentRequests.jsx';
@@ -115,14 +116,16 @@ export default function ChatPane({ autonomous = false, session, stream, visible,
         <div className="ch-log" ref={log} onScroll={onScroll} role="log" aria-live="off" aria-label={`Conversa com ${session.title}`} tabIndex={0}>
           <div className="ch-col">
             {chat?.hasMore && <p className="ch-notice">O começo da conversa não aparece aqui.</p>}
-            {st.kind === 'empty' && !items.length && <div className="ch-empty"><h3>O que você quer fazer?</h3><p>Escreva como falaria com uma pessoa. O agente mostra aqui o que faz{full ? '.' : ' e pede a sua permissão quando precisar.'}</p></div>}
+            {st.kind === 'empty' && !items.length && <div className="ch-empty"><Birgona size={56} className="ch-empty-fig" /><h3>O que você quer fazer?</h3><p>Escreva como falaria com uma pessoa. O agente mostra aqui o que faz{full ? '.' : ' e pede a sua permissão quando precisar.'}</p></div>}
             {blocks.map((b) => (b.kind === 'tools' ? <ToolGroup key={b.id} tools={b.tools} /> : <Message key={b.id} it={b.item} actions={itemActions} onTerminal={goTerminal} />))}
             <AgentRequests sessionId={session.id} />
             {requests.map((r) => <RequestCard key={r.id} r={r} busy={busy === `req:${r.id}`} onAnswer={actions.answer} onTerminal={goTerminal} />)}
             {st.kind === 'idle' && !open.length && lastTurn.has(turnKey) && <p className="ch-turn">{turnText(lastTurn.get(turnKey))}</p>}
             {st.text && !(st.kind === 'needs_you' && open.length > 0) && (
               <div className={`ch-status k-${st.kind}`}>
-                <StatusGlyph state={st.tone} size={14} /><span>{st.text}</span>
+                {st.kind === 'tool' || st.kind === 'thinking' ? <Birgona size={20} mood={st.kind === 'thinking' ? 'thinking' : 'working'} lookAt="center" className="ch-status-fig" />
+                  : st.kind === 'error' ? <Birgona size={20} mood="error" lookAt="center" className="ch-status-fig err" /> : <StatusGlyph state={st.tone} size={14} />}
+                <span>{st.text}</span>
                 {(st.kind === 'tool' || st.kind === 'thinking') && <LiveMeta live={live} turnKey={turnKey} />}
                 {TO_TERMINAL.includes(st.kind) && <button type="button" className="ch-link" onClick={goTerminal}>Ver no terminal</button>}
               </div>

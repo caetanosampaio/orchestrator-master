@@ -6,6 +6,7 @@ import { Icon } from '../ui.jsx';
 import { useSmith, smithActions } from '../../use-smith.js';
 import { fmtTokens, evolutionSteps, NAME_MAX, STAGES } from '../../smith.js';
 import '../../smith.css';
+import { BirgonaLoader } from '../Birgona.jsx';
 
 const fmtDay = (k) => { const [y, m, d] = String(k ?? '').split('-').map(Number); return y ? new Date(y, m - 1, d).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) : '—'; };
 const SCALE = 3;
@@ -37,7 +38,7 @@ export function SmithSection() {
   }, [queue, lu.up]);
 
   if (g.error && !g.loaded) return <p className="oc-note err" role="alert">{g.error}</p>;
-  if (!g.loaded) return <p className="dim small" role="status">Acendendo a forja…</p>;
+  if (!g.loaded) return <div className="set-loading"><BirgonaLoader text="Acendendo a forja…" /></div>;
 
   const playing = !!lu.up || queue.length > 0;
   const shown = lu.up ? (lu.hit ? lu.up.to : lu.up.from) : queue.length ? Math.max(0, queue[0] - 1) : g.shown;

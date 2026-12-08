@@ -4,10 +4,11 @@ import { agentChoices } from '../../workspace-menu.js';
 import { usePrefs, useLayoutMode } from '../../hooks.js';
 import { LAYOUT_MODES } from '../../env-view.js';
 import { FONT_RANGE } from '../../prefs.js';
-import { THEMES } from '../../themes.js';
+import { THEMES, DEFAULT_THEME } from '../../themes.js';
 import { Btn, Icon } from '../ui.jsx';
-import { Row, Switch, Card, Segmented } from './SettingsUi.jsx';
+import { Row, Switch, Card, Segmented, Block } from './SettingsUi.jsx';
 import { useAuth, displayName } from '../../auth-view.js';
+import { BirgonaEmpty } from '../Birgona.jsx';
 
 // Seções do grupo "App e computador" (o histórico de sessões saiu daqui: abre pelo botão Sessões, na barra lateral do Cockpit): preferências locais da interface. Só opções que existem de verdade.
 
@@ -61,7 +62,7 @@ export function LayoutSection() {
   const { state } = useStore();
   const openWs = state?.activeWorkspace ?? null, wsName = openWs ? (openWs.displayName || openWs.name) : '';
   const [mode, setMode] = useLayoutMode(openWs?.id);
-  if (!openWs) return <div className="set-empty" role="status"><span className="set-empty-ico" aria-hidden="true"><Icon name="grid" size={16} /></span><span>Abra um workspace para escolher como os terminais dele são organizados na tela.</span></div>;
+  if (!openWs) return <div role="status"><BirgonaEmpty className="set-blank" mood="sleepy" size={56} title="Nenhum workspace aberto" description="Abra um workspace para escolher como os terminais dele são organizados na tela." /></div>;
   return (
     <>
       <p className="dim small">Vale para o workspace aberto ({wsName}); cada workspace guarda a sua escolha neste navegador. Com um só terminal, todos os modos ocupam a tela inteira.</p>
@@ -87,7 +88,7 @@ function ThemePicker({ value, onChange }) {
             <span className="thm-prev-s"><i className="on" /><i /><i /><i /></span>
             <span className="thm-prev-m"><b /><span /><span /><span className="thm-prev-f"><u /><i /><i /></span></span>
           </span>
-          <span className="thm-t"><b>{t.name}</b><Icon name="check" size={14} /></span>
+          <span className="thm-t"><b>{t.name}</b>{t.id === DEFAULT_THEME && <span className="thm-def">Padrão</span>}<Icon name="check" size={14} /></span>
           <span className="thm-h">{t.hint}</span>
         </label>
       ))}
@@ -99,7 +100,8 @@ export function AppearanceSection() {
   const [prefs, setPref] = usePrefs();
   return (
     <>
-    <ThemePicker value={prefs.theme} onChange={(id) => setPref('theme', id)} />
+    <Block title="Tema" hint="Vale na hora e fica salvo. O Marfim, claro, é o padrão." id="set-theme"><ThemePicker value={prefs.theme} onChange={(id) => setPref('theme', id)} /></Block>
+    <Block title="Movimento e terminais" id="set-motion">
     <Card>
       <Row title="Animações" hint="Automático segue a preferência do sistema por menos movimento, exceto os ícones de estado dos workspaces, que sempre animam; Reduzidas desliga todas as animações da interface, inclusive esses ícones.">
         <Segmented label="Animações" value={prefs.motion} onChange={(v) => setPref('motion', v)} options={[['auto', 'Automático'], ['reduced', 'Reduzidas']]} />
@@ -109,6 +111,7 @@ export function AppearanceSection() {
         <input type="range" min={FONT_RANGE.min} max={FONT_RANGE.max} step="1" value={prefs.fontSize} onChange={(e) => setPref('fontSize', Number(e.target.value))} aria-label="Tamanho da fonte dos terminais" className="oc-range" />
       </Row>
     </Card>
+    </Block>
     </>
   );
 }

@@ -1,4 +1,5 @@
 /* Painel Live: aba Construção (missão, agentes, arquivos) e a fonte "arquivos do projeto" do Preview. Só classes `lv-`; sem brilho.
+   Linguagem do redesign (client/DESIGN.md): rótulos em sans peso 600 sem caixa alta, cartões e barras em pílula, cor só por token e só para estado.
    As animações param com "Animações reduzidas" e prefers-reduced-motion (a regra geral de forge.css já cobre .fx-app; aqui só o que é nosso). */
 
 /* ---------- Preview: fonte e estado ---------- */
@@ -7,17 +8,17 @@
 .fx-pv-empty .lv-hint { color: var(--faint); font-size: 11.5px; }
 
 /* ---------- Construção ---------- */
-.lv { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 0 12px; }
-.lv-sec { padding: 6px 10px 8px; }
+.lv { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 6px 4px 16px; }
+.lv-sec { padding: 10px 10px 12px; }
 .lv-sec + .lv-sec { border-top: 1px solid var(--line); }
-.lv-h { display: flex; align-items: center; gap: 6px; min-height: 26px; margin: 0; color: var(--dim); font: 550 11.5px var(--sans); letter-spacing: .02em; text-transform: uppercase; }
-.lv-n { color: var(--faint); font: 500 11px var(--mono); font-variant-numeric: tabular-nums; margin-left: auto; text-transform: none; letter-spacing: 0; }
-.lv-br { color: var(--dim); font: 400 11px var(--mono); text-transform: none; letter-spacing: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-h { display: flex; align-items: center; gap: 6px; min-height: 26px; margin: 0 0 4px; color: var(--strong); font: 600 var(--fs-sm) var(--sans); letter-spacing: 0; }
+.lv-n { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--r-pill); background: rgb(var(--tint) / .06); color: var(--dim); font: 550 11px/1 var(--sans); font-variant-numeric: tabular-nums; margin-left: auto; }
+.lv-br { color: var(--dim); font: 400 11px var(--mono); max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.lv-mt { margin: 2px 0 6px; color: var(--text); font: 550 12.5px var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lv-bar { height: 4px; border-radius: 2px; background: rgb(var(--tint) / .1); overflow: hidden; }
-.lv-bar > i { display: block; height: 100%; background: var(--st-ok); transition: width var(--dur-3) var(--ease); }
-.lv-steps { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.lv-mt { margin: 2px 0 8px; color: var(--strong); font: 600 var(--fs-md) var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-bar { height: 6px; border-radius: var(--r-pill); background: rgb(var(--tint) / .1); overflow: hidden; }
+.lv-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--st-ok); transition: width var(--dur-3) var(--ease); }
+.lv-steps { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
 .lv-step { display: flex; align-items: center; gap: 7px; min-width: 0; font: 400 12px var(--sans); color: var(--text); }
 .lv-step-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lv-step-s { flex: none; color: var(--dim); font: 400 11px var(--sans); }
@@ -26,14 +27,14 @@
 .lv-step.t-err .lv-step-s { color: var(--danger-text); }
 .lv-step.t-ok .lv-step-s, .lv-step.t-idle .lv-step-s, .lv-step.t-skip .lv-step-s, .lv-step.t-cancel .lv-step-s { color: var(--dim); }
 
-.lv-agents { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lv-agents { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .lv-ag { min-width: 0; }
 .lv-ag-h { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .lv-ag-h b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font: 550 12.5px var(--sans); }
 .lv-ag-s { margin-left: auto; flex: none; color: var(--faint); font: 400 11px var(--sans); }
 .lv-ag-l { display: block; margin: 2px 0 0 19px; padding: 0 0 0 8px; border: 0; border-left: 1px solid var(--line-strong); border-radius: 0; background: none; color: var(--dim); font: 400 11px/1.5 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lv-ag.st-working .lv-ag-l { color: var(--text); }
-.lv-ag.st-waiting .lv-ag-l { border-left-color: rgba(240, 140, 58, .5); }
+.lv-ag.st-waiting .lv-ag-l { border-left-color: color-mix(in srgb, var(--st-wait) 50%, transparent); }
 
 .lv-sum { margin: 2px 0 6px; color: var(--text); font: 500 12px var(--sans); font-variant-numeric: tabular-nums; }
 .lv-sum.err { color: var(--danger-text); }
@@ -41,9 +42,9 @@
 .lv-msg { margin: 4px 0; color: var(--dim); font-size: 12px; }
 .lv-msg.err { color: var(--danger-text); }
 .lv-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.lv-f { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 26px; padding: 2px 4px; border-radius: var(--r-2); }
-.lv-f:hover { background: rgb(var(--tint) / .035); }
-.lv-mark { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; border: 1px solid currentColor; font: 600 10px/1 var(--mono); }
+.lv-f { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; padding: 2px 6px; border-radius: var(--r-2); transition: background-color var(--dur-1) ease; }
+.lv-f:hover { background: rgb(var(--tint) / .05); }
+.lv-mark { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 6px; border: 0; background: color-mix(in srgb, currentColor 12%, transparent); font: 600 10px/1 var(--mono); }
 .lv-mark.t-ok { color: var(--ok-text); }
 .lv-mark.t-work { color: var(--run-text); }
 .lv-mark.t-err { color: var(--danger-text); }
@@ -63,5 +64,5 @@
 /* estreito: some a coluna do tempo para o caminho caber */
 @media (max-width: 420px) { .lv-ago { display: none; } }
 
-@media (prefers-reduced-motion: reduce) { .lv-bar > i { transition: none; } }
-html[data-motion="reduced"] .lv-bar > i { transition: none; }
+@media (prefers-reduced-motion: reduce) { .lv-bar > i, .lv-f { transition: none; } }
+html[data-motion="reduced"] :is(.lv-bar > i, .lv-f) { transition: none; }

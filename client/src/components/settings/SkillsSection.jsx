@@ -4,6 +4,7 @@ import { useSkills } from '../../use-skills.js';
 import { callName, rolesLoading, tasksUsing, toggleSkill, diffFromDefault, firstSentence, filterByRole, summary, ROLE_ORDER, skillGroup, groupLabel, groupSkills, skillSource } from '../../skills-view.js';
 import { Block, Card, Head, EditPanel, EditRow, CheckChips } from './SettingsUi.jsx';
 import { TcBtn } from '../TeamCards.jsx';
+import { BirgonaLoader } from '../Birgona.jsx';
 
 const FALLBACK_ROLES = { maestro: { label: 'Maestro', color: '#ec4899' }, builder: { label: 'Construtor', color: '#a3e635' }, reviewer: { label: 'Revisor', color: '#8b5cf6' }, scout: { label: 'Batedor', color: '#1d4ed8' } };
 const MCP_TOOLS = [['Todos os papéis', 'list_panes, list_tasks e report_done (a conclusão da própria tarefa)'], ['Só o Maestro', 'send_task, read_pane_output e list_routes (a tabela "Quem faz cada tarefa")']];
@@ -45,7 +46,7 @@ export default function SkillsSection({ go = null }) {
   const [filter, setFilter] = useState(null);
   if (k.error === 'missing') return <p className="oc-note err" role="status">Este servidor ainda não oferece as skills. Atualize o FORGE.</p>;
   if (k.error && !k.loadouts) return <p className="oc-note err" role="status">{k.error}</p>;
-  if (!k.loadouts) return <p className="dim small" role="status">Lendo as skills…</p>;
+  if (!k.loadouts) return <div className="set-loading"><BirgonaLoader text="Lendo as skills…" /></div>;
   const d = k.loadouts, catalog = d.catalog.skills, max = d.limits.maxSkillsPerRole;
   const roles = { ...FALLBACK_ROLES, ...Object.fromEntries((terminals?.roles ?? []).map((r) => [r.id, { label: r.label, color: r.color || 'var(--dim)' }])) };
   const order = [...ROLE_ORDER.filter((r) => d.roles[r]), ...Object.keys(d.roles).filter((r) => !ROLE_ORDER.includes(r))];

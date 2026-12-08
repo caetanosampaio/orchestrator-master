@@ -1,88 +1,89 @@
-/* Workflow da página Missões (components/MissionWorkflow.jsx): pipeline em fases de nós compactos. Tudo escopado em .mwf-root; prefixo mwf-.
-   Retro-terminal do Cockpit: preto forte, mono, hairline, vermelho de menor intensidade como acento, cor chapada. SEM brilho (nada de box-shadow, text-shadow, drop-shadow ou blur).
-   Movimento discreto (ponto piscando, cursor, traço marchando só nos ramos ativos) e TODO desligado em movimento reduzido. */
+/* Workflow da página Missões: base das classes mwf- (o desenho atual, de cima para baixo, é de flows.css escopado em .fl-wf; aqui fica a base que ele herda).
+   Linguagem do redesign (client/DESIGN.md): Inter, cartões claros em camadas com sombra leve, cantos generosos, cor só para estado (sempre com texto ou glifo).
+   Cor sempre por token. Movimento curto, só transform/opacity/cor, TODO desligado com "Animações reduzidas" e prefers-reduced-motion. */
 
 .mwf-root {
-  --mwf-idle: #4b5563; --mwf-idle-t: #9ca3af;
-  --mwf-work: var(--ws-claude, #e08060);
-  --mwf-ok: var(--st-ok); --mwf-warn: var(--st-wait); --mwf-err: var(--st-err); --mwf-cancel: #6b7280;
-  --mwf-accent: var(--brand, #8c242a);
-  --mwf-hair: rgb(var(--tint) / .08); --mwf-hair-2: rgb(var(--tint) / .14);
+  --mwf-idle: var(--st-idle); --mwf-idle-t: var(--dim);
+  --mwf-work: var(--st-work);
+  --mwf-ok: var(--st-ok); --mwf-warn: var(--st-wait); --mwf-err: var(--st-err); --mwf-cancel: var(--st-idle);
+  --mwf-accent: var(--accent);
+  --mwf-hair: var(--line); --mwf-hair-2: var(--line-strong);
   --st: var(--mwf-idle); --st-t: var(--mwf-idle-t);
-  display: flex; min-width: 0; width: 100%; max-width: 1000px; margin: 0 auto; background: var(--surface); font-family: var(--mono); color: var(--text, #f4f4f5);
+  display: flex; min-width: 0; width: 100%; max-width: 1000px; margin: 0 auto; background: transparent; font-family: var(--sans); color: var(--text);
 }
-.mwf-empty { align-items: center; justify-content: center; min-height: 200px; color: var(--dim); font-size: 12px; } .mwf-empty p { margin: 0; }
+.mwf-empty { align-items: center; justify-content: center; min-height: 200px; color: var(--dim); font-size: var(--fs-md); } .mwf-empty p { margin: 0; }
 /* centrado, tamanho equilibrado: 320 a 480px de altura; passou disso, rola por dentro (nunca a página) */
-.mwf-viewport { flex: 1; display: flex; min-width: 0; min-height: 320px; max-height: 480px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--scroll, #27272a) transparent; }
+.mwf-viewport { flex: 1; display: flex; min-width: 0; min-height: 320px; max-height: 480px; overflow: auto; }
 .mwf-stage { position: relative; display: flex; align-items: flex-start; gap: 48px; width: max-content; margin: auto; padding: 14px 20px 20px 4px; } /* margin:auto centra e, com overflow, não corta o começo; 4px à esquerda: o foco do 1º nó não é cortado */
 .mwf-edges { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; } /* 100% do stage: nunca alarga a área rolável */
 
 /* ---------- fase (coluna) ---------- */
-.mwf-col { flex: none; width: 196px; display: flex; flex-direction: column; gap: 8px; }
-.mwf-col-h { display: flex; align-items: center; gap: 8px; height: 22px; border-bottom: 1px solid var(--mwf-hair); }
-.mwf-col-n { color: var(--mwf-accent); font-size: 11px; font-weight: 600; letter-spacing: .16em; }
-.mwf-col-l { color: var(--dim); font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
+.mwf-col { flex: none; width: 196px; display: flex; flex-direction: column; gap: 10px; }
+.mwf-col-h { display: flex; align-items: center; gap: 8px; height: 24px; }
+.mwf-col-n { color: var(--faint); font: 600 var(--fs-xs) var(--sans); font-variant-numeric: tabular-nums; }
+.mwf-col-l { color: var(--dim); font: 600 var(--fs-sm) var(--sans); }
 .mwf-par { margin-left: auto; }
 
-/* ---------- chips ---------- */
-.mwf-chip { flex: none; padding: 0 5px; border: 1px solid var(--mwf-hair-2); border-radius: 3px; color: var(--dim); font-size: 11px; line-height: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.mwf-chip.warn { border-color: rgba(245, 158, 11, .5); color: var(--mwf-warn); }
-.mwf-par.live { border-color: color-mix(in srgb, var(--mwf-work) 60%, transparent); color: var(--mwf-work); }
+/* ---------- chips: pílulas suaves ---------- */
+.mwf-chip { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--r-pill); background: rgb(var(--tint) / .06); color: var(--dim); font: 500 var(--fs-xs)/1 var(--sans); font-variant-numeric: tabular-nums; }
+.mwf-chip.warn { background: var(--warn-bg); color: var(--warn-text); }
+.mwf-par.live { color: var(--run-text); }
 
-/* ---------- nó compacto: hairline fina, sem borda grossa nem cartão pesado ---------- */
-.mwf-node { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 8px 10px 8px 10px; border: 1px solid var(--mwf-hair); border-left: 1px solid var(--st); border-radius: 4px; background: var(--card); color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden;
-  transition: border-color 140ms ease, background-color 140ms ease; }
-.mwf-node:hover { border-color: var(--mwf-hair-2); border-left-color: var(--st); background: var(--raise); }
-.mwf-node.on { border-color: var(--mwf-accent); background: var(--raise); } /* selecionado: contorno vermelho discreto */
-.mwf-node:focus-visible { outline: 1px dashed var(--mwf-accent); outline-offset: 2px; }
+/* ---------- nó: cartão leve ---------- */
+.mwf-node { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--r-4); background: var(--card); color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden;
+  box-shadow: var(--shadow-1), 0 0 0 1px var(--line); transition: box-shadow var(--dur-2) var(--ease-out), background-color var(--dur-1) ease, transform var(--dur-2) var(--ease-out); }
+.mwf-node:hover { box-shadow: var(--shadow-2), 0 0 0 1px var(--line-strong); }
+.mwf-node.on { box-shadow: var(--shadow-2), 0 0 0 2px var(--strong); } /* selecionado: contorno firme, sem cor de estado */
+.mwf-node:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .mwf-s-idle { --st: var(--mwf-idle); --st-t: var(--mwf-idle-t); }
-.mwf-s-working { --st: var(--mwf-work); --st-t: var(--mwf-work); }
-.mwf-s-completed { --st: var(--mwf-ok); --st-t: var(--mwf-ok); }
-.mwf-s-approval { --st: var(--mwf-warn); --st-t: var(--mwf-warn); }
+.mwf-s-working { --st: var(--mwf-work); --st-t: var(--run-text); }
+.mwf-s-completed { --st: var(--mwf-ok); --st-t: var(--ok-text); }
+.mwf-s-approval { --st: var(--mwf-warn); --st-t: var(--warn-text); }
 .mwf-s-attention { --st: var(--mwf-err); --st-t: var(--danger-text); }
-.mwf-s-cancelled { --st: var(--mwf-cancel); --st-t: #7c8494; }
+.mwf-s-cancelled { --st: var(--mwf-cancel); --st-t: var(--dim); }
 .mwf-s-cancelled .mwf-name { color: var(--dim); text-decoration: line-through; text-decoration-color: var(--faint); }
 
 /* linha 1: ponto de estado, nome do agente e status */
-.mwf-row { display: flex; align-items: center; gap: 6px; min-height: 16px; min-width: 0; }
-.mwf-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--st); }
-.mwf-s-cancelled .mwf-dot { background: transparent; border: 1px solid var(--mwf-cancel); }
-.mwf-name { flex: 1; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mwf-row { display: flex; align-items: center; gap: 7px; min-height: 18px; min-width: 0; }
+.mwf-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--st); }
+.mwf-s-cancelled .mwf-dot { background: transparent; box-shadow: inset 0 0 0 1px var(--mwf-cancel); }
+.mwf-name { flex: 1; min-width: 0; font: 600 var(--fs-sm)/18px var(--sans); color: var(--strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mwf-kind { color: var(--dim); font-weight: 400; }
-.mwf-state { flex: none; color: var(--st-t); font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.mwf-state { flex: none; color: var(--st-t); font: 500 var(--fs-xs) var(--sans); }
 
-/* linha 2: papel, provedor + modelo, esforço (tudo em mono pequeno, cortado com reticências) */
-.mwf-meta { display: flex; flex-direction: column; min-width: 0; padding-left: 12px; color: var(--dim); font-size: 11px; line-height: 15px; }
+/* linha 2: papel, provedor + modelo, esforço */
+.mwf-meta { display: flex; flex-direction: column; min-width: 0; padding-left: 14px; color: var(--dim); font-size: var(--fs-xs); line-height: 16px; }
 .mwf-meta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mwf-role { color: var(--dim); }
 
 /* linha 3: tarefa atual numa linha só */
-.mwf-task { padding-left: 12px; color: var(--dim); font-size: 11px; line-height: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mwf-task.live { color: var(--mwf-work); }
+.mwf-task { padding-left: 14px; color: var(--dim); font-size: var(--fs-xs); line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mwf-task.live { color: var(--run-text); }
 .mwf-caret { margin-left: 2px; font-style: normal; color: var(--mwf-work); }
-.mwf-flags { display: flex; gap: 4px; padding-left: 12px; }
+.mwf-flags { display: flex; gap: 4px; padding-left: 14px; }
 
-/* ---------- conectores ortogonais com curva suave ---------- */
-.mwf-edge path { fill: none; stroke: var(--mwf-hair-2); stroke-width: 1; stroke-dasharray: 3 3; }
-.mwf-edge .mwf-arrow { fill: #3f3f46; stroke: none; }
-.mwf-e-done path { stroke: rgba(34, 197, 94, .5); stroke-dasharray: none; } .mwf-e-done .mwf-arrow { fill: rgba(34, 197, 94, .75); }
+/* ---------- conectores: curvas suaves, neutros; acendem só no ramo ativo ou concluído ---------- */
+.mwf-edge path { fill: none; stroke: var(--mwf-hair-2); stroke-width: 1.25; stroke-linecap: round; stroke-dasharray: 3 3; }
+.mwf-edge .mwf-arrow { fill: var(--track); stroke: none; }
+.mwf-e-done path { stroke: color-mix(in srgb, var(--mwf-ok) 55%, transparent); stroke-dasharray: none; } .mwf-e-done .mwf-arrow { fill: var(--mwf-ok); }
 .mwf-e-active path { stroke: var(--mwf-work); stroke-dasharray: 4 4; } .mwf-e-active .mwf-arrow { fill: var(--mwf-work); }
-.mwf-e-wait path { stroke: rgba(245, 158, 11, .7); stroke-dasharray: 4 4; } .mwf-e-wait .mwf-arrow { fill: var(--mwf-warn); }
+.mwf-e-wait path { stroke: color-mix(in srgb, var(--mwf-warn) 70%, transparent); stroke-dasharray: 4 4; } .mwf-e-wait .mwf-arrow { fill: var(--mwf-warn); }
 .mwf-e-err path { stroke: rgb(var(--tint) / .12); stroke-dasharray: none; } .mwf-e-err .mwf-arrow { fill: var(--mwf-err); }
 
 /* ---------- movimento (só com movimento permitido; respeita html[data-motion="reduced"] e prefers-reduced-motion) ---------- */
 @keyframes mwf-spawn { 0% { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes mwf-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes mwf-blink { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
-@keyframes mwf-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+@keyframes mwf-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes mwf-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 @keyframes mwf-caret { 50% { opacity: 0; } }
 @keyframes mwf-dash { to { stroke-dashoffset: -8px; } }
 
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion="reduced"]) .mwf-enter .mwf-node { animation: mwf-spawn 300ms cubic-bezier(.23, 1, .32, 1) both; animation-delay: var(--d, 0ms); }
+  html:not([data-motion="reduced"]) .mwf-node:hover { transform: translateY(-1px); }
+  html:not([data-motion="reduced"]) .mwf-enter .mwf-node { animation: mwf-spawn var(--dur-4) var(--ease-out) both; animation-delay: var(--d, 0ms); }
   html:not([data-motion="reduced"]) .mwf-enter .mwf-edges { animation: mwf-fade 260ms ease 360ms both; }
-  html:not([data-motion="reduced"]) .mwf-s-working .mwf-dot { animation: mwf-blink 1.2s ease-in-out infinite; }
-  html:not([data-motion="reduced"]) .mwf-s-approval .mwf-dot, html:not([data-motion="reduced"]) .mwf-par.live { animation: mwf-pulse 1.6s ease-in-out infinite; }
+  html:not([data-motion="reduced"]) .mwf-s-working .mwf-dot { animation: mwf-blink 1.4s ease-in-out infinite; }
+  html:not([data-motion="reduced"]) .mwf-s-approval .mwf-dot, html:not([data-motion="reduced"]) .mwf-par.live { animation: mwf-pulse 1.8s ease-in-out infinite; }
   html:not([data-motion="reduced"]) .mwf-caret { animation: mwf-caret 1s steps(1) infinite; }
-  html:not([data-motion="reduced"]) .mwf-e-active path:not(.mwf-arrow) { animation: mwf-dash .6s linear infinite; }
+  html:not([data-motion="reduced"]) .mwf-e-active path:not(.mwf-arrow) { animation: mwf-dash .8s linear infinite; }
 }

@@ -1,6 +1,7 @@
 import React, { useId, useState } from 'react';
 import { mergeAttachments, removeAttachment } from '../../chat-attachments.js';
 import { getDraft, getDraftAttachments, setDraft, setDraftAttachments, useVoiceMode } from '../../use-chat.js';
+import { BirgonaWelcome } from '../Birgona.jsx';
 import { Icon } from '../ui.jsx';
 import Composer from './Composer.jsx';
 import ModelSwitch from './ModelSwitch.jsx';
@@ -46,10 +47,11 @@ export default function ChatStart({ wsId, name, busy, room, aiId = null, aiLabel
     <div className="ch-start">
       <VoiceBanner voice={voice.voice} onStop={voice.stop} />
       <div className="ch-hero">
-        <h3>O que você quer fazer em {name}?</h3>
-        <p>Escreva como falaria com uma pessoa. O agente trabalha no projeto e mostra aqui cada passo{full ? '.' : ', pedindo a sua permissão quando precisar.'}</p>
+        {/* a Birgona segue o cursor com os olhos; a saudação é pela hora do dia e a pergunta continua sendo o título do campo */}
+        <BirgonaWelcome size={72} className="ch-welcome" subtitle={<>O que você quer fazer em <b>{name}</b>?</>} />
+        <p className="ch-hero-p">Escreva como falaria com uma pessoa. O agente trabalha no projeto e mostra aqui cada passo{full ? '.' : ', pedindo a sua permissão quando precisar.'}</p>
         <div className="ch-ideas">
-          {IDEAS.map((x) => <button key={x.text} type="button" className="ch-idea" disabled={room <= 0} onClick={() => idea(x.text)}><Icon name={x.icon} size={14} /><span>{x.text.replace(/: $/, '')}</span></button>)}
+          {IDEAS.map((x) => <button key={x.text} type="button" className="ch-idea" disabled={room <= 0} onClick={() => idea(x.text)}><span className="ch-idea-ico" aria-hidden="true"><Icon name={x.icon} size={15} /></span><span>{x.text.replace(/: $/, '')}</span></button>)}
         </div>
         {children}
       </div>

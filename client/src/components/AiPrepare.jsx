@@ -4,7 +4,7 @@ import { useAuth } from '../auth-view.js';
 import { normalizeAccounts } from '../accounts-view.js';
 import { useStore } from '../store.jsx';
 import { providerStates, installLabel } from '../ai-prepare-view.js';
-import { AsciiBackdrop, AsciiSpinner } from './AsciiScene.jsx';
+import { Birgona } from './Birgona.jsx';
 import ProviderLogo from './ProviderLogo.jsx';
 import AccountsPanel from './AccountsPanel.jsx';
 
@@ -91,30 +91,35 @@ export default function AiPrepare({ mode = 'first', onDone }) {
 
   return (
     <div className="ap" role="dialog" aria-modal="true" aria-labelledby="ap-title">
-      <AsciiBackdrop className="ap-bg" scene="forge" cx={0.5} h={3.8} />
       <div className="ap-card">
 
         {phase === 'scan' ? (
           <>
-            <h1 id="ap-title" className="ap-title" ref={head} tabIndex={-1}>{mode === 'added' ? 'Preparando a nova conta' : 'Preparando as suas IAs'} <AsciiSpinner /></h1>
-            <p className="ap-lead">O FORGE está deixando as IAs prontas para uso. Leva só um instante.</p>
+            <div className="ap-head">
+              <Birgona size={72} mood="working" lookAt="center" className="ap-figure" />
+              <h1 id="ap-title" className="ap-title" ref={head} tabIndex={-1}>{mode === 'added' ? 'Preparando a nova conta' : 'Preparando as suas IAs'}</h1>
+              <p className="ap-lead">O FORGE está deixando as IAs prontas para uso. Leva só um instante.</p>
+            </div>
             <ul className="ap-steps" role="status" aria-live="polite">
-              {SCAN_STEPS.map((s, i) => <li key={s} className={i < step ? 'done' : i === step ? 'now' : ''}><i aria-hidden="true">{i < step ? '[x]' : i === step ? '[>]' : '[ ]'}</i>{s}</li>)}
+              {SCAN_STEPS.map((s, i) => <li key={s} className={i < step ? 'done' : i === step ? 'now' : ''}><i aria-hidden="true">{i < step ? '✓' : i === step ? '›' : ''}</i>{s}</li>)}
             </ul>
           </>
         ) : (
           <>
-            <h1 id="ap-title" className="ap-title" ref={head} tabIndex={-1}>{title}</h1>
-            <p className="ap-lead">{err ? err : ready > 0 ? `${ready} ${ready === 1 ? 'conta pronta' : 'contas prontas'} para uso. Outras assinaturas você adiciona depois, em Configurações > Contas.` : 'Nenhuma IA está conectada ainda. Instale ou conecte uma abaixo para começar.'}</p>
+            <div className="ap-head">
+              <Birgona size={72} mood={err ? 'error' : installing ? 'working' : ready > 0 ? 'happy' : 'idle'} className="ap-figure" />
+              <h1 id="ap-title" className="ap-title" ref={head} tabIndex={-1}>{title}</h1>
+              <p className="ap-lead">{err ? err : ready > 0 ? `${ready} ${ready === 1 ? 'conta pronta' : 'contas prontas'} para uso. Outras assinaturas você adiciona depois, em Configurações > Contas.` : 'Nenhuma IA está conectada ainda. Instale ou conecte uma abaixo para começar.'}</p>
+            </div>
             <ul className="ap-grid">
               {rows.length === 0 && <li className="ap-cell off"><b className="ap-cell-name">Nenhuma IA encontrada</b><p className="ap-cell-detail">Use "Verificar de novo".</p></li>}
               {rows.map((r) => {
                 const label = installLabel(r), busyOther = installing && !r.installing;
-                const mark = r.state === 'ready' ? '[x] PRONTA' : r.installing ? '[~] INSTALANDO' : r.state === 'installed' ? '[-] INSTALADA' : '[ ] NÃO INSTALADA';
+                const [glyph, mark] = r.state === 'ready' ? ['✓', 'Pronta'] : r.installing ? ['↓', 'Instalando'] : r.state === 'installed' ? ['•', 'Instalada'] : ['○', 'Não instalada'];
                 return (
                   <li key={r.id} className={`ap-cell ${r.state === 'ready' ? 'ok' : r.state === 'installed' ? 'wait' : 'off'}`}>
                     <div className="ap-cell-top"><ProviderLogo id={r.id} size={20} /><b className="ap-cell-name">{r.label}</b></div>
-                    <p className="ap-cell-state">{mark}</p>
+                    <p className={`ap-cell-state${r.installing ? ' run' : ''}`}><i aria-hidden="true">{glyph}</i>{mark}</p>
                     <p className="ap-cell-detail">{r.installing ? 'Pode levar alguns minutos.' : r.detail}</p>
                     {r.state === 'installed' && r.loginHint && <p className="ap-cell-hint">{r.loginHint}</p>}
                     {r.failed && <p className="ap-cell-fail" role="alert">{r.failed}</p>}

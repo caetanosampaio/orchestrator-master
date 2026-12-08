@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { Btn, Icon, fmtTime } from './ui.jsx';
+import { BirgonaLoader } from './Birgona.jsx';
 
 const PAGE = 100;
 
@@ -25,7 +26,7 @@ function Reader({ wsId, row, onBack, onDeleted }) {
       <div className="sh-bar"><Btn kind="quiet" onClick={onBack}>← Conversas</Btn><span className="grow" /><Btn kind="quiet" disabled={busy} onClick={del}>Apagar</Btn></div>
       <h3 className="oc-h conv-title">{row.aiTitle || row.title || 'Sem título'}</h3>
       {err && <div className="banner err" role="alert">{err}</div>}
-      {d === null && !err && <p className="dim" role="status">Carregando…</p>}
+      {d === null && !err && <BirgonaLoader text="Carregando…" size={18} />}
       {d?.truncated && <p className="dim small" role="note">Conversa longa: a cópia parou no limite de tamanho; o final não foi guardado.</p>}
       <ol className="conv-msgs" aria-label="Mensagens">{msgs.map((m, i) => <li key={i} className={`conv-msg ${m.r === 'u' ? 'me' : 'ai'}`}><div className="conv-who small dim">{m.r === 'u' ? 'Você' : 'Claude'}{m.at && <> · {fmtTime(m.at)}</>}</div><div className="conv-t">{m.t}</div></li>)}</ol>
       {d && msgs.length < d.total && <Btn kind="quiet" onClick={() => more(msgs.length)}>Carregar mais ({d.total - msgs.length})</Btn>}
@@ -47,7 +48,7 @@ export default function ConversationHistory({ ws }) {
     <>
       <div className="sh-bar"><input className="conv-q" type="search" placeholder="Buscar nas conversas…" aria-label="Buscar nas conversas" value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} /><span className="grow" /><Btn kind="quiet" onClick={() => load(q)} title="Reler"><Icon name="restore" size={14} /> Atualizar</Btn></div>
       {err && <div className="banner err" role="alert">{err}</div>}
-      {list === null && !err && <p className="dim" role="status">Carregando…</p>}
+      {list === null && !err && <BirgonaLoader text="Carregando…" size={18} />}
       {list !== null && !list.length && <p className="dim">{q ? 'Nenhuma conversa encontrada.' : 'Nenhuma conversa copiada neste workspace ainda. Elas aparecem depois que uma sessão troca mensagens.'}</p>}
       {list !== null && list.length > 0 && <ul className="sh-list" aria-label="Conversas">{list.map((c) => (
         <li key={c.id}><button type="button" className="conv-row" onClick={() => setOpen(c)}>

@@ -12,6 +12,7 @@ import { useSquads } from '../../use-squads.js';
 import { AiIcon } from '../ProviderLogo.jsx';
 import { Btn } from '../ui.jsx';
 import { Row, Card, Block } from './SettingsUi.jsx';
+import { BirgonaLoader } from '../Birgona.jsx';
 
 /**
  * Configurações > Suas IAs, enxuta: TODAS as IAs que o FORGE integra (de GET /api/terminals), instaladas ou não, juntas numa grade, cada uma só com o ícone oficial e o nome
@@ -123,7 +124,7 @@ export function AisSection({ go }) {
   return (
     <>
       <Block title="IAs" hint="As que o FORGE já abre e as que ainda vêm. Clique numa para ver os detalhes." id="ais-on">
-        {!rows ? <p className="dim small">Consultando as IAs…</p>
+        {!rows ? <div className="set-loading"><BirgonaLoader text="Consultando as IAs…" /></div>
           : <div className="ai-cards" role="group" aria-label="IAs do FORGE">
             {all.map((r) => (
               <button key={r.id} type="button" className={`ai-card${current?.id === r.id ? ' on' : ''}`} aria-pressed={current?.id === r.id} onClick={() => setSel(r.id)}>

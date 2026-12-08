@@ -20,6 +20,9 @@ export default function ModelSwitch({ provider, providerLabel = '', model, effor
   const text = switching ? 'Trocando…' : agentChipText(ai, model, effort, options) || ai;
   const can = !!options && (options.models?.length > 0 || options.efforts?.length > 0);
   const off = mode === 'switch' && (!canSwitch || switching);
+  // "Claude Opus 5.5 · alto": o modelo forte e o esforço mais claro ao lado (o leitor de tela ouve o mesmo texto)
+  const [main, ...rest] = String(text).split(' · '), label = rest.length ? <><span className="ch-agent-t">{main}</span><span className="ch-agent-e"><span className="sr"> · </span>{rest.join(' · ')}</span></> : <span className="ch-agent-t">{text}</span>;
+  const logo = provider ? <span className="ch-agent-logo" aria-hidden="true"><ProviderLogo id={provider} size={13} /></span> : null;
   const tip = !can ? `${text}. Esta IA não troca de modelo pelo chat.` : switching ? 'Trocando… o agente volta em instantes, com a mesma conversa.' : mode === 'pick' ? 'Modelo e esforço desta conversa' : off ? why : 'Modelo e esforço. Trocar reinicia o agente por alguns segundos; a conversa continua de onde parou.';
 
   useEffect(() => {
@@ -44,7 +47,7 @@ export default function ModelSwitch({ provider, providerLabel = '', model, effor
   // o que já está marcado só fecha o menu (trocar para o mesmo reiniciaria o agente à toa)
   const pick = (k, v, checked) => { if (off) return; close(); if (checked || (mode === 'switch' && k === 'model' && !v)) return; onSwitch({ [k]: v || (mode === 'pick' ? '' : null) }); };
 
-  if (!can) return <span className="ch-agent quiet" title={tip}>{provider && <ProviderLogo id={provider} size={12} />}<span>{text}</span></span>;
+  if (!can) return <span className="ch-agent quiet" title={tip}>{logo}{label}</span>;
   const curEffort = effort && options.efforts?.some((x) => x.id === effort) ? effort : '';
   // função comum (não componente): um componente criado a cada render seria remontado a cada busca da conversa e o foco do teclado se perderia
   const item = (k, id, label, checked) => (
@@ -55,7 +58,7 @@ export default function ModelSwitch({ provider, providerLabel = '', model, effor
   return (
     <span className="ch-agent-w" ref={box} onKeyDown={open ? onKey : undefined}>
       <button type="button" ref={btn} className="ch-agent" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} title={tip} onClick={() => setOpen(!open)}>
-        {provider && <ProviderLogo id={provider} size={12} />}<span>{text}</span><Icon name="chevronDown" size={10} />
+        {logo}{label}<Icon name="chevronDown" size={12} />
       </button>
       {open && (
         <div className="ch-agent-m" role="menu" id={menuId} aria-label={`Modelo e esforço de ${ai}`}>

@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { usePrefs } from '../hooks.js';
-import { logoSvg } from '../forge-logo.mjs';
+import { Birgona } from './Birgona.jsx';
 import { ModeCards } from './chat/ViewChoice.jsx';
 
-const LOGO = logoSvg({ variant: 'mark', ink: 'currentColor', stroke: 3 });
 /** Primeira tela dentro do FORGE, uma vez só: como os workspaces abrem, Chat ou Terminal. Nada vem pré-marcado; dá para decidir em cada workspace, e tudo muda depois em Configurações. */
 export default function StartMode() {
   const { terminals } = useStore(), [prefs, setPref] = usePrefs();
@@ -19,7 +18,7 @@ export default function StartMode() {
   return (
     <div className="fx-start" role="dialog" aria-modal="true" aria-labelledby="sm-t" ref={box} tabIndex={-1} onKeyDown={onKey}>
       <section className="vc">
-        <span className="fx-start-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: LOGO }} />
+        <span className="fx-start-logo" aria-hidden="true"><Birgona size={44} mood={busy ? 'happy' : 'idle'} /></span>
         <h2 id="sm-t">Como você quer trabalhar no Forge?</h2>
         <p className="vc-lead">Os workspaces vão abrir assim{ai ? <>, com <b>{ai.label}</b> como agente padrão</> : ''}. Nas duas formas dá para abrir terminais, conversas e times quando quiser.</p>
         <ModeCards busy={busy} onPick={pick} ai={ai?.id} aiLabel={ai?.label} />

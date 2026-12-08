@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api.js';
 import { Btn } from '../ui.jsx';
 import { Row, Card } from './SettingsUi.jsx';
+import { BirgonaLoader } from '../Birgona.jsx';
 
 /** Configurações > Git: se o Git está instalado e com que nome e e-mail os commits são assinados. A conta do GitHub fica no botão da barra lateral. */
 export function GitSection() {
@@ -13,7 +14,7 @@ export function GitSection() {
   const save = async (e) => { e.preventDefault(); setOk(''); setErr(''); try { await api.post('/api/github/identity', { name, email }); setOk('Salvo.'); load(); } catch (x) { setErr(x.message); } };
   const install = async () => { setErr(''); try { await api.post('/api/github/install-git'); setOk('Siga a janela da Apple e depois clique em Verificar de novo.'); } catch (x) { setErr(x.message); } };
 
-  if (!st) return err ? <p className="oc-note err" role="alert">{err}</p> : <p className="dim small" role="status">Verificando…</p>;
+  if (!st) return err ? <p className="oc-note err" role="alert">{err}</p> : <div className="set-loading"><BirgonaLoader text="Verificando o Git…" /></div>;
   return (
     <>
       <Card>

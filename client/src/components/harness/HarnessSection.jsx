@@ -6,6 +6,7 @@ import { TcBtn } from '../TeamCards.jsx';
 import { Intro, EffortBars, AiCell, RowEditor, AgentsPanel, SharePanel, aiOptions, aiName, effortLabel, modelLabel } from './HarnessParts.jsx';
 import { filterRows, groupRows, changedFields, filterChoices, agentName, snippet } from '../../harness-view.js';
 import { providerColor } from '../../provider-view.js';
+import { BirgonaLoader } from '../Birgona.jsx';
 
 const ids = (opt, kind) => (opt?.[kind] ?? []).map((m) => ({ id: m.id, label: m.label ?? m.id }));
 const withCliDefault = (list, show) => (show ? [{ id: null, label: 'Padrão da CLI' }, ...list] : list); // IA cujo modelo não é fixo (Codex): volta a usar o padrão da própria CLI
@@ -22,7 +23,7 @@ export default function HarnessSection() {
   const getCode = useCallback(() => h.exportCode(), []); // eslint-disable-line react-hooks/exhaustive-deps
   if (h.error === 'missing') return <p className="oc-note err" role="status">Este servidor ainda não tem a tabela "Quem faz cada tarefa". Atualize o FORGE.</p>;
   if (h.error && !h.data) return <p className="oc-note err" role="status">{h.error}</p>;
-  if (!h.data) return <p className="dim small" role="status">Lendo a tabela…</p>;
+  if (!h.data) return <div className="set-loading"><BirgonaLoader text="Lendo a tabela…" /></div>;
   const d = h.data, tp = terminals?.providers ?? [], labelOf = (id) => aiName(id, tp.find((p) => p.id === id)?.label);
   const act = async (fn, okText = null) => { try { const r = await fn(); if (okText) notify(okText); return r ?? true; } catch (e) { notify(e?.message || 'Não foi possível gravar.', 'error'); return false; } };
   const pilot = d.pilot.effective, opt = d.options?.[pilot.provider] ?? { models: [], efforts: [] };

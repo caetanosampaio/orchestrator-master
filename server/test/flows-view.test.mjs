@@ -295,9 +295,21 @@ test('editar: flowToDraft e draftToBody fazem ida e volta sem perder dependênci
   assert.equal(flowToDraft(null).steps.length, 1);
 });
 
+// "Sem brilho": nada de text-shadow, drop-shadow nem filter; box-shadow só com as sombras suaves e os anéis de contorno/foco do sistema de design (tokens de
+// client/DESIGN.md: --shadow-1..3, --shadow-pop, --glow-sm, anel de 1-2px em --line/--line-strong/--strong). O redesign adotou cartões com sombra leve; cor fixa ou halo continuam proibidos.
+const SHADOW_PART = /^(none|var\(--(shadow-[123]|shadow-pop|glow-sm)\)|(inset )?0 0 0 [12]px var\(--(line|line-strong|strong|focus)\))$/;
+function noGlow(css) {
+  const c = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  if (/(text-shadow|drop-shadow|(^|[^-])filter)\s*[:(]/i.test(c)) return false;
+  for (const m of c.matchAll(/box-shadow:\s*([^;}]+)/g)) {
+    for (const part of m[1].replace(/\s*!important\s*$/, '').split(/,\s*(?![^(]*\))/)) if (!SHADOW_PART.test(part.trim())) return false;
+  }
+  return true;
+}
+
 test('estilo e componentes: sem brilho, movimento respeita data-motion e o aviso de acesso total está no formulário', () => {
   const css = fs.readFileSync(path.join(here, '../../client/src/flows.css'), 'utf8');
-  assert.ok(!/(box-shadow|text-shadow|drop-shadow|filter)\s*[:(]/i.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), 'flows.css não pode ter brilho');
+  assert.ok(noGlow(css), 'flows.css não pode ter brilho');
   assert.ok(!/#ef4444|#dc2626|rgba\(239, ?68, ?68/i.test(css), 'sem o vermelho vivo');
   for (const m of css.matchAll(/animation:/g)) { // toda animação está dentro de um bloco que respeita movimento reduzido
     const before = css.slice(0, m.index), openAt = before.lastIndexOf('@media');
@@ -1101,7 +1113,7 @@ test('Missões: estados com o glifo do shell (sem caixa alta), "acesso total" em
   assert.ok(!/text-transform: uppercase/.test(css), 'sem caixa alta gritante');
   assert.ok(wf.includes('className="fl-rail"') && wf.includes('<FlagIcon') && wf.includes('<ProviderLogo id={a.provider} size={12} />') && wf.includes('edgePathDown(x1, y1 + 3, x2, y2 - 3, my, 12)'), 'trilha, bandeira, logo do agente e curvas suaves');
   assert.ok(css.includes('.fl-wf .mwf-node { position: relative;') && css.includes('.fl-wf .fl-e-done path') && css.includes('.fl-wf .fl-node-meter'), 'desenho escopado em .fl-wf');
-  assert.ok(!/(box-shadow|text-shadow|drop-shadow|filter)\s*[:(]/i.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), 'sem brilho');
+  assert.ok(noGlow(css), 'sem brilho');
 });
 
 // ---------- comando de verificação opcional antes da integração final ----------

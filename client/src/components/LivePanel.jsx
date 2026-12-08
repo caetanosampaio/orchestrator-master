@@ -8,6 +8,7 @@ import ProviderLogo from './ProviderLogo.jsx';
 import StatusGlyph from './StatusGlyph.jsx';
 import LiveChanges from './LiveChanges.jsx';
 import { Icon } from './ui.jsx';
+import { Birgona } from './Birgona.jsx';
 import '../live.css';
 
 const STATE_LABEL = { working: 'executando', idle: 'ocioso', done: 'concluído', waiting: 'aguardando você', exited: 'encerrado', failed: 'falhou' };
@@ -120,7 +121,7 @@ function Preview({ wsId, urls, active }) {
           ? <iframe key={frameKey} src={target} title={isFiles ? 'Preview dos arquivos do projeto' : 'Preview do servidor local'} sandbox={isFiles ? "allow-scripts allow-same-origin allow-forms allow-modals allow-downloads" : "allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"} referrerPolicy="no-referrer" onLoad={() => setState('ready')} />
           : (
             <div className="fx-pv-empty">
-              <span className="fx-pv-empty-ico"><Icon name="globe" size={22} /></span>
+              <span className="fx-pv-empty-ico">{pv.status === 'loading' ? <Birgona size={24} mood="thinking" lookAt="center" /> : <Icon name="globe" size={22} />}</span>
               <b>{pv.status === 'loading' ? 'Procurando o que mostrar…' : 'Nada para mostrar ainda'}</b>
               <p>Quando um terminal subir um servidor (ex.: <code>npm run dev</code>), ele aparece aqui sozinho. Ou digite o endereço acima.</p>
               <p className="lv-hint">{pv.status === 'error' ? 'Não foi possível ler os arquivos do projeto agora; tentando de novo.' : 'Sem servidor, crie um index.html no projeto (na raiz ou em site/, public/, docs/, dist/) e o FORGE o mostra aqui.'}</p>
@@ -200,7 +201,7 @@ export default function LivePanel({ stream, onClose, flows = null, openHint = nu
         {busy > 0 && <span className="fx-live-busy" title={`${busy} trabalhando agora`}><StatusGlyph state="working" size={12} />{busy}</span>}
         <button type="button" className="fx-ibtn" onClick={onClose} aria-label="Fechar o painel Live" title="Fechar o painel"><Icon name="panel" size={15} /></button>
       </header>
-      {!ws ? <div className="fx-pv-empty"><b>Abra um workspace</b><p>O painel mostra o preview, a construção e a equipe do workspace aberto.</p></div> : tab === 'preview' ? (
+      {!ws ? <div className="fx-pv-empty"><span className="fx-pv-empty-ico"><Birgona size={24} mood="idle" /></span><b>Abra um workspace</b><p>O painel mostra o preview, a construção e a equipe do workspace aberto.</p></div> : tab === 'preview' ? (
         <>
           <Preview key={ws.id} wsId={ws.id} urls={live.urls} active={visible} />
           <section className={`fx-team mini${teamOpen ? ' open' : ''}`} aria-label="Equipe ao vivo">

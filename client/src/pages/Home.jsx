@@ -8,6 +8,8 @@ import {
 } from '../home-view.js';
 import { WsIcon } from '../components/Sidebar.jsx';
 import { Icon } from '../components/ui.jsx';
+import { BirgonaWelcome, BirgonaEmpty, BirgonaLoader } from '../components/Birgona.jsx';
+import { useAuth, displayName } from '../auth-view.js';
 
 const PREFS_KEY = 'forge.home.prefs';
 const readPrefs = () => { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; return { period: periodById(p.period).id, mode: modeById(p.mode).id, cache: p.cache === true }; } catch { return { period: '30', mode: 'daily', cache: false }; } };
@@ -118,10 +120,10 @@ function TokenActivity() {
       {status === 'error' && <p className="hm-note err" role="alert">{error}{data ? ' Mostrando a última leitura.' : ''}</p>}
       {data && view && estimatedLabels(data, win).length > 0 && <p className="hm-note" role="note">{estimatedLabels(data, win).join(' e ')}: o consumo por dia é estimado (a CLI só guarda o total de cada sessão, repartido pelos dias em que ela respondeu). O total geral é exato.</p>}
 
-      {!data && status === 'loading' && <p className="hm-empty" role="status" aria-busy="true">Lendo o consumo das contas conectadas...</p>}
-      {!data && status === 'error' && <p className="hm-empty">Sem dados de consumo para mostrar.</p>}
-      {data && !has && !scanning && <p className="hm-empty">Nenhum consumo encontrado nas contas conectadas{period.days > 0 ? ` nos últimos ${period.days} dias` : ''}.</p>}
-      {data && !has && scanning && <p className="hm-empty">Ainda sem consumo lido.</p>}
+      {!data && status === 'loading' && <div className="hm-loading" aria-busy="true"><BirgonaLoader text="Lendo o consumo das contas conectadas..." /></div>}
+      {!data && status === 'error' && <div className="hm-empty"><BirgonaEmpty mood="error" size={48} title="Sem dados de consumo para mostrar." /></div>}
+      {data && !has && !scanning && <div className="hm-empty"><BirgonaEmpty mood="sleepy" size={48} title="Nenhum consumo encontrado nas contas conectadas" description={period.days > 0 ? `Nada registrado nos últimos ${period.days} dias.` : null} /></div>}
+      {data && !has && scanning && <div className="hm-loading" aria-busy="true"><BirgonaLoader mood="thinking" text="Ainda sem consumo lido." /></div>}
 
       {has && (
         <>
@@ -160,7 +162,7 @@ function WorkspaceColumn({ recents, count, query, setQuery, envOf, onOpenWorkspa
       </div>
       <h3 className="hm-sub"><span>{query.trim() ? 'Resultados' : 'Recentes'}</span>{!query.trim() && <span>por último uso</span>}</h3>
       {count === 0
-        ? <p className="hm-muted">Nenhum workspace ainda. <button type="button" className="hm-link" onClick={onOpenWorkspaces}>Adicionar um workspace</button></p>
+        ? <BirgonaEmpty size={44} title="Nenhum workspace ainda" description="Um workspace é a pasta de um projeto onde as IAs trabalham." action={<button type="button" className="btn sm" onClick={onOpenWorkspaces}>Adicionar um workspace</button>} />
         : list.length === 0
           ? <p className="hm-muted" role="status">Nenhum workspace encontrado.</p>
           : (
@@ -184,11 +186,13 @@ function WorkspaceColumn({ recents, count, query, setQuery, envOf, onOpenWorkspa
 }
 
 /**
- * Página Início (a de abertura do app): cabeçalho com o Forjador, faixa CONTINUAR, atividade de tokens por provider e a coluna de workspaces.
+ * Página Início (a de abertura do app): boas-vindas com a Birgona, faixa CONTINUAR, atividade de tokens por provider e a coluna de workspaces.
  * Tudo vem do servidor (workspaces, atividade, terminais e /api/provider-activity); sem dado, a tela diz isso em vez de preencher.
  */
 export default function Home({ onOpenWorkspaces, onOpenWorkspace }) {
   const { workspaces, activity, terminals, topics, activeTopicIds, state, workingIds, maestro } = useStore();
+  const { user } = useAuth();
+  const firstName = user ? displayName(user).split(' ')[0] : '';
   const [query, setQuery] = useState('');
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []); // "há 39 min" anda sozinho
@@ -202,11 +206,8 @@ export default function Home({ onOpenWorkspaces, onOpenWorkspace }) {
     <div className="hm-scroll" data-testid="home-page">
       <div className="hm">
         <header className="hm-head">
-          <div className="hm-title">
-            <h1>Início</h1>
-            <p>{plural(workspaces.length, 'workspace', 'workspaces')}</p>
-          </div>
-          <button type="button" className="hm-new" onClick={onOpenWorkspaces}><Icon name="plus" size={13} /><span>Novo workspace</span></button>
+          <BirgonaWelcome name={firstName} size={52} subtitle={`Início · ${plural(workspaces.length, 'workspace', 'workspaces')}`} />
+          <button type="button" className="hm-new" onClick={onOpenWorkspaces}><Icon name="plus" size={14} /><span>Novo workspace</span></button>
         </header>
 
         {cont && (

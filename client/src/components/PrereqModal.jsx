@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
+import { Birgona } from './Birgona.jsx';
 import { prereqIssues, issueKey, hasBlocking, canContinue, inlineParts, RESTART_HINT } from '../prereqs.js';
 
 const FOCUSABLE = 'button:not(:disabled), a[href]';
@@ -50,7 +51,7 @@ export default function PrereqModal({ onOpenAccounts = null, suspended = false }
   return (
     <div className="oc-modal prereq-modal" data-testid="prereq-modal">
       <div className="oc-dialog" role="alertdialog" aria-modal="true" aria-labelledby="prereq-t" aria-describedby="prereq-d" ref={box} tabIndex={-1}>
-        <header className="oc-dialog-head"><h2 id="prereq-t">Antes de começar</h2></header>
+        <header className="oc-dialog-head"><span className="prereq-head"><Birgona size={30} mood={busy ? 'working' : blocking ? 'error' : 'thinking'} lookAt="center" className="prereq-mascot" /><h2 id="prereq-t">Antes de começar</h2></span></header>
         <div className="oc-dialog-body">
           <p id="prereq-d" className="prereq-lead">{blocking ? 'Para o FORGE funcionar, falta o seguinte neste computador:' : 'Alguns itens ainda não foram encontrados. Você pode resolver agora ou continuar:'}</p>
           <ul className="prereq-issues">
