@@ -1,4 +1,3 @@
-import { FLAT } from './ascii-art2d.js';
 // Renderizador ASCII da forja: uma cena 3D pequena (bigorna + espada girando + faíscas) sombreada em tons de glifos, com pontilhado (halftone) e fumaça ao fundo.
 // Tudo em CPU e puro: `renderFrame` devolve o texto do quadro e o mesmo `t` dá o mesmo quadro (testável em Node, sem WebGL nem canvas).
 // Estilo: monocromático, densidade do glifo = luz (referência: imagens de dithering/ASCII em tela cheia).
@@ -116,7 +115,7 @@ function makeField(t, broken, scene) {
     d = Math.min(d, capsule(xr, y - 1.86, zr, 0.19, 0.038));                // empunhadura
     return Math.min(d, sphere(xr, y - 2.13, zr, 0.075));                    // pomo
   };
-  const field = (x, y, z) => { const da = anvil(x, y, z), ds = sword(x, y, z); if (ds < da) { mat = 1; return ds; } mat = 0; return da; };
+  const field = (x, y, z) => { const da = scene === 'sword' ? 9 : anvil(x, y, z), ds = sword(x, y, z); if (ds < da) { mat = 1; return ds; } mat = 0; return da; };
   return { field, mat: () => mat };
 }
 
@@ -141,25 +140,12 @@ function toGlyphs(lum, cols, rows, sparks, gamma = 1.15) {
   return out.join("\n");
 }
 
-/** Cena 2D (dragão, castelo): luminosidade vinda de ascii-art2d.js, mais fumaça pontilhada ao fundo. */
-function renderFlat(cols, rows, { t, aspect, cx, cy, h, smoke }, flat) {
-  const wpp = h / (rows * aspect), lum = new Float32Array(cols * rows), ctrX = cx * cols, ctrY = cy * rows;
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const wx = (i + 0.5 - ctrX) * wpp + flat.ox, wy = (ctrY - (j + 0.5)) * aspect * wpp + flat.oy;
-    let L = flat.field(wx, wy, t);
-    if (smoke > 0 && L < 0.15) { const nx = i / cols, ny = j / rows, vx = nx - 0.5, vy = ny - 0.5, vig = clamp(1 - (vx * vx * 1.3 + vy * vy * 1.9) * 2.1, 0, 1); L = Math.max(L, clamp((fbm(nx * 5.2 + t * 0.04, ny * 3.1 - t * 0.03, t * 0.05) - 0.4) * 1.5, 0, 1) * 0.3 * vig * smoke); }
-    lum[j * cols + i] = L;
-  }
-  return toGlyphs(lum, cols, rows, []);
-}
-
 /**
  * Quadro ASCII `cols` x `rows` (linhas unidas por \n). `aspect` = altura/largura da célula do glifo (~1.9).
  * opts: t (segundos), cx/cy (centro da cena, fração da tela), h (altura do mundo visível: menor = objeto maior), broken (espada quebrada), smoke (0..1).
  */
 export function renderFrame(cols, rows, { t = 0, aspect = 1.9, cx = 0.5, cy = 0.5, h = 3.8, broken = false, smoke = 0.35, scene = 'forge' } = {}) {
-  if (FLAT[scene]) return renderFlat(cols, rows, { t, aspect, cx, cy, h, smoke }, FLAT[scene]);
-  const { field, mat } = makeField(t, broken, scene), helm = scene === 'helm' || scene === 'skull';
+  const { field, mat } = makeField(t, broken, scene), helm = scene === 'helm' || scene === 'skull' || scene === 'sword';
   const [LX, LY, LZ] = helm ? [-0.93, 0.34, -0.2] : [-0.5, 0.72, -0.48], LL = Math.sqrt(LX * LX + LY * LY + LZ * LZ); // cenas escuras: luz rasante, de lado
   const wpp = h / (rows * aspect), ro = [0, 1.5, -6.2], cyW = scene === 'skull' ? 0.55 : 0.55;
   const out = new Array(rows), lum = new Float32Array(cols * rows);
