@@ -1,6 +1,6 @@
 {
   "name": "forge-desktop",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "private": true,
   "description": "Casca desktop (Electron) do FORGE: janela própria + o servidor existente com o Node embutido",
   "author": "FORGE",
