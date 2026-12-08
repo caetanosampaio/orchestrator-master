@@ -435,6 +435,23 @@ test('PKCE: error na query encerra o fluxo com mensagem fixa (sem ecoar), verifi
   assert.match(auth.status().lastError, /não devolveu o código/);
 });
 
+test('PKCE: o motivo do provedor escolhe a mensagem (troca de código, e-mail ausente) sem ecoar o texto', async () => {
+  const cases = [
+    ['server_error', 'Unable to exchange external code: 1234', /recusou a troca de código/],
+    ['server_error', 'Error getting user email from external provider', /não entregou um e-mail/],
+    ['server_error', 'algo <b>qualquer</b>', /O provedor recusou o login/],
+  ];
+  for (const [error, desc, want] of cases) {
+    const spy = spyListen(), auth = mk({ listen: spy.listen });
+    const r = await auth.oauthStart({ provider: 'github' });
+    const redirect = new URL(new URL(r.url).searchParams.get('redirect_to'));
+    const e = await get(`${redirect.href}&error=${error}&error_description=${encodeURIComponent(desc)}`);
+    assert.equal(e.status, 400); assert.ok(!e.text.includes(desc) && !e.text.includes('<b>'));
+    assert.match(auth.status().lastError, want);
+    assert.ok(await until(() => spy.closed === 1));
+  }
+});
+
 test('PKCE: cancelar e tempo esgotado fecham o listener; depois um novo fluxo pode começar', async () => {
   const spy = spyListen(), auth = mk({ listen: spy.listen, oauthTimeoutMs: 80 });
   const r = await auth.oauthStart({ provider: 'google' });

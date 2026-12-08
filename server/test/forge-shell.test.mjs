@@ -89,7 +89,7 @@ test('identidade: tokens neutros (sem cor de marca nem por papel), glifos animad
   const roles = /--c-builder: (#[0-9a-f]{6}); --c-pilot: (#[0-9a-f]{6}); --c-review: (#[0-9a-f]{6}); --c-scout: (#[0-9a-f]{6}); --c-tower: (#[0-9a-f]{6});/i.exec(css);
   assert.ok(roles && new Set(roles.slice(1)).size === 1, 'todos os papéis no mesmo cinza');
   assert.match(css, /\.tc-m, \.sh-row, \.td-card[^{]*\{ --role: #8a8a8a !important; \}/, 'a cor do papel inline é neutralizada');
-  assert.match(css, /--bone: #e9e9e9; --bone-hover: #ffffff; --ink: #141414;/, 'ação primária neutra, texto escuro');
+  assert.match(css, /--bone: #efece3; --bone-hover: #ffffff; --ink: #0b0b0c;/, 'ação primária neutra, texto escuro');
   for (const k of ['fx-spin', 'fx-breathe', 'fx-pop', 'fx-draw']) assert.match(css, new RegExp(`@keyframes ${k} `));
   assert.match(css, /html\[data-motion="reduced"\] \.fx-app \*/); assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.ok(!/variant="mascot"/.test(grid), 'o cabeçalho do terminal usa a logo, não o mascote'); assert.ok(!/ForgeMascot/.test(home), 'o Início sem mascote');

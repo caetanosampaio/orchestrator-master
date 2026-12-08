@@ -443,7 +443,7 @@ export function createAuth({
     const err = u.searchParams.get('error');
     if (err) {
       const code = String(u.searchParams.get('error_code') ?? '').replace(/[^a-z0-9_]/gi, '').slice(0, 60);
-      const why = String(u.searchParams.get('error_description') ?? '').replace(/[^p{L}p{N} .,:'_-]/gu, ' ').replace(/s+/g, ' ').trim().slice(0, 160); // só para o log e a mensagem: texto limpo, nada vira HTML
+      const why = String(u.searchParams.get('error_description') ?? '').replace(/[^\p{L}\p{N} .,:'_-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 160); // só para o log e a mensagem: texto limpo, nada vira HTML
       log(`login ${p.provider} recusado pelo provedor: ${err}${code ? ` / ${code}` : ''}${why ? ` / ${why}` : ''}`);
       finish(err === 'access_denied' ? MSG.oauthDenied : (/exchange external code|bad_oauth_callback|redirect_uri/i.test(`${code} ${why}`) ? MSG.oauthMisconfigured : /email/i.test(why) ? MSG.oauthNoEmail : MSG.oauthRefused));
       return send(400, false, PAGE_TEXT.failed);

@@ -156,7 +156,7 @@ test('CONTINUAR: o workspace mais recente e o tópico (ativo, senão o mais novo
 
 test('integração: Início é a página de abertura, o Cockpit segue sempre montado e a barra lateral tem Início antes de Missões', () => {
   const app = src('App.jsx'), sb = src('components/Sidebar.jsx'), home = src('pages/Home.jsx'), hook = src('use-provider-activity.js');
-  assert.match(app, /import Home from '\.\/pages\/Home\.jsx'/); assert.match(app, /: 'home'\)\)/, 'padrão: Início'); assert.match(app, /view === 'home' && <div className="fx-view fx-page"><Home /); assert.match(app, /onOpenWorkspace=\{openCockpit\}/);
+  assert.match(app, /import Home from '\.\/pages\/Home\.jsx'/); assert.match(app, /: 'home'\)\)/, 'padrão: Início'); assert.match(app, /view === 'home' && <div className="fx-view fx-page">(<AsciiBackdrop [^>]*\/>)?<Home /); assert.match(app, /onOpenWorkspace=\{openCockpit\}/);
   assert.match(app, /<div className="oc-view fx-view" hidden=\{view !== 'cockpit'\}><Cockpit /); assert.match(app, /#\/cockpit/); assert.match(app, /backTo = useRef\(view === 'settings' \? 'home' : view\)/);
   assert.ok(!/view === 'cockpit' \? 'cockpit' : view/.test(app));
   assert.match(sb, /label="Início"/); assert.match(sb, /onView\('home'\)/); assert.ok(sb.indexOf("onView('home')") < sb.indexOf('name="briefcase"'), 'Início vem antes de Missões');
