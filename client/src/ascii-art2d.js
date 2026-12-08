@@ -1,4 +1,4 @@
-// Cenas 2D do fundo ASCII (dragão e castelo): cada uma é um campo de distância (SDF) em coordenadas de mundo, sombreado por profundidade e por luz lateral.
+// Cenas 2D do fundo ASCII (dragão): cada uma é um campo de distância (SDF) em coordenadas de mundo, sombreado por profundidade e por luz lateral.
 // Puro e determinístico (o mesmo `t` dá o mesmo quadro); ascii-render.js converte a luminosidade em glifos pontilhados.
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -77,45 +77,7 @@ function dragonL(x, y, t) {
   return L;
 }
 
-// ---------------------------------------------------------------- castelo
-const box2 = (x, y, cx, cy, hx, hy) => { const qx = Math.abs(x - cx) - hx, qy = Math.abs(y - cy) - hy; return Math.sqrt(Math.max(qx, 0) ** 2 + Math.max(qy, 0) ** 2) + Math.min(Math.max(qx, qy), 0); };
-function castleD(x, y) {
-  const ground = y + 1.25 - 0.18 * Math.sin(x * 1.3 + 0.4) - 0.06 * Math.sin(x * 5);                 // colina
-  let d = Math.min(ground, box2(x, y, 0, -0.45, 2.3, 0.45));                                           // muralha
-  d = Math.min(d, box2(x, y, 0, -0.05, 0.62, 1.05));                                                    // torre de menagem
-  for (const tx of [-1.55, 1.55]) {                                                                     // torres laterais com telhado cônico
-    d = Math.min(d, box2(x, y, tx, -0.2, 0.34, 0.95), sdTri(x, y, tx - 0.46, 0.75, tx + 0.46, 0.75, tx, 1.5));
-  }
-  d = Math.min(d, sdTri(x, y, -0.78, 1.0, 0.78, 1.0, 0, 1.75));                                       // telhado da menagem
-  for (let k = -11; k <= 11; k++) if (Math.abs(k * 0.2) > 0.72) d = Math.min(d, box2(x, y, k * 0.2, 0.07, 0.07, 0.07)); // ameias da muralha
-  return d;
-}
-function castleL(x, y, t) {
-  const d0 = castleD(x, y);
-  // portão em arco e janelas acesas
-  const gate = Math.min(box2(x, y, 0, -0.72, 0.26, 0.38), Math.sqrt(x * x + (y + 0.34) * (y + 0.34)) - 0.26);
-  const windows = [[0, 0.45, 0.08, 0.14], [-0.3, 0.1, 0.06, 0.12], [0.3, 0.1, 0.06, 0.12], [-1.55, 0.35, 0.06, 0.13], [1.55, 0.35, 0.06, 0.13], [-1.55, -0.1, 0.05, 0.1], [1.55, -0.1, 0.05, 0.1]];
-  let wl = 0; windows.forEach(([cx, cy, hx, hy], i) => { if (box2(x, y, cx, cy, hx, hy) < 0) wl = Math.max(wl, 0.75 + 0.25 * Math.sin(t * (2 + i) + i * 1.7)); });
-  let L = 0;
-  // lua com crateras, estrelas e névoa
-  const mx = x - 1.3, my = y - 1.1, md = Math.sqrt(mx * mx + my * my) - 0.5;
-  if (md < 0) L = 0.55 + 0.3 * (fbm(x * 9, y * 9) - 0.45) - 0.25 * Math.exp(-((mx + 0.12) ** 2 + (my - 0.1) ** 2) * 60);
-  else L = clamp(0.62 * Math.exp(-md * 1.1) + 0.42 * Math.exp(-((y + 0.45) ** 2) * 0.8), 0, 0.85) * (0.85 + 0.15 * fbm(x * 3 + t * 0.05, y * 3)); // céu: clarão da lua e do horizonte
-  const sx = Math.floor(x * 14), sy = Math.floor(y * 14); if (hash(sx * 31 + sy * 17) > 0.993 && md > 0.4 && y > 0.2) L = Math.max(L, 0.55 + 0.4 * Math.sin(t * 2 + sx));
-  const mt = -0.15 + 0.35 * Math.sin(x * 1.1 + 2) + 0.18 * Math.sin(x * 3.1); if (y < mt && y > -1.4) L = Math.min(L, 0.05); // montanhas ao fundo: silhuetas escuras
-  if (d0 < 0) {
-    const e = 0.015, gx = castleD(x + e, y) - castleD(x - e, y), gy = castleD(x, y + e) - castleD(x, y - e), gl = Math.sqrt(gx * gx + gy * gy) || 1;
-    const lit = Math.max(0, (gx / gl) * 0.7 + (gy / gl) * 0.5);                                     // luar vindo da lua (direita, alto)
-    L = 0.0 + 0.6 * lit * Math.exp(d0 * 22) + 0.05 * (hash(Math.floor(x * 30) + Math.floor(y * 30) * 91) > 0.8 ? 1 : 0); // silhueta negra com rebordo de luar
-    if (gate < 0) L = 0;
-    if (wl > 0) L = wl;
-  }
-  const fog = clamp(0.5 - y * 0.9, 0, 1) * fbm(x * 2.3 + t * 0.1, y * 3.5) * 0.5; // névoa baixa
-  return d0 < 0 ? L : Math.max(L, fog * 0.35);
-}
-
 /** Cenas planas: `field(x, y, t)` devolve a luminosidade 0..1; (ox, oy) é o centro da cena em coordenadas de mundo. */
 export const FLAT = {
   dragon: { field: dragonL, ox: -0.35, oy: -0.1 },
-  castle: { field: castleL, ox: 0, oy: 0 },
 };

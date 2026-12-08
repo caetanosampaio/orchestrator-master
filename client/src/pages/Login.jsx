@@ -258,7 +258,7 @@ export default function Login({ unavailable = null, onRetry, retrying = false, o
 
   return (
     <div className="lg">
-      <AsciiBackdrop className="lg-bg" scene="dragon" cx={0.36} h={4.6} />
+      <AsciiBackdrop className="lg-bg" scene="skull" cx={0.33} h={2.9} />
       {mac && <div className="lg-drag" aria-hidden="true" />}
       <div className="lg-shell">
         <aside className="lg-hero" aria-label="Sobre o FORGE">

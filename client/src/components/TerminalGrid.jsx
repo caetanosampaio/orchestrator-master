@@ -567,7 +567,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
         </ChatStart>
       ) : mine.length === 0 ? (
         <div className="oc-empty min has-squads oc-ascii dim-bg">
-          <AsciiBackdrop className="oc-bg" scene="helm" cx={0.8} h={3.4} />
+          <AsciiBackdrop className="oc-bg" scene="dragon" cx={0.78} h={4.6} />
           <Icon name="terminal" size={18} />
           <h3>{where}</h3>
           <p className="dim">Nenhum terminal ativo. Abra um time com um clique ou um terminal só.</p>

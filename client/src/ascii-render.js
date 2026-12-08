@@ -3,7 +3,7 @@ import { FLAT } from './ascii-art2d.js';
 // Tudo em CPU e puro: `renderFrame` devolve o texto do quadro e o mesmo `t` dá o mesmo quadro (testável em Node, sem WebGL nem canvas).
 // Estilo: monocromático, densidade do glifo = luz (referência: imagens de dithering/ASCII em tela cheia).
 
-const RAMP = " .,:;-=+*#%@";
+const RAMP = " .'`:;-~+=xo*#%@";
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -54,8 +54,42 @@ function makeHelm(t) {
   return { field, mat: () => 1 };
 }
 
+// Caveira de dragão (crânio com chifres, mandíbula que abre e fecha), de luz rasante e muito contraste.
+const ell = (x, y, z, rx, ry, rz) => { const a = x / rx, b = y / ry, c = z / rz; return (Math.sqrt(a * a + b * b + c * c) - 1) * Math.min(rx, ry, rz); };
+const smin3 = (a, b, k) => { const h = clamp(0.5 + 0.5 * (b - a) / k, 0, 1); return b + (a - b) * h - k * h * (1 - h); };
+const cap3 = (px, py, pz, ax, ay, az, bx, by, bz, r0, r1) => {
+  const ex = bx - ax, ey = by - ay, ez = bz - az, h = clamp(((px - ax) * ex + (py - ay) * ey + (pz - az) * ez) / (ex * ex + ey * ey + ez * ez), 0, 1);
+  const dx = px - ax - ex * h, dy = py - ay - ey * h, dz = pz - az - ez * h; return Math.sqrt(dx * dx + dy * dy + dz * dz) - (r0 + (r1 - r0) * h);
+};
+function makeSkull(t) {
+  const a = 0.55 * Math.sin(t * 0.35) + 0.2, ca = Math.cos(a), sa = Math.sin(a), open = 0.16 + 0.1 * Math.sin(t * 0.9), co = Math.cos(open), so = Math.sin(open);
+  const field = (x, y, z) => {
+    const bd = Math.sqrt(x * x + (y - 0.35) * (y - 0.35) + z * z) - 1.9; if (bd > 0.3) return bd;
+    const px = x * ca - z * sa, pz = x * sa + z * ca, ax = Math.abs(px);
+    let d = ell(px, y - 0.38, pz - 0.05, 0.64, 0.62, 0.72);                                 // crânio
+    d = smin3(d, ell(px, y + 0.12, pz + 0.22, 0.44, 0.46, 0.46), 0.16);                     // maxilar
+    d = smin3(d, cap3(ax, y - 0.0, pz, 0.46, 0.02, -0.34, 0.54, -0.08, 0.12, 0.1, 0.07), 0.1); // maçãs do rosto
+    d = smin3(d, ell(ax - 0.5, y - 0.62, pz + 0.18, 0.14, 0.11, 0.2), 0.12);                // arcos das sobrancelhas
+    d = Math.max(d, -(sphere(ax - 0.22, y - 0.12, pz + 0.5, 0.18)));                          // órbitas (fundas)
+    d = Math.max(d, -(ell(px, y + 0.1, pz + 0.64, 0.075, 0.13, 0.2)));                       // cavidade nasal
+    d = Math.max(d, -(ell(ax - 0.62, y - 0.18, pz - 0.02, 0.12, 0.2, 0.18)));                // têmporas
+    for (let i = -3; i <= 3; i++) d = Math.min(d, box(px - i * 0.085, y + 0.43 - Math.abs(i) * 0.004, pz + 0.55 - Math.abs(i) * Math.abs(i) * 0.012, 0.034, 0.09, 0.03) - 0.006); // dentes de cima
+    const jy = y + 0.3, jz = pz - 0.1, qy = jy * co - jz * so, qz = jy * so + jz * co;      // mandíbula gira em torno da articulação
+    let j = ell(px, qy + 0.38, qz + 0.34, 0.34, 0.13, 0.34);
+    j = Math.max(j, -ell(px, qy + 0.36, qz + 0.34, 0.24, 0.11, 0.26));
+    j = Math.min(j, cap3(ax, qy, qz, 0.34, -0.3, 0.18, 0.46, 0.2, 0.2, 0.06, 0.06));
+    for (let i = -2; i <= 2; i++) j = Math.min(j, box(px - i * 0.085, qy + 0.27, qz + 0.5 - Math.abs(i) * Math.abs(i) * 0.014, 0.03, 0.08, 0.028) - 0.005); // dentes de baixo
+    d = Math.min(d, j);
+    d = Math.min(d, cap3(ax, y, pz, 0.46, 0.78, 0.0, 0.8, 1.15, 0.02, 0.13, 0.07), cap3(ax, y, pz, 0.8, 1.15, 0.02, 0.68, 1.62, -0.2, 0.07, 0.015)); // chifres
+    d = Math.min(d, cap3(ax, y, pz, 0.3, 0.88, 0.1, 0.34, 1.3, 0.05, 0.07, 0.015));
+    return d;
+  };
+  return { field, mat: () => 1 };
+}
+
 function makeField(t, broken, scene) {
   if (scene === 'helm') return makeHelm(t);
+  if (scene === 'skull') return makeSkull(t);
   const a = 0.5 + 0.32 * Math.sin(t * 0.35), ca = Math.cos(a), sa = Math.sin(a);
   const b = 0.35 + 0.8 * Math.sin(t * 0.45), cb = Math.cos(b), sb = Math.sin(b);
   let mat = 0;
@@ -91,13 +125,13 @@ const LL = Math.sqrt(LX * LX + LY * LY + LZ * LZ);
 
 
 /** Luminosidade (0..1 por célula) -> texto: densidade do glifo = luz, com pontilhado ordenado e grade de pontos. */
-function toGlyphs(lum, cols, rows, sparks) {
+function toGlyphs(lum, cols, rows, sparks, gamma = 1.15) {
   const out = new Array(rows);
   for (let j = 0; j < rows; j++) {
     let line = "";
     for (let i = 0; i < cols; i++) {
-      let L = lum[j * cols + i];
-      if ((i % 9 === 0) && (j % 5 === 0)) L = Math.max(L, 0.13); // grade de pontos
+      let L = Math.pow(lum[j * cols + i], gamma);
+      if ((i % 9 === 0) && (j % 5 === 0)) L = Math.max(L, 0.08); // grade de pontos
       const lv = L * (RAMP.length - 1), base = Math.floor(lv), idx = Math.min(RAMP.length - 1, base + (lv - base > BAYER[(j & 3) * 4 + (i & 3)] ? 1 : 0));
       line += RAMP[idx];
     }
@@ -123,10 +157,11 @@ function renderFlat(cols, rows, { t, aspect, cx, cy, h, smoke }, flat) {
  * Quadro ASCII `cols` x `rows` (linhas unidas por \n). `aspect` = altura/largura da célula do glifo (~1.9).
  * opts: t (segundos), cx/cy (centro da cena, fração da tela), h (altura do mundo visível: menor = objeto maior), broken (espada quebrada), smoke (0..1).
  */
-export function renderFrame(cols, rows, { t = 0, aspect = 1.9, cx = 0.5, cy = 0.5, h = 3.8, broken = false, smoke = 1, scene = 'forge' } = {}) {
+export function renderFrame(cols, rows, { t = 0, aspect = 1.9, cx = 0.5, cy = 0.5, h = 3.8, broken = false, smoke = 0.35, scene = 'forge' } = {}) {
   if (FLAT[scene]) return renderFlat(cols, rows, { t, aspect, cx, cy, h, smoke }, FLAT[scene]);
-  const { field, mat } = makeField(t, broken, scene), helm = scene === 'helm';
-  const wpp = h / (rows * aspect), ro = [0, 1.5, -6.2];
+  const { field, mat } = makeField(t, broken, scene), helm = scene === 'helm' || scene === 'skull';
+  const [LX, LY, LZ] = helm ? [-0.93, 0.34, -0.2] : [-0.5, 0.72, -0.48], LL = Math.sqrt(LX * LX + LY * LY + LZ * LZ); // cenas escuras: luz rasante, de lado
+  const wpp = h / (rows * aspect), ro = [0, 1.5, -6.2], cyW = scene === 'skull' ? 0.55 : 0.55;
   const out = new Array(rows), lum = new Float32Array(cols * rows);
   const ctrX = cx * cols, ctrY = cy * rows;
   for (let j = 0; j < rows; j++) {
@@ -152,12 +187,12 @@ export function renderFrame(cols, rows, { t = 0, aspect = 1.9, cx = 0.5, cy = 0.
         const sp = Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hl), m ? 28 : 12) * (m ? 0.95 : 0.4);
         const rim = Math.pow(1 - Math.abs(nx * dx + ny * dy + nz * dz), 3) * 0.3;
         const ao = clamp(0.55 + (field(px + nx * 0.14, py + ny * 0.14, pz + nz * 0.14) - 0.0) / 0.14 * 0.45, 0.35, 1); // oclusão ambiente barata
-        L = clamp((helm ? 0.025 : 0.2) + (diff * (helm ? 1.05 : m ? 0.7 : 0.78) + sp) * ao + rim * (helm ? 0.5 : 1), 0, 1);
+        L = clamp((helm ? 0.05 : 0.2) + (diff * (helm ? 1.05 : m ? 0.7 : 0.78) + sp) * ao + rim * (helm ? 0.5 : 1), 0, 1);
       } else if (!helm && dy < -0.001) { // chão: um brilho de brasa embaixo da bigorna
         const tp = (-1.02 - ro[1]) / dy, fx = ro[0] + dx * tp, fz = ro[2] + dz * tp;
         if (tp > 0) L = 0.42 * Math.exp(-(fx * fx * 0.6 + fz * fz * 1.1)) * clamp(1 - Math.abs(fz) * 0.18, 0, 1);
       }
-      if (!hit && minD < 0.9) L = Math.max(L, 0.2 * Math.exp(-minD * 8)); // halo suave em volta do objeto
+      if (!hit && !helm && minD < 0.9) L = Math.max(L, 0.2 * Math.exp(-minD * 8)); // halo suave em volta do objeto
       if (!hit && smoke > 0) { // fumaça pontilhada, mais densa no meio e rarefeita nas bordas
         const nxn = i / cols, nyn = j / rows, vx = nxn - 0.5, vy = nyn - 0.5, vig = clamp(1 - (vx * vx * 1.3 + vy * vy * 1.9) * 2.1, 0, 1);
         const f = fbm(nxn * 5.2 + t * 0.04, nyn * 3.1 - t * 0.03, t * 0.05);
@@ -173,7 +208,7 @@ export function renderFrame(cols, rows, { t = 0, aspect = 1.9, cx = 0.5, cy = 0.
     const wx = 0.15 + (hh - 0.35) * 0.9 + (h2 - 0.5) * ph * 1.5, wy = -0.12 + ph * (1.2 + h2 * 1.4);
     sparks.push([Math.round(wx / wpp + ctrX - 0.5), Math.round(ctrY - (wy - 0.55) / (aspect * wpp) - 0.5), ph < 0.3 ? "*" : ph < 0.6 ? "+" : ph < 0.85 ? "." : "'"]);
   }
-  return toGlyphs(lum, cols, rows, sparks);
+  return toGlyphs(lum, cols, rows, sparks, helm ? 0.72 : 1.15);
 }
 
 /** Letras de bloco (5 linhas) para o título. */
