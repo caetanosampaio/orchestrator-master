@@ -375,7 +375,7 @@ const taskTo = (w, id) => w.m.snapshot().tasks.filter((t) => t.to === id);
 test('reaproveitar: com terminal PARADO da mesma função o pedido é aceito e, na aprovação, a tarefa vai a ele sem abrir outro', async () => {
   const w = world(); w.pane(ID('b'), { role: 'builder', provider: 'claude', title: 'Construtor 1' });
   const r = w.ask([A({ provider: 'claude', role: 'builder', task: 'Faça o rodapé' })]); assert.equal(r.err, false, r.text); assert.match(r.text, /AGUARDANDO/);
-  const card = w.open()[0]; assert.deepEqual(card.agents[0].reuse, { id: ID('b'), title: 'Construtor 1' }, 'o cartão mostra quem será reaproveitado');
+  const card = w.open()[0]; assert.deepEqual(card.agents[0].reuse, { id: ID('b'), title: 'Construtor 1', provider: 'claude', differs: false }, 'o cartão mostra quem será reaproveitado');
   assert.equal(w.calls.length, 0, 'nada abre antes de o usuário aprovar');
   assert.equal((await w.m.decideOpening(card.id, true)).ok, true); await settle();
   assert.equal(w.calls.length, 0, 'não abriu terminal novo'); assert.equal(taskTo(w, ID('b')).length, 1); assert.equal(w.panes.size, 2);
@@ -450,6 +450,7 @@ test('sem NENHUMA vaga e a abertura falha: perde no máximo UM terminal (o de pr
   const w = world({ room: (n) => 3 - n }); const ids = await openedIdle(w, 2); assert.equal(w.panes.size, 3);
   w.m.setOpener({ providers: () => [{ id: 'claude', label: 'Claude Code', available: true, coordinates: true }], defaultProvider: () => 'claude', room: () => 3 - w.panes.size, close: (id) => ({ ok: w.panes.delete(id) }), async open(o) { return o.agents.map(() => ({ ok: false, error: 'falhou' })); } });
   const r = w.ask([A({ provider: 'claude', role: 'builder' }), A({ provider: 'claude', role: 'reviewer', task: 'Rev' })]);
+  assert.equal(byId(w, r).closes.length, 2, 'o usuário vê o cartão antes de aprovar'); // o cartão mostra o que fecharia
   const d = await w.m.decideOpening(reqId(r), true); assert.equal(d.ok, false); assert.equal(ids.filter((id) => !w.panes.has(id)).length, 1, 'exatamente o de prova');
 });
 
@@ -471,4 +472,87 @@ test('dois pedidos não disputam o mesmo parado: enquanto um aprovado está em a
   const p1 = w.m.decideOpening(reqId(r1), true); // não espera: o 1º segura b enquanto abre o revisor
   assert.equal(byId(w, r2).agents[0].reuse, undefined, 'durante o 1º, o 2º já não conta com b');
   await p1; await settle(); assert.equal(taskTo(w, ID('b')).length, 1, 'uma tarefa só em b');
+});
+
+test('IA sem estado (Copilot): só é reaproveitada com prova de que terminou (tarefa concluída) e quieta; sem prova abre outro', async () => {
+  const w = world(); const r0 = w.ask([A({ provider: 'copilot', role: 'builder', task: 'Primeira' })]); assert.equal(r0.err, false, r0.text);
+  await w.m.decideOpening(reqId(r0), true); await settle();
+  const p = [...w.panes.values()].find((x) => x.provider === 'copilot'); delete p.agent; const quiet = () => { p.lastOutputAt = new Date(Date.now() - M.STATELESS_QUIET_MS - 50).toISOString(); };
+  const { token } = w.m.issue({ terminalId: p.id, role: 'builder', file: false }); assert.ok(w.m.authenticate(`Bearer ${token}`)); quiet(); w.screens.set(p.id, 'Copilot pronto');
+  const want = async () => { const r = w.ask([A({ provider: 'claude', role: 'builder', task: 'Outra' })]); const id = byId(w, r).agents[0].reuse?.id; await w.m.decideOpening(reqId(r), false); return id; };
+  w.tick(); assert.equal(w.m.snapshot().tasks[0].status, 'delivered'); assert.equal(await want(), undefined, 'entrega em andamento (digitando)'); for (let k = 0; k < 4; k++) w.tick(); quiet(); assert.equal(await want(), undefined, 'entregue, quieta e SEM report_done: pode estar trabalhando');
+  const id = w.m.snapshot().tasks[0].id; assert.equal(w.call('report_done', { task_id: id, summary: 'ok' }, { terminalId: p.id, role: 'builder' }).err, false);
+  p.lastOutputAt = new Date().toISOString(); assert.equal(await want(), undefined, 'concluída, mas ainda imprimindo: espera o silêncio');
+  quiet(); assert.equal(await want(), p.id, 'concluída e quieta: reaproveita');
+  // aberto à mão e nunca usado por nós: sem prova de que está livre
+  p.lastOutputAt = new Date().toISOString(); /* p ocupado: só o aberto à mão seria candidato */ const h = w.pane(ID('f'), { role: 'builder', provider: 'copilot', title: 'À mão' }); delete h.agent; h.lastOutputAt = new Date(Date.now() - 60_000).toISOString();
+  const { token: t2 } = w.m.issue({ terminalId: h.id, role: 'builder', file: false }); w.m.authenticate(`Bearer ${t2}`);
+  const q = w.ask([A({ provider: 'claude', role: 'builder', task: 'Terceira' })]); assert.notEqual(byId(w, q).agents[0].reuse?.id, h.id);
+});
+
+test('o cartão avisa quando o terminal reaproveitado é de OUTRA IA que a pedida', () => {
+  const w = world(); w.pane(ID('b'), { role: 'builder', provider: 'codex', title: 'Codex parado' });
+  const r = w.ask([A({ provider: 'claude', role: 'builder' })]); assert.deepEqual(byId(w, r).agents[0].reuse, { id: ID('b'), title: 'Codex parado', provider: 'codex', differs: true });
+});
+
+test('modo autônomo: pedido adiado por falta de vaga devolve a cota dos 10 minutos (não impede os próximos)', async () => {
+  let free = 0; const w = world({ autonomous: true, room: () => free }); w.pane(ID('b'), { role: 'scout', provider: 'claude', title: 'Do usuário' }); // parado de outra função e não fechável: deixa o pedido ser aceito e adiado
+  for (let k = 0; k < 8; k++) { const r = w.ask([A({ provider: 'claude', role: 'builder', task: `T${k}` })]); assert.equal(r.err, false, r.text); await settle(); const o = byId(w, r); assert.equal(o.status, 'pending', 'sem vaga: adiado'); await w.m.decideOpening(o.id, false); }
+  free = 5; const r = w.ask([A({ provider: 'claude', role: 'builder', task: 'Agora' })]); await settle();
+  assert.equal(byId(w, r).status, 'opened', 'com vaga, abre sozinho: oito adiados não gastaram a cota (6 por 10 min)');
+});
+
+test('IA sem estado: conclusão AUTOMÁTICA (30 s de silêncio) não é prova de parado: pode ser um build longo sem saída', async () => {
+  let clock = Date.now(); const at = (ms) => new Date(ms).toISOString();
+  const w = world({ watch: true, now: () => at(clock) }); const r0 = w.ask([A({ provider: 'copilot', role: 'builder' })]); await w.m.decideOpening(reqId(r0), true);
+  const p = [...w.panes.values()].find((x) => x.provider === 'copilot'); delete p.agent; p.lastOutputAt = new Date(Date.now() - 60_000).toISOString();
+  const { token } = w.m.issue({ terminalId: p.id, role: 'builder', file: false }); w.m.authenticate(`Bearer ${token}`);
+  w.tick(); const task = () => w.m.snapshot().tasks[0]; assert.equal(task().status, 'delivered');
+  w.screens.set(p.id, 'Created 1 file +1 ok. ❯ '); p.lastOutputAt = at(clock + 2000); clock += 2000 + M.AUTO_REPORT_QUIET_MS + 1000; w.tick(); w.tick();
+  assert.equal(task().status, 'done'); assert.match(task().summary, /Relatório automático/, 'concluída pelo silêncio, não pelo agente');
+  p.lastOutputAt = new Date(Date.now() - 60_000).toISOString(); // quieta há muito
+  const r = w.ask([A({ provider: 'claude', role: 'builder', task: 'Outra' })]); assert.equal(byId(w, r).agents[0].reuse, undefined, 'sem report_done real: não reaproveita');
+});
+
+test('IA sem estado: saída bem DEPOIS do report_done = atividade nova, não está parada; saída logo depois (o eco da própria chamada) não atrapalha', async () => {
+  const w = world({ now: () => new Date(Date.now() - 60_000).toISOString() }); const r0 = w.ask([A({ provider: 'copilot', role: 'builder' })]); await w.m.decideOpening(reqId(r0), true);
+  const p = [...w.panes.values()].find((x) => x.provider === 'copilot'); delete p.agent; p.lastOutputAt = new Date(Date.now() - 90_000).toISOString();
+  const { token } = w.m.issue({ terminalId: p.id, role: 'builder', file: false }); w.m.authenticate(`Bearer ${token}`); w.screens.set(p.id, 'Copilot pronto');
+  for (let k = 0; k < 4; k++) w.tick(); const task = w.m.snapshot().tasks[0]; assert.equal(task.status, 'delivered');
+  assert.equal(w.call('report_done', { task_id: task.id, summary: 'ok' }, { terminalId: p.id, role: 'builder' }).err, false);
+  const want = async () => { const r = w.ask([A({ provider: 'claude', role: 'builder', task: 'Outra' })]); const id = byId(w, r).agents[0].reuse?.id; await w.m.decideOpening(reqId(r), false); return id; };
+  p.lastOutputAt = new Date(Date.now() - 5_000).toISOString(); assert.equal(await want(), undefined, 'imprimiu ~55 s depois do report_done: voltou a trabalhar ou o usuário digitou');
+  p.lastOutputAt = new Date(Date.now() - 58_000).toISOString(); assert.equal(await want(), p.id, 'saída 2 s depois do report_done e quieta: parada');
+  p.lastOutputAt = 'não é uma data'; assert.equal(await want(), undefined, 'hora inválida: falha fechado');
+});
+
+test('fechar só o que o CARTÃO mostrou: se o plano mudou depois, o que o usuário não viu não é fechado', async () => {
+  const w = world({ room: (n) => 4 - n }); const [x, y] = await openedIdle(w, 3); assert.equal(w.panes.size, 4);
+  const r = w.ask([A({ provider: 'claude', role: 'builder' })]); assert.deepEqual(byId(w, r).closes.map((c) => c.id), [x], 'o cartão mostra x (o mais antigo)');
+  w.panes.get(x).startedAt = '2099-01-01T00:00:00.000Z'; // x passa a ser o MAIS NOVO: um novo plano fecharia y
+  const o = byId(w, r); assert.deepEqual(o.closes.map((c) => c.id), [y], 'o cartão atualizado agora mostra y');
+  w.panes.get(x).startedAt = '2020-01-01T00:00:00.000Z'; w.panes.get(y).startedAt = '2098-01-01T00:00:00.000Z'; // volta: um novo plano fecharia x de novo
+  assert.deepEqual(byId(w, r).closes.map((c) => c.id), [x]); // (o usuário vê x e aprova)
+  assert.equal((await w.m.decideOpening(reqId(r), true)).ok, true); assert.equal(w.panes.has(x), false); assert.ok(w.panes.has(y));
+});
+
+test('sem a tela do cartão (aprovação direta pela API), nada é fechado: só se fecha o que foi mostrado', async () => {
+  const w = world({ room: (n) => 3 - n }); const ids = await openedIdle(w, 2); assert.equal(w.panes.size, 3);
+  const r = w.ask([A({ provider: 'claude', role: 'builder' })]); // sem ler o cartão (sem snapshot)
+  const d = await w.m.decideOpening(reqId(r), true); assert.equal(d.ok, false); assert.ok(ids.every((id) => w.panes.has(id)), 'nada fechado'); assert.equal(byId(w, r).status, 'pending');
+});
+
+test('terminal sem estado REAPROVEITADO: a tarefa não passa pela pergunta de confiança (nada de Enter), só conexão e silêncio', async () => {
+  const w = world(); const r0 = w.ask([A({ provider: 'copilot', role: 'builder', task: 'Primeira' })]); await w.m.decideOpening(reqId(r0), true); await settle();
+  const p = [...w.panes.values()].find((x) => x.provider === 'copilot'); delete p.agent;
+  const { token } = w.m.issue({ terminalId: p.id, role: 'builder', file: false }); w.m.authenticate(`Bearer ${token}`); w.screens.set(p.id, 'Copilot pronto');
+  p.lastOutputAt = new Date(Date.now() - M.STATELESS_QUIET_MS - 50).toISOString(); for (let k = 0; k < 4; k++) w.tick();
+  const t1 = w.m.snapshot().tasks[0]; assert.equal(t1.status, 'delivered'); assert.equal(w.call('report_done', { task_id: t1.id, summary: 'ok' }, { terminalId: p.id, role: 'builder' }).err, false);
+  for (let k = 0; k < 4; k++) w.tick(); p.lastOutputAt = new Date(Date.now() - M.STATELESS_QUIET_MS - 50).toISOString();
+  const r = w.ask([A({ provider: 'copilot', role: 'builder', task: 'Segunda' })]); assert.equal(byId(w, r).agents[0].reuse?.id, p.id);
+  // a tela do terminal ainda tem a velha pergunta de confiança no histórico: um terminal NOVO apertaria Enter; um reaproveitado não
+  w.screens.set(p.id, 'Confirm folder trust  Do you want to trust this folder? ❯ 1. Yes 2. Yes, and remember this folder 3. No (Esc)');
+  assert.equal((await w.m.decideOpening(reqId(r), true)).ok, true); await settle(); for (let k = 0; k < 6; k++) w.tick();
+  const t2 = w.m.snapshot().tasks.find((t) => /Segunda/.test(t.text)); assert.doesNotMatch(String(t2.note ?? ''), /confiança/, 'não ficou presa na pergunta de confiança');
+  assert.ok(w.writes.some(([id, d]) => id === p.id && /Tarefa task_/.test(d) && /Segunda/.test(d)), 'a tarefa foi digitada (um terminal novo, com a pergunta na tela, não a digitaria)');
 });

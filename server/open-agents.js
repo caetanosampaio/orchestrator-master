@@ -140,7 +140,8 @@ export function createOpenings({ paneOf, workspaceOf, isCoordinator, isAutonomou
     return { pick, toOpen, short, pool, closes: pool.slice(0, short) };
   }
   async function run(o, by, ack) {
-    const allowClose = by === 'user', { pick, toOpen, short, pool } = plan(o, { allowClose }), closed = [], bad = [];
+    const allowClose = by === 'user', p0 = plan(o, { allowClose }), { pick, toOpen, short } = p0, closed = [], bad = [];
+    const pool = p0.pool.filter((x) => (o.shown ?? []).includes(x.id)); // só fecha o que o CARTÃO mostrou ao usuário (o plano pode ter mudado desde então)
     // sem o OK do usuário (modo autônomo) nada é fechado: faltando vaga, o pedido espera no cartão
     if (short > 0 && !allowClose) { o.status = 'pending'; o.note = 'Sem vaga para abrir tudo: aprove na tela para fechar terminais parados sem uso.'; return { ok: false, status: 409, error: o.note, code: null }; }
     o.status = 'opening'; o.note = null; o.code = null; o.decidedBy = by;
@@ -160,7 +161,7 @@ export function createOpenings({ paneOf, workspaceOf, isCoordinator, isAutonomou
     }
     pick.forEach((h, i) => { if (!h) return; const p = paneOf(h.id); res[i] = p?.status === 'running' ? { ok: true, session: p, reused: true } : { ok: false, error: 'o terminal parado fechou antes de receber a tarefa' }; });
     let reused = 0;
-    o.agents.forEach((a, i) => { const r = res[i]; if (r?.ok && r.session?.id) { if (!r.reused) mine.add(r.session.id); o.opened.push({ id: r.session.id, title: r.session.title, ...(r.reused ? { reused: true } : {}) }); if (r.reused) reused++; try { addTask({ from: o.from, to: r.session, text: a.task, by, taskType: a.taskType ?? null }); } catch { bad.push('a tarefa não pôde ser registrada'); } } else bad.push(String(r?.error ?? 'não abriu').slice(0, 300)); });
+    o.agents.forEach((a, i) => { const r = res[i]; if (r?.ok && r.session?.id) { if (!r.reused) mine.add(r.session.id); o.opened.push({ id: r.session.id, title: r.session.title, ...(r.reused ? { reused: true } : {}) }); if (r.reused) reused++; try { addTask({ from: o.from, to: r.session, text: a.task, by, taskType: a.taskType ?? null, reused: r.reused === true }); } catch { bad.push('a tarefa não pôde ser registrada'); } } else bad.push(String(r?.error ?? 'não abriu').slice(0, 300)); });
     if (!o.opened.length) { o.status = 'pending'; o.code = firstCode; o.note = bad[0] ?? 'Os terminais não abriram.'; return { ok: false, status: 409, error: o.note, code: o.code }; } // nada abriu: o pedido continua na tela (ex.: configuração do projeto a confirmar)
     o.status = 'opened'; o.decidedAt = now();
     const parts = []; if (reused) parts.push(`${reused} ${reused === 1 ? 'reaproveitado' : 'reaproveitados'} (terminal parado da mesma função)`); if (closed.length) parts.push(`fechado${closed.length > 1 ? 's' : ''} por falta de vaga: ${closed.join(', ')}`); if (bad.length) parts.push(`${bad.length} de ${o.agents.length} não abriram: ${bad[0]}`);
@@ -175,7 +176,7 @@ export function createOpenings({ paneOf, workspaceOf, isCoordinator, isAutonomou
     if (!port) return { ok: false, status: 409, error: 'Abrir terminais ainda não está disponível.' };
     return run(o, 'user', acknowledgeProjectConfig);
   }
-  const view = (o) => { const pl = o.status === 'pending' && port ? plan(o) : null; return { id: o.id, from: o.from, workspaceId: o.workspaceId, status: o.status, agents: o.agents.map((a, i) => ({ ...a, ...(pl?.pick[i] ? { reuse: { id: pl.pick[i].id, title: pl.pick[i].title ?? '' } } : {}) })), ...(pl?.closes.length ? { closes: pl.closes.map((x) => ({ id: x.id, title: x.title ?? '' })) } : {}), opened: o.opened.map((x) => ({ ...x })), note: o.note, code: o.code, createdAt: o.createdAt, decidedAt: o.decidedAt, decidedBy: o.decidedBy }; };
+  const view = (o) => { const pl = o.status === 'pending' && port ? plan(o) : null; if (pl) o.shown = pl.closes.map((x) => x.id); /* o que o usuário está vendo */ return { id: o.id, from: o.from, workspaceId: o.workspaceId, status: o.status, agents: o.agents.map((a, i) => ({ ...a, ...(pl?.pick[i] ? { reuse: { id: pl.pick[i].id, title: pl.pick[i].title ?? '', provider: pl.pick[i].provider ?? null, differs: !!pl.pick[i].provider && pl.pick[i].provider !== a.provider } } : {}) })), ...(pl?.closes.length ? { closes: pl.closes.map((x) => ({ id: x.id, title: x.title ?? '' })) } : {}), opened: o.opened.map((x) => ({ ...x })), note: o.note, code: o.code, createdAt: o.createdAt, decidedAt: o.decidedAt, decidedBy: o.decidedBy }; };
   /** Para quem pediu (list_tasks): o estado dos pedidos dele, sem repetir as tarefas. */
   const of = (terminalId) => { sweep(); return list.filter((o) => o.from === terminalId).slice(-5).map((o) => ({ id: o.id, status: o.status, opened: o.opened, note: o.note ?? undefined })); };
   const teamFor = (id) => (typeof port?.team === 'function' ? port.team(id) : null);

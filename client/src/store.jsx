@@ -107,10 +107,10 @@ export function StoreProvider({ children }) {
   const unseenWs = React.useMemo(() => unseenFinished({ stamps, seen, baseline }), [stamps, seen, baseline]);
 
   const [toast, setToast] = useState(null);
-  const notify = useCallback((text, kind = 'info') => {
+  const notify = useCallback((text, kind = 'info', ms = 4500) => {
     const id = Date.now();
     setToast({ id, text, kind });
-    setTimeout(() => setToast((t) => (t && t.id === id ? null : t)), 4500);
+    setTimeout(() => setToast((t) => (t && t.id === id ? null : t)), ms);
   }, []);
   const act = async (fn) => {
     try { const r = await fn(); await refresh(); return r; } catch (e) { notify(e.message, 'error'); }

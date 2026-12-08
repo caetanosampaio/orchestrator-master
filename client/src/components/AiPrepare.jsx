@@ -81,7 +81,7 @@ export default function AiPrepare({ mode = 'first', onDone }) {
     if (row.login === 'command') { setMore(true); return; }
     if (!wsId) { setNote('Abra ou crie um workspace primeiro; o terminal do login abre dentro dele.'); return; }
     setOpening(true);
-    try { await api.post('/api/terminals', { workspaceId: wsId, role: 'assistant', provider: row.id }); onDone?.(); }
+    try { await api.post('/api/terminals', { workspaceId: wsId, role: 'assistant', provider: row.id }); if (row.loginHint) store.notify?.(row.loginHint, 'info', 20000); /* esta tela fecha: a instrução do login segue no aviso */ onDone?.(); }
     catch (e) { setNote(e?.message || 'Não foi possível abrir o terminal.'); } finally { if (alive.current) setOpening(false); }
   };
 

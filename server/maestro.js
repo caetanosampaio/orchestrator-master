@@ -135,6 +135,7 @@ export const ENTER_RETRIES = 2, CONFIRM_MS = 2000, REPORT_RETRY_MS = 3000, QUIET
 export const BACKGROUND_MAX_MS = 30 * 60_000;
 const BACKGROUND_RE = /waiting for (d+ )?background|↓ to manage/i;
 const BACKGROUND_TAIL = 600;
+export const STATELESS_AFTER_DONE_MS = 10_000; // IA sem estado: saída além disto depois do report_done = houve atividade nova (o pane não está mais "terminado")
 export const STATELESS_QUIET_MS = 4000; // IA sem estado do agente (Copilot, Cursor): silêncio exigido antes da 1ª tarefa de um terminal recém-aberto
 export const REPORT_RETRIES = Math.ceil(REPORT_MAX_WAIT_MS / REPORT_RETRY_MS);
 const READY_STATES = new Set(['idle', 'completed', 'error']);
@@ -627,11 +628,32 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     const quietFor = Date.now() - Date.parse(pane.lastOutputAt ?? pane.startedAt);
     return quietFor >= STATELESS_QUIET_MS ? null : 'ele ainda está iniciando';
   }
+  /**
+   * IA sem estado do agente (Copilot, Cursor): não há sinal de "trabalhando", então só conta como PARADO com prova: já conectada ao MCP, com a última tarefa dela concluída (report_done: o agente
+   * terminou a vez) e o terminal quieto há STATELESS_QUIET_MS. Sem nenhuma tarefa concluída (aberto à mão, nunca usado por nós) não há prova: não é reaproveitado.
+   */
+  function statelessIdle(s, pane) {
+    if (sending.has(s.id) || !seen.has(s.id)) return false;
+    const own = tasks.filter((t) => t.to === s.id && !t.join), last = own.reduce((a, t) => (!a || String(t.createdAt) > String(a.createdAt) ? t : a), null);
+    // 'done' AUTOMÁTICO (`auto`) é só 30 s de silêncio: um build longo sem saída também o produz, e aí a CLI está trabalhando. Só o report_done real vale como prova.
+    if (!last || last.status !== 'done' || last.auto === true) return false;
+    const outAt = Date.parse(pane.lastOutputAt ?? s.startedAt), doneAt = Date.parse(last.doneAt);
+    if (!Number.isFinite(outAt) || !Number.isFinite(doneAt)) return false; // sem hora confiável: não é prova
+    if (outAt - doneAt > STATELESS_AFTER_DONE_MS) return false; // imprimiu bem depois do report_done: o usuário digitou ou o agente voltou ao trabalho
+    return Date.now() - outAt >= STATELESS_QUIET_MS;
+  }
+  // Terminal REAPROVEITADO sem estado (já passou pela partida e pela pergunta de confiança): só conexão e silêncio. O freshReady aperta Enter na pergunta de confiança, coisa da 1ª tarefa de um terminal recém-aberto.
+  const reusedTasks = new Set();
+  function reusedReady(paneId, pane) {
+    if (sending.has(paneId)) return 'ele estava recebendo outra mensagem';
+    if (!seen.has(paneId)) return 'ainda está se conectando';
+    return Date.now() - (Date.parse(pane.lastOutputAt) || 0) >= STATELESS_QUIET_MS ? null : 'ele ainda está imprimindo';
+  }
   // Tarefa de um terminal aberto por open_agents: já autorizada (o usuário aprovou o pedido com o texto dela, ou ligou o autônomo); espera o agente abrir e ficar livre, pelas mesmas regras de digitação de sempre.
-  function addOpenedTask({ from, to, text, by, taskType = null }) {
+  function addOpenedTask({ from, to, text, by, taskType = null, reused = false }) {
     const route = taskType ? harness?.route?.(taskType) ?? null : null; // a linha da tabela: o tipo, as skills e o agente vão junto da tarefa, como no send_task
     const task = { id: uid('task'), from, to: to.id, workspaceId: wsOf(to.id), fromRecordId: recOf(from), toRecordId: recOf(to.id), toRole: to.role, toTitle: to.title, text, taskType: route?.id ?? null, hint: route ? harness.hint(route, to) : '', status: 'pending', createdAt: now(), decidedAt: null, decidedBy: null, doneAt: null, summary: null, note: 'O terminal está abrindo; a tarefa vai sozinha.', authorized: true };
-    tasks.push(task); persist();
+    tasks.push(task); if (reused) reusedTasks.add(task.id); persist();
     let tries = 0;
     const step = () => {
       try {
@@ -639,7 +661,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
         if (by === 'auto' && !autonomous) { task.authorized = false; task.note = 'O modo autônomo foi desligado: aprove o envio.'; return; }
         const pane = paneOf(task.to);
         if (!pane || pane.status !== 'running') { deliver(task, by); return; } // marca a falha e o motivo
-        const why = unproven(pane) ? 'ainda está se conectando' : !pane.agent?.state && stateless(pane) ? freshReady(task.to, pane) : busyReason(task.to, pane);
+        const why = unproven(pane) ? 'ainda está se conectando' : !pane.agent?.state && stateless(pane) ? (reusedTasks.has(task.id) ? reusedReady(task.to, pane) : freshReady(task.to, pane)) : busyReason(task.to, pane);
         if (!why) { const r = deliver(task, by); if (r.ok || !r.transient) return; }
         task.note = `A tarefa vai sozinha quando o terminal estiver pronto (agora: ${why ?? 'ocupado'}).`; // o painel mostra por que ainda não foi
         if (++tries >= DELIVER_TRIES) { task.authorized = false; task.note = `A tarefa não foi entregue sozinha (${why ?? 'terminal ocupado'}): confira o terminal e aprove o envio.`; return; }
@@ -764,7 +786,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
   // Pane parado (open_agents): sem função informada, lista os de função de time (builder/reviewer/scout) por ordem de abertura. Fora quem está em worktree (etapa de missão ou isolado: outra branch, e a missão decide por ele), quem ainda se conecta e quem já tem tarefa na fila.
   // A tarefa que o solicitante manda a um pane parado nunca ganha permissão que ele não tem (mesmo teto do open_agents): só serve pane sem acesso total e com a MESMA permissão dele (ou qualquer um, se ele já tem acesso total).
   const permissionOk = (pane, fromId) => { const me = terms().get?.(fromId), cap = me?.permission ?? 'default'; return cap === 'bypass' || (pane.fullAccess !== true && (pane.permission ?? 'default') === cap); };
-  return { setRole, announceTeam, dropTasks, serverName, issue, revoke, authenticate, connected: (id) => seen.has(id), rpc, snapshot, setAutonomous, decide, isAutonomous: () => autonomous, dispatch, taskState, setPlanner, setOpener: (p) => openings.setPort(p && { ...p, idle: ({ workspaceId, provider = null, role = null, from }) => (terms().list?.() ?? []).filter((s) => s.status === 'running' && s.id !== from && s.workspaceId === workspaceId && !s.templateId && !s.squadId && permissionOk(s, from) && (provider === null || s.provider === provider) && (role === null ? AGENT_ROLES.includes(s.role) : s.role === role) && !s.worktreeId && !unproven(s) && !tasks.some((t) => t.to === s.id && !t.join && (t.status === 'pending' || t.status === 'delivered')) && (() => { const pane = paneOf(s.id); return !!pane && !busyReason(s.id, pane); })()).sort((x, y) => String(x.startedAt ?? '').localeCompare(String(y.startedAt ?? ''))).map((s) => ({ id: s.id, title: s.title, provider: s.provider, role: s.role })) }), decideOpening: openings.decide, busyReason, typeUser };
+  return { setRole, announceTeam, dropTasks, serverName, issue, revoke, authenticate, connected: (id) => seen.has(id), rpc, snapshot, setAutonomous, decide, isAutonomous: () => autonomous, dispatch, taskState, setPlanner, setOpener: (p) => openings.setPort(p && { ...p, idle: ({ workspaceId, provider = null, role = null, from }) => (terms().list?.() ?? []).filter((s) => s.status === 'running' && s.id !== from && s.workspaceId === workspaceId && !s.templateId && !s.squadId && permissionOk(s, from) && (provider === null || s.provider === provider) && (role === null ? AGENT_ROLES.includes(s.role) : s.role === role) && !s.worktreeId && !unproven(s) && !tasks.some((t) => t.to === s.id && !t.join && (t.status === 'pending' || t.status === 'delivered')) && (() => { const pane = paneOf(s.id); return !!pane && (!pane.agent?.state && stateless(pane) ? statelessIdle(s, pane) : !busyReason(s.id, pane)); })()).sort((x, y) => String(x.startedAt ?? '').localeCompare(String(y.startedAt ?? ''))).map((s) => ({ id: s.id, title: s.title, provider: s.provider, role: s.role })) }), decideOpening: openings.decide, busyReason, typeUser };
 }
 
 export function setupMaestro(app, { maestro, onAutonomy = null }) {

@@ -1,6 +1,7 @@
 // Estado de cada IA na tela de preparação (client/src/ai-prepare-view.js): função pura.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { providerStates, installLabel } from '../../client/src/ai-prepare-view.js';
 
 const recipes = [
@@ -35,4 +36,10 @@ test('falha antiga só aparece na linha não instalada; instalação concluída 
   assert.equal(rows.find((r) => r.id === 'claude').failed, null, 'o Claude está pronto: a falha antiga não aparece');
   const done = providerStates({ providers, recipes, install: { state: 'done', provider: 'cursor', lines: [] } }).find((r) => r.id === 'cursor');
   assert.match(done.detail, /Reabra o FORGE/);
+});
+
+test('login em terminal: a dica da IA segue num aviso quando o terminal abre (a tela de preparação fecha)', () => {
+  const src = fs.readFileSync(new URL('../../client/src/components/AiPrepare.jsx', import.meta.url), 'utf8'), store = fs.readFileSync(new URL('../../client/src/store.jsx', import.meta.url), 'utf8');
+  assert.ok(src.includes("store.notify?.(row.loginHint, 'info', 20000)"), 'abre o terminal e mostra a dica');
+  assert.ok(store.includes("notify = useCallback((text, kind = 'info', ms = 4500) =>") && store.includes('? null : t)), ms);'),'o aviso aceita duração e mantém 4,5 s como padrão');
 });
