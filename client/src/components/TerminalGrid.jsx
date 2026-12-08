@@ -18,6 +18,7 @@ import { elapsed, shortPath as shortCwd, dropText } from '../forge-shell.js';
 import { paneState, pendingByPane, paneName, shortId, leads, shapeFor, focusPlacement, evenTracks, dragTracks, dividerAt } from '../env-view.js';
 import MaestroPopover from './MaestroPopover.jsx';
 import SquadGallery from './SquadGallery.jsx';
+import { AsciiBackdrop } from './AsciiScene.jsx';
 import { useSquads } from '../use-squads.js';
 import { startPlan, readyTeams, slotOptions } from '../squads.js';
 import { PRESETS } from '../team-view.js';
@@ -549,7 +550,8 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
       </div>}
 
       {!ws ? (
-        <div className="oc-empty">
+        <div className="oc-empty oc-ascii">
+          <AsciiBackdrop className="oc-bg" scene="helm" cx={0.78} h={3.6} />
           <span className="oc-empty-ico"><Icon name="folderPlus" size={26} /></span>
           <h3>Escolha um workspace</h3>
           <p className="dim">Cada ambiente é uma pasta de projeto. Os terminais dos agentes abrem nela.</p>
@@ -564,7 +566,8 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
           {restorable > 0 && <div className="oc-empty-act"><Btn kind="quiet" onClick={() => onOpenSessions?.()} title="Abre as Sessões para retomá-las, na ordem em que estavam">Continuar {restorable} {restorable === 1 ? 'conversa anterior' : 'conversas anteriores'}</Btn></div>}
         </ChatStart>
       ) : mine.length === 0 ? (
-        <div className="oc-empty min has-squads">
+        <div className="oc-empty min has-squads oc-ascii dim-bg">
+          <AsciiBackdrop className="oc-bg" scene="helm" cx={0.8} h={3.4} />
           <Icon name="terminal" size={18} />
           <h3>{where}</h3>
           <p className="dim">Nenhum terminal ativo. Abra um time com um clique ou um terminal só.</p>

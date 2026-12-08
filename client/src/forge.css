@@ -773,3 +773,12 @@ html[data-motion="reduced"] .fx-app .set-page *, html[data-motion="reduced"] .fx
 .fx-join:hover { background: rgb(var(--tint) / .14); color: var(--strong); }
 .fx-join:disabled { opacity: .5; cursor: default; }
 .fx-joinset { display: inline-flex; gap: 4px; flex: none; }
+
+/* estados vazios do cockpit: o elmo em glifos ocupa o fundo (AsciiBackdrop); o conteúdo fica por cima */
+.oc-ascii { position: relative; overflow: hidden; }
+.oc-ascii > :not(.ascii-bg) { position: relative; z-index: 1; }
+.oc-ascii .oc-bg { opacity: .8; color: var(--text); }
+.oc-ascii.dim-bg .oc-bg { opacity: .3; }
+.oc-ascii .ascii-bg-pre { color: var(--dim); }
+.oc-ascii h3, .oc-ascii .dim { text-shadow: 0 0 8px var(--surface), 0 0 18px var(--surface); }
+.oc-ascii .ascii-bg { position: absolute; }

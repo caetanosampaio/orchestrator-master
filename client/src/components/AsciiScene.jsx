@@ -9,7 +9,7 @@ const STILL_T = 2.6; // quadro de repouso (movimento reduzido): a espada de lado
  * Para com a aba oculta e com "Animações reduzidas". Decorativo: fora da árvore de acessibilidade.
  * `cx`/`cy`: centro da cena (fração da tela); `h`: altura do mundo visível (menor = objeto maior); `broken`: espada quebrada.
  */
-export function AsciiBackdrop({ className = '', cx = 0.3, cy = 0.5, h = 3.8, broken = false, fps = 12 }) {
+export function AsciiBackdrop({ className = '', cx = 0.3, cy = 0.5, h = 3.8, broken = false, fps = 12, scene = 'forge' }) {
   const box = useRef(null), pre = useRef(null);
   useEffect(() => {
     const el = box.current, p = pre.current; if (!el || !p) return undefined;
@@ -22,14 +22,14 @@ export function AsciiBackdrop({ className = '', cx = 0.3, cy = 0.5, h = 3.8, bro
       const cw = probe.getBoundingClientRect().width / 20 || fs * 0.6; p.removeChild(probe);
       const lh = fs * 1.15; cols = Math.max(20, Math.floor(w / cw)); rows = Math.max(10, Math.floor(hgt / lh)); aspect = lh / cw;
     };
-    const draw = (t) => { if (cols) p.textContent = renderFrame(cols, rows, { t, aspect, cx, cy, h, broken }); };
+    const draw = (t) => { if (cols) p.textContent = renderFrame(cols, rows, { t, aspect, cx, cy, h, broken, scene }); };
     const t0 = performance.now();
     const loop = () => { if (dead) return; if (!document.hidden) draw((performance.now() - t0) / 1000); timer = setTimeout(() => { raf = requestAnimationFrame(loop); }, 1000 / fps); };
     const start = () => { clearTimeout(timer); cancelAnimationFrame(raf); measure(); if (reducedNow()) draw(STILL_T); else loop(); };
     start();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(start) : null; ro?.observe(el);
     return () => { dead = true; clearTimeout(timer); cancelAnimationFrame(raf); ro?.disconnect(); };
-  }, [cx, cy, h, broken, fps]);
+  }, [cx, cy, h, broken, fps, scene]);
   return <div ref={box} className={`ascii-bg ${className}`.trim()} aria-hidden="true"><pre ref={pre} className="ascii-bg-pre" /></div>;
 }
 

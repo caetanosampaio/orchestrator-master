@@ -32,7 +32,29 @@ const blade = (x, y, z, y0, y1, tip, jag) => {
   return Math.max(Math.abs(x) - hw, Math.abs(z) - 0.022, Math.abs(yy - (y0 + y1) / 2) - (y1 - y0) / 2);
 };
 
-function makeField(t, broken) {
+// Elmo de cruzado (busto): cabeça com fenda em cruz, furos de respiro, cume e ombreiras. Gira devagar de um lado a outro.
+function makeHelm(t) {
+  const a = 0.75 * Math.sin(t * 0.4) - 0.15, ca = Math.cos(a), sa = Math.sin(a);
+  const field = (x, y, z) => {
+    const bd = Math.sqrt(x * x + (y - 0.2) * (y - 0.2) + z * z) - 1.55; if (bd > 0.3) return bd;
+    const px = x * ca - z * sa, pz = x * sa + z * ca;
+    const ex = px / 0.72, ey = (y - 0.72) / 0.86, ez = pz / 0.78;
+    let d = (Math.sqrt(ex * ex + ey * ey + ez * ez) - 1) * 0.6;                          // crânio
+    d = Math.max(d, y - 1.5);                                                            // topo achatado
+    d = Math.min(d, Math.max(Math.sqrt(px * px + pz * pz) - 0.55, Math.abs(y - 0.05) - 0.4) * 0.9); // pescoço/gorjal
+    d = Math.min(d, box(px, y + 0.5, pz, 0.95, 0.12, 0.45) - 0.05); // ombreira
+    const hs = Math.max(Math.abs(px) - 0.6, Math.abs(y - 0.85) - 0.06, pz + 0.15);   // fenda horizontal
+    const vs = Math.max(Math.abs(px) - 0.05, Math.abs(y - 0.7) - 0.62, pz + 0.15);    // fenda vertical
+    d = Math.max(d, -hs, -vs);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) d = Math.max(d, -(sphere(px - 0.18 - i * 0.12, y - 0.42 + j * 0.1, pz + 0.72, 0.035))); // respiros
+    d = Math.min(d, box(px, y - 1.55, pz, 0.03, 0.1, 0.5) - 0.01);                       // cume
+    return d;
+  };
+  return { field, mat: () => 1 };
+}
+
+function makeField(t, broken, scene) {
+  if (scene === 'helm') return makeHelm(t);
   const a = 0.5 + 0.32 * Math.sin(t * 0.35), ca = Math.cos(a), sa = Math.sin(a);
   const b = 0.35 + 0.8 * Math.sin(t * 0.45), cb = Math.cos(b), sb = Math.sin(b);
   let mat = 0;
@@ -70,8 +92,8 @@ const LL = Math.sqrt(LX * LX + LY * LY + LZ * LZ);
  * Quadro ASCII `cols` x `rows` (linhas unidas por \n). `aspect` = altura/largura da célula do glifo (~1.9).
  * opts: t (segundos), cx/cy (centro da cena, fração da tela), h (altura do mundo visível: menor = objeto maior), broken (espada quebrada), smoke (0..1).
  */
-export function renderFrame(cols, rows, { t = 0, aspect = 1.9, cx = 0.5, cy = 0.5, h = 3.8, broken = false, smoke = 1 } = {}) {
-  const { field, mat } = makeField(t, broken);
+export function renderFrame(cols, rows, { t = 0, aspect = 1.9, cx = 0.5, cy = 0.5, h = 3.8, broken = false, smoke = 1, scene = 'forge' } = {}) {
+  const { field, mat } = makeField(t, broken, scene), helm = scene === 'helm';
   const wpp = h / (rows * aspect), ro = [0, 1.5, -6.2];
   const out = new Array(rows), lum = new Float32Array(cols * rows);
   const ctrX = cx * cols, ctrY = cy * rows;
@@ -80,10 +102,11 @@ export function renderFrame(cols, rows, { t = 0, aspect = 1.9, cx = 0.5, cy = 0.
     for (let i = 0; i < cols; i++) {
       const wx = (i + 0.5 - ctrX) * wpp;
       let dx = wx - ro[0], dy = wy - ro[1], dz = -ro[2]; const dl = Math.sqrt(dx * dx + dy * dy + dz * dz); dx /= dl; dy /= dl; dz /= dl;
-      let L = 0, hit = false, tt = 4.4;
+      let L = 0, hit = false, tt = 4.4, minD = 9;
       if (Math.abs(wx) < 1.9 && wy > -1.4 && wy < 2.6) {
         for (let s = 0; s < 44; s++) {
           const d = field(ro[0] + dx * tt, ro[1] + dy * tt, ro[2] + dz * tt);
+          if (d < minD) minD = d;
           if (d < 0.004) { hit = true; break; }
           tt += d * 0.8; if (tt > 8.4) break;
         }
@@ -96,11 +119,13 @@ export function renderFrame(cols, rows, { t = 0, aspect = 1.9, cx = 0.5, cy = 0.
         const hx = LX / LL - dx, hy = LY / LL - dy, hz = LZ / LL - dz, hl = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1;
         const sp = Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hl), m ? 28 : 12) * (m ? 0.95 : 0.4);
         const rim = Math.pow(1 - Math.abs(nx * dx + ny * dy + nz * dz), 3) * 0.3;
-        L = clamp(0.2 + diff * (m ? 0.7 : 0.78) + sp + rim, 0, 1);
-      } else if (dy < -0.001) { // chão: um brilho de brasa embaixo da bigorna
+        const ao = clamp(0.55 + (field(px + nx * 0.14, py + ny * 0.14, pz + nz * 0.14) - 0.0) / 0.14 * 0.45, 0.35, 1); // oclusão ambiente barata
+        L = clamp((helm ? 0.025 : 0.2) + (diff * (helm ? 1.05 : m ? 0.7 : 0.78) + sp) * ao + rim * (helm ? 0.5 : 1), 0, 1);
+      } else if (!helm && dy < -0.001) { // chão: um brilho de brasa embaixo da bigorna
         const tp = (-1.02 - ro[1]) / dy, fx = ro[0] + dx * tp, fz = ro[2] + dz * tp;
         if (tp > 0) L = 0.42 * Math.exp(-(fx * fx * 0.6 + fz * fz * 1.1)) * clamp(1 - Math.abs(fz) * 0.18, 0, 1);
       }
+      if (!hit && minD < 0.9) L = Math.max(L, 0.2 * Math.exp(-minD * 8)); // halo suave em volta do objeto
       if (!hit && smoke > 0) { // fumaça pontilhada, mais densa no meio e rarefeita nas bordas
         const nxn = i / cols, nyn = j / rows, vx = nxn - 0.5, vy = nyn - 0.5, vig = clamp(1 - (vx * vx * 1.3 + vy * vy * 1.9) * 2.1, 0, 1);
         const f = fbm(nxn * 5.2 + t * 0.04, nyn * 3.1 - t * 0.03, t * 0.05);
@@ -111,7 +136,7 @@ export function renderFrame(cols, rows, { t = 0, aspect = 1.9, cx = 0.5, cy = 0.
   }
   // faíscas subindo da mesa da bigorna (mesma posição de mundo para qualquer tamanho)
   const sparks = [];
-  for (let k = 0; k < 46; k++) {
+  for (let k = 0; k < (helm ? 0 : 46); k++) {
     const per = 1.3 + (k % 6) * 0.27, ph = ((t + k * 0.41) % per) / per, hh = hash(k + 1), h2 = hash(k + 71);
     const wx = 0.15 + (hh - 0.35) * 0.9 + (h2 - 0.5) * ph * 1.5, wy = -0.12 + ph * (1.2 + h2 * 1.4);
     sparks.push([Math.round(wx / wpp + ctrX - 0.5), Math.round(ctrY - (wy - 0.55) / (aspect * wpp) - 0.5), ph < 0.3 ? "*" : ph < 0.6 ? "+" : ph < 0.85 ? "." : "'"]);

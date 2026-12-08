@@ -23,3 +23,8 @@ test('renderFrame: tamanhos pequenos e extremos não quebram', () => {
 test('banner: 5 linhas de letras de bloco', () => {
   const rows = banner('FORGE').split('\n'); assert.equal(rows.length, 5); assert.ok(rows.every((r) => r.length > 20));
 });
+
+test('renderFrame: cena do elmo tem forma própria e não tem faíscas', () => {
+  const h = renderFrame(100, 40, { t: 0.5, scene: 'helm' }), f = renderFrame(100, 40, { t: 0.5, scene: 'forge' });
+  assert.equal(h.split('\n').length, 40); assert.match(h, /[#%@]/); assert.notEqual(h, f);
+});
