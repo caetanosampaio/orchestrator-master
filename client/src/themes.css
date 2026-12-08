@@ -1,101 +1,134 @@
-/* Temas do FORGE: um bloco de tokens por tema (lista e terminal em themes.js). Só cores: estrutura, fonte e movimento não mudam com o tema.
+/* Temas do FORGE: um bloco de tokens por tema (lista e cores do terminal em themes.js). Só cores e profundidade: estrutura, fonte e movimento são os de tokens.css.
+   O PADRÃO é o claro (Marfim): ele é o próprio :root de tokens.css e por isso não tem bloco aqui. Os demais trocam os mesmos tokens semânticos.
    O atributo fica em <html> (a página inteira) e nas miniaturas das Configurações (.thm-prev), que por isso mostram as cores de verdade.
-   --tint é a cor das sobreposições translúcidas (contornos, hover, seleção): clara nos temas escuros, escura nos claros. As cores de ESTADO mantêm o significado em todos. */
-/* a miniatura parte das cores base, não das do tema ativo: assim cada uma se parece com o tema de verdade */
-.thm-prev { --tint: 255 255 255; --st-work: #e3b341; --st-ok: #4fbf7f; }
-.thm-prev[data-theme="bigorna"] { --side: #0b0b0c; --surface: #0e0e10; --panel: #101012; --raise2: #1d1d20; --strong: #efece3; --dim: #9a968b; --bone: #efece3; --st-work: #d9d2b4; --st-ok: #4fbf7f; --tint: 239 236 227; --line-strong: rgb(var(--tint) / .22); }
+   --tint é a cor das sobreposições translúcidas (contornos, hover, seleção): escura no claro, clara nos escuros. As cores de ESTADO mantêm o significado em todos. */
+
+/* a miniatura do tema padrão não pode herdar as cores do tema ativo: repete as do claro */
+.thm-prev[data-theme="marfim"] { color-scheme: light; --tint: 28 25 20; --side: #f4f3ef; --surface: #fcfcfa; --panel: #f8f7f4; --card: #ffffff; --raise2: #eeede8; --strong: #1a1916; --dim: #5d5a53; --bone: #1f1e1b; --accent: #c2501b; --st-work: #a86200; --st-ok: #1a7f45; --line: rgb(var(--tint) / .08); --line-strong: rgb(var(--tint) / .14); --shadow-c: 28 25 20; }
+
+/* base de todos os escuros: profundidade e cores que não mudam de um escuro para outro (cada tema abaixo traz as suas superfícies, textos e ações) */
+:root:is([data-theme="bigorna"], [data-theme="obsidiana"], [data-theme="crepusculo"], [data-theme="brasa"], [data-theme="musgo"], [data-theme="ascii"]),
+.thm-prev:is([data-theme="bigorna"], [data-theme="obsidiana"], [data-theme="crepusculo"], [data-theme="brasa"], [data-theme="musgo"], [data-theme="ascii"]) {
+  color-scheme: dark;
+  --line: rgb(var(--tint) / .09); --line-strong: rgb(var(--tint) / .15); --line-control: rgb(var(--tint) / .26); --edge: rgb(var(--tint) / .34);
+  --raise-quiet: rgb(var(--tint) / .03); --coal-line: rgb(var(--tint) / .09);
+  --shadow-c: 0 0 0;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .32), inset 0 1px 0 rgb(var(--tint) / .03);
+  --shadow-2: 0 8px 20px -8px rgb(0 0 0 / .55), 0 2px 6px -2px rgb(0 0 0 / .35), inset 0 1px 0 rgb(var(--tint) / .04);
+  --shadow-3: 0 28px 56px -18px rgb(0 0 0 / .7), 0 10px 20px -10px rgb(0 0 0 / .45), inset 0 1px 0 rgb(var(--tint) / .05);
+  --shadow-pop: var(--shadow-3), 0 0 0 1px var(--line-strong);
+  --brand-bg: rgb(var(--tint) / .06); --brand-line: rgb(var(--tint) / .18);
+  --st-idle: #77746c; --led-idle: #57554f;
+  --ok-bg: rgb(76 196 131 / .12); --warn-bg: rgb(240 138 75 / .13); --err-bg: rgb(240 98 93 / .13);
+  --run: #e8ad45; --ok: #4cc483; --warn: #f09a5e; --err: #f0625d; --interrupted: #a3a2bb;
+  --bev-hi: rgb(var(--tint) / .06); --bev-lo: rgb(0 0 0 / .34);
+  --c-builder: #9a978f; --c-pilot: #9a978f; --c-review: #9a978f; --c-scout: #9a978f; --c-tower: #9a978f;
+}
+
+/* Bigorna: carvão quente e osso, o escuro clássico do FORGE */
+:root[data-theme="bigorna"], .thm-prev[data-theme="bigorna"] {
+  --tint: 239 236 227;
+  --side: #101012; --surface: #161618; --panel: #131315; --term-bg: #141416; --raise: #1f1f22; --raise2: #27272b; --raise3: #313136; --card: #1c1c1f; --field: #121214;
+  --strong: #f3f1ea; --text: #d9d6ce; --dim: #a6a399; --faint: #8f8c84;
+  --bone: #f3f1ea; --bone-hover: #ffffff; --ink: #141416; --accent: #f0864a; --accent-soft: rgb(240 134 74 / .14); --focus: #f0864a; --brand: #3a3a3d; --brand-soft: #d6d3cb;
+  --st-work: #e8ad45; --st-wait: #f08a4b; --st-ok: #4cc483; --st-err: #f0625d; --run-text: #f0bf62; --ok-text: #6fd49b; --warn-text: #f6a56d; --danger-text: #f58782;
+  --pill: #2c2c30; --track: #3a3a3f; --knob: #d9d6ce; --meter: #cfccc3; --scroll: rgb(var(--tint) / .16);
+  --btn: #26262a; --btn-hover: #303035; --btn-danger: #3d1c1b; --btn-danger-hover: #4c2322; --btn-danger-text: #ffaaa4;
+  --coal-1: #161618; --coal-2: #1c1c1f; --coal-3: #27272b;
+}
 
 /* Obsidiana: preto total, com o branco como ação primária */
 :root[data-theme="obsidiana"], .thm-prev[data-theme="obsidiana"] {
-  --side: #000000; --surface: #000000; --panel: #050505; --term-bg: #000000; --raise: #121212; --raise2: #1a1a1a; --raise3: #262626; --card: #0a0a0a; --field: #0c0c0c;
-  --line: rgb(var(--tint) / .1); --line-strong: rgb(var(--tint) / .17); --line-control: rgb(var(--tint) / .26);
-  --strong: #ffffff; --text: #dcdcdc; --dim: #a8a8a8; --faint: #8c8c8c;
-  --bone: #f0f0f0; --bone-hover: #ffffff; --ink: #0a0a0a;
-  --pill: #2a2a2a; --track: #333333; --scroll: #333333; --btn: #1f1f1f; --btn-hover: #2b2b2b; --btn-danger: #3a1718; --btn-danger-hover: #4a2021;
+  --tint: 255 255 255;
+  --side: #000000; --surface: #000000; --panel: #070707; --term-bg: #000000; --raise: #141414; --raise2: #1c1c1c; --raise3: #282828; --card: #0e0e0e; --field: #0a0a0a;
+  --strong: #ffffff; --text: #e0e0e0; --dim: #a8a8a8; --faint: #8c8c8c;
+  --bone: #f4f4f4; --bone-hover: #ffffff; --ink: #0a0a0a; --accent: #f0864a; --accent-soft: rgb(240 134 74 / .14); --focus: #f0864a; --brand: #2a2a2a; --brand-soft: #d6d6d6;
+  --st-work: #e8ad45; --st-wait: #f08a4b; --st-ok: #4cc483; --st-err: #f0625d; --run-text: #f0bf62; --ok-text: #6fd49b; --warn-text: #f6a56d; --danger-text: #f58782;
+  --pill: #262626; --track: #333333; --knob: #e0e0e0; --meter: #d0d0d0; --scroll: rgb(var(--tint) / .18);
+  --btn: #1c1c1c; --btn-hover: #282828; --btn-danger: #3a1718; --btn-danger-hover: #4a2021; --btn-danger-text: #ffa9a3;
+  --coal-1: #000000; --coal-2: #0e0e0e; --coal-3: #1c1c1c;
 }
 
-/* ASCII: carvão e osso com a arte em glifos (ascii-render.js) e contornos de terminal; o desenho extra fica em forge.css, sob html[data-theme="ascii"] */
+/* ASCII: carvão e osso com a arte em glifos (ascii-render.js) e o caráter de terminal; o desenho extra fica em forge.css, sob html[data-theme="ascii"] */
 :root[data-theme="ascii"], .thm-prev[data-theme="ascii"] {
   --tint: 239 236 227;
-  --side: #0b0b0c; --surface: #0e0e10; --panel: #101012; --term-bg: #0b0b0c; --raise: #161618; --raise2: #1d1d20; --raise3: #26262a; --card: #121214; --field: #0d0d0f;
-  --line: rgb(var(--tint) / .12); --line-strong: rgb(var(--tint) / .22); --line-control: rgb(var(--tint) / .34);
-  --strong: #efece3; --text: #d8d4c8; --dim: #9a968b; --faint: #85817a;
-  --bone: #efece3; --bone-hover: #ffffff; --ink: #0b0b0c;
-  --pill: #26262a; --track: #34332f; --scroll: #34332f; --btn: #161618; --btn-hover: #1d1d20; --btn-danger: #3a1718; --btn-danger-hover: #4a2021;
-}
-
-/* Marfim: branco, para ambientes claros */
-:root[data-theme="marfim"], .thm-prev[data-theme="marfim"] {
-  color-scheme: light; --tint: 25 22 16;
-  --side: #f3f1ec; --surface: #fdfcf9; --panel: #f8f6f1; --term-bg: #fdfcf9; --raise: #ffffff; --raise2: #efede6; --raise3: #e4e1d8; --card: #ffffff; --field: #ffffff; --raise-quiet: rgb(var(--tint) / .03);
-  --line: rgb(var(--tint) / .1); --line-strong: rgb(var(--tint) / .16); --line-control: rgb(var(--tint) / .3);
-  --strong: #16140f; --text: #2f2c26; --dim: #57534a; --faint: #625d53;
-  --bone: #9a5c08; --bone-hover: #824c04; --ink: #fffaf0; --focus: rgb(var(--tint) / .6); --brand: #d9d5ca; --brand-soft: #45413a;
-  --st-work: #a86c00; --st-wait: #b84f08; --st-ok: #1c8248; --st-err: #c43434; --st-idle: #87837a; --run-text: #815300; --ok-text: #176a3a; --warn-text: #97430a; --danger-text: #ab2828; --interrupted: #5f5f78; --led-idle: #a5a198;
-  --c-builder: #6b665b; --c-pilot: #6b665b; --c-review: #6b665b; --c-scout: #6b665b; --c-tower: #6b665b;
-  --pill: #ffffff; --track: #c9c5ba; --knob: #ffffff; --meter: #6b665b; --scroll: #cbc7bc; --btn: #e8e5dd; --btn-hover: #dcd8cd; --btn-danger: #f6dcd9; --btn-danger-hover: #f0ccc8; --btn-danger-text: #962020; --bev-hi: rgb(255 255 255 / .75); --bev-lo: rgb(25 22 16 / .16);
-  --coal-1: #fdfcf9; --coal-2: #ffffff; --coal-3: #efede6; --coal-line: rgb(var(--tint) / .1); --shadow-pop: 0 18px 44px -14px rgb(40 34 20 / .28), 0 0 0 1px var(--line-strong);
+  --side: #0e0e10; --surface: #121214; --panel: #111113; --term-bg: #0e0e10; --raise: #1b1b1e; --raise2: #232327; --raise3: #2d2d32; --card: #17171a; --field: #0f0f11;
+  --strong: #f1eee6; --text: #d8d4c8; --dim: #a19d92; --faint: #8b877e;
+  --bone: #f1eee6; --bone-hover: #ffffff; --ink: #0e0e10; --accent: #e9b35c; --accent-soft: rgb(233 179 92 / .14); --focus: #e9b35c; --brand: #3a3a3d; --brand-soft: #d6d3cb;
+  --st-work: #e8ad45; --st-wait: #f08a4b; --st-ok: #4cc483; --st-err: #f0625d; --run-text: #f0bf62; --ok-text: #6fd49b; --warn-text: #f6a56d; --danger-text: #f58782;
+  --pill: #26262a; --track: #34332f; --knob: #d8d4c8; --meter: #cfcbc0; --scroll: rgb(var(--tint) / .18);
+  --btn: #1b1b1e; --btn-hover: #26262a; --btn-danger: #3a1718; --btn-danger-hover: #4a2021; --btn-danger-text: #ffa9a3;
+  --coal-1: #121214; --coal-2: #17171a; --coal-3: #232327;
 }
 
 /* Crepúsculo: o anoitecer, índigo com a última luz dourada */
 :root[data-theme="crepusculo"], .thm-prev[data-theme="crepusculo"] {
   --tint: 196 182 255;
-  --side: #17132d; --surface: #100d20; --panel: #141027; --term-bg: #100d20; --raise: #1f1a3d; --raise2: #29234f; --raise3: #352d65; --card: #17132d; --field: #0c0919;
-  --line: rgb(var(--tint) / .1); --line-strong: rgb(var(--tint) / .18); --line-control: rgb(var(--tint) / .28);
-  --strong: #fff4e2; --text: #ddd5ee; --dim: #b0a5cf; --faint: #968bb8;
-  --bone: #ffb454; --bone-hover: #ffc678; --ink: #2a1230; --focus: #ffcf8f;
-  --st-idle: #786da0; --led-idle: #5d5385; --pill: #352d65; --track: #3a3168; --knob: #d8cff0; --meter: #cfc4ee; --scroll: #3a3168; --btn: #2c2557; --btn-hover: #393070; --btn-danger: #4a1c33; --btn-danger-hover: #5c2641; --btn-danger-text: #ffa9b8;
-  --coal-1: #100d20; --coal-2: #17132d; --coal-3: #1f1a3d; --coal-line: rgb(var(--tint) / .1);
+  --side: #120f24; --surface: #171330; --panel: #15112b; --term-bg: #141029; --raise: #211c42; --raise2: #2a244f; --raise3: #352d63; --card: #1d1839; --field: #110e22;
+  --strong: #fff4e2; --text: #ded6ef; --dim: #b1a6d0; --faint: #998ebb;
+  --bone: #ffb454; --bone-hover: #ffc678; --ink: #2a1230; --accent: #ffb454; --accent-soft: rgb(255 180 84 / .14); --focus: #ffcf8f; --brand: #3a3168; --brand-soft: #d8cff0;
+  --st-work: #f0b54c; --st-wait: #ff9a63; --st-ok: #58cf8e; --st-err: #ff6f78; --run-text: #f5c46b; --ok-text: #78dba4; --warn-text: #ffae80; --danger-text: #ff9aa1;
+  --st-idle: #7c71a4; --led-idle: #5d5385; --pill: #352d65; --track: #3a3168; --knob: #d8cff0; --meter: #cfc4ee; --scroll: rgb(var(--tint) / .2);
+  --btn: #2a244f; --btn-hover: #352d63; --btn-danger: #4a1c33; --btn-danger-hover: #5c2641; --btn-danger-text: #ffa9b8;
+  --coal-1: #171330; --coal-2: #1d1839; --coal-3: #2a244f;
 }
 
 /* Brasa: carvão quente com a ponta acesa */
 :root[data-theme="brasa"], .thm-prev[data-theme="brasa"] {
   --tint: 255 214 190;
-  --side: #211713; --surface: #17100e; --panel: #1c1411; --term-bg: #17100e; --raise: #2a1d18; --raise2: #35241d; --raise3: #432d24; --card: #201612; --field: #110b09;
-  --line: rgb(var(--tint) / .09); --line-strong: rgb(var(--tint) / .15); --line-control: rgb(var(--tint) / .24);
-  --strong: #fff1e6; --text: #e8d5c8; --dim: #c2aa99; --faint: #ae9684;
-  --bone: #ff8a4c; --bone-hover: #ffa06c; --ink: #2a0d02; --focus: #ffb892;
-  --st-idle: #86705f; --led-idle: #6b574a; --pill: #432d24; --track: #4a3327; --knob: #e3cbbb; --meter: #dcc3b2; --scroll: #4a3327; --btn: #38261f; --btn-hover: #473028; --btn-danger: #4d1a18; --btn-danger-hover: #602321; --btn-danger-text: #ffaaa0;
-  --coal-1: #17100e; --coal-2: #201612; --coal-3: #2a1d18; --coal-line: rgb(var(--tint) / .09);
+  --side: #1a1210; --surface: #201714; --panel: #1d1512; --term-bg: #1c1411; --raise: #2b1f1a; --raise2: #352620; --raise3: #432f27; --card: #271c18; --field: #160f0d;
+  --strong: #fff1e6; --text: #ead8cb; --dim: #c4ac9b; --faint: #ae9685;
+  --bone: #ff8a4c; --bone-hover: #ffa06c; --ink: #2a0d02; --accent: #ff8a4c; --accent-soft: rgb(255 138 76 / .14); --focus: #ffb892; --brand: #4a3327; --brand-soft: #e3cbbb;
+  --st-work: #eeb14a; --st-wait: #ff9258; --st-ok: #55c98a; --st-err: #ff6a61; --run-text: #f3c166; --ok-text: #74d6a0; --warn-text: #ffaa7c; --danger-text: #ff958d;
+  --st-idle: #8a7363; --led-idle: #6b574a; --pill: #432d24; --track: #4a3327; --knob: #e3cbbb; --meter: #dcc3b2; --scroll: rgb(var(--tint) / .18);
+  --btn: #352620; --btn-hover: #432f27; --btn-danger: #4d1a18; --btn-danger-hover: #602321; --btn-danger-text: #ffaaa0;
+  --coal-1: #201714; --coal-2: #271c18; --coal-3: #352620;
 }
 
 /* Musgo: verde de floresta, o mais calmo dos escuros */
 :root[data-theme="musgo"], .thm-prev[data-theme="musgo"] {
   --tint: 205 240 210;
-  --side: #16201a; --surface: #0f1612; --panel: #131b16; --term-bg: #0f1612; --raise: #1d2a22; --raise2: #26372c; --raise3: #304638; --card: #151f19; --field: #0a100c;
-  --line: rgb(var(--tint) / .09); --line-strong: rgb(var(--tint) / .15); --line-control: rgb(var(--tint) / .24);
-  --strong: #f0f7ec; --text: #d3dfd2; --dim: #a8bdab; --faint: #92a897;
-  --bone: #a9cf6a; --bone-hover: #bde082; --ink: #14200a; --focus: #cfe8a0;
-  --st-idle: #6f8475; --led-idle: #536459; --pill: #304638; --track: #34493b; --knob: #cfdccd; --meter: #c3d3c2; --scroll: #34493b; --btn: #26372c; --btn-hover: #314639; --btn-danger: #45211f; --btn-danger-hover: #572c29; --btn-danger-text: #f5a9a2;
-  --coal-1: #0f1612; --coal-2: #151f19; --coal-3: #1d2a22; --coal-line: rgb(var(--tint) / .09);
+  --side: #0f1612; --surface: #141d18; --panel: #121a15; --term-bg: #121a15; --raise: #1c2821; --raise2: #24342b; --raise3: #2e4236; --card: #19241e; --field: #0d140f;
+  --strong: #f0f7ec; --text: #d5e1d4; --dim: #a9bfac; --faint: #93a998;
+  --bone: #a9cf6a; --bone-hover: #bde082; --ink: #14200a; --accent: #a9cf6a; --accent-soft: rgb(169 207 106 / .14); --focus: #cfe8a0; --brand: #34493b; --brand-soft: #cfdccd;
+  --st-work: #e4b04c; --st-wait: #f39860; --st-ok: #5fd193; --st-err: #f2706a; --run-text: #ecc36e; --ok-text: #7edca8; --warn-text: #f7ae82; --danger-text: #f7948e;
+  --st-idle: #718677; --led-idle: #536459; --pill: #2e4236; --track: #34493b; --knob: #cfdccd; --meter: #c3d3c2; --scroll: rgb(var(--tint) / .18);
+  --btn: #24342b; --btn-hover: #2e4236; --btn-danger: #45211f; --btn-danger-hover: #572c29; --btn-danger-text: #f5a9a2;
+  --coal-1: #141d18; --coal-2: #19241e; --coal-3: #24342b;
 }
 
 /* Pergaminho: claro e quente, papel antigo e tinta ferrugem */
 :root[data-theme="pergaminho"], .thm-prev[data-theme="pergaminho"] {
   color-scheme: light; --tint: 70 40 10;
-  --side: #e9dcc1; --surface: #f3e8d2; --panel: #eee2c9; --term-bg: #f3e8d2; --raise: #faf1de; --raise2: #e4d5b6; --raise3: #d8c69f; --card: #f8efdd; --field: #fbf4e6; --raise-quiet: rgb(var(--tint) / .04);
-  --line: rgb(var(--tint) / .14); --line-strong: rgb(var(--tint) / .22); --line-control: rgb(var(--tint) / .36);
+  --side: #eee3cc; --surface: #f7efdf; --panel: #f2e8d4; --term-bg: #f7efdf; --raise: #fdf8ee; --raise2: #e8dbbf; --raise3: #dccba7; --card: #fcf6ea; --field: #fdf9f0; --raise-quiet: rgb(var(--tint) / .04);
+  --line: rgb(var(--tint) / .12); --line-strong: rgb(var(--tint) / .2); --line-control: rgb(var(--tint) / .34); --coal-line: rgb(var(--tint) / .12);
   --strong: #2c1c0b; --text: #46321d; --dim: #5f472d; --faint: #654c31;
-  --bone: #8f3f1d; --bone-hover: #77320f; --ink: #fff3e0; --focus: rgb(var(--tint) / .65); --brand: #d8c69f; --brand-soft: #4f3920;
+  --bone: #8f3f1d; --bone-hover: #77320f; --ink: #fff6e6; --accent: #8f3f1d; --accent-soft: rgb(143 63 29 / .1); --focus: #8f3f1d; --brand: #4f3920; --brand-soft: #6b5236;
   --st-work: #9a5f00; --st-wait: #a8450a; --st-ok: #1f7040; --st-err: #b02c2c; --st-idle: #8c7758; --run-text: #734700; --ok-text: #195c33; --warn-text: #873a08; --danger-text: #972020; --interrupted: #57506b; --led-idle: #ab9673;
+  --run: #734700; --ok: #195c33; --warn: #873a08; --err: #972020;
   --c-builder: #6b5236; --c-pilot: #6b5236; --c-review: #6b5236; --c-scout: #6b5236; --c-tower: #6b5236;
-  --pill: #fbf4e6; --track: #cbb68c; --knob: #fffaf0; --meter: #6b5236; --scroll: #cbb68c; --btn: #e0cfa9; --btn-hover: #d5c195; --btn-danger: #efcfc0; --btn-danger-hover: #e6bcaa; --btn-danger-text: #8a1c1c; --bev-hi: rgb(255 250 235 / .65); --bev-lo: rgb(70 40 10 / .22);
-  --coal-1: #f3e8d2; --coal-2: #f8efdd; --coal-3: #e4d5b6; --coal-line: rgb(var(--tint) / .14); --shadow-pop: 0 18px 44px -14px rgb(70 40 10 / .34), 0 0 0 1px var(--line-strong);
+  --pill: #fdf8ee; --track: #cbb68c; --knob: #fffaf0; --meter: #6b5236; --scroll: rgb(var(--tint) / .24);
+  --btn: #fdf8ee; --btn-hover: #efe3c9; --btn-danger: #f3d6c8; --btn-danger-hover: #ebc4b2; --btn-danger-text: #8a1c1c;
+  --bev-hi: rgb(255 250 235 / .65); --bev-lo: rgb(70 40 10 / .2);
+  --coal-1: #f7efdf; --coal-2: #fcf6ea; --coal-3: #e8dbbf;
+  --shadow-c: 70 40 10;
 }
 
 /* temas claros: a cor neutra dos papéis (forge.css) é clara demais sobre fundo claro */
-:root:is([data-theme="marfim"], [data-theme="pergaminho"]) :is(.tc-m, .sh-row, .td-card, .oc-prole, .sq-card, .tm-row, .team-row) { --role: var(--faint) !important; }
+:root:is(:not([data-theme]), [data-theme="marfim"], [data-theme="pergaminho"]) :is(.tc-m, .sh-row, .td-card, .oc-prole, .sq-card, .tm-row, .team-row) { --role: var(--faint) !important; }
 
-/* ---------- Configurações > Aparência: escolha do tema ---------- */
-.thm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 12px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.thm { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 8px 8px 11px; border-radius: 12px; background: var(--s-card, var(--card)); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
-.thm:hover { box-shadow: inset 0 0 0 1px var(--line-control); }
-.thm:has(input:checked) { box-shadow: inset 0 0 0 2px var(--bone); }
-.thm:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* ---------- Configurações > Aparência: escolha do tema (cartões com miniatura) ---------- */
+.thm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.thm { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 8px 8px 12px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); cursor: pointer; transition: box-shadow var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out); }
+.thm:hover { box-shadow: var(--shadow-2), 0 0 0 1px var(--line-strong); transform: translateY(-1px); }
+.thm:has(input:checked) { box-shadow: var(--shadow-1), 0 0 0 2px var(--strong); }
+.thm:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
 .thm input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
-.thm-t { display: flex; align-items: center; gap: 8px; padding: 0 4px; } .thm-t b { color: var(--strong); font-weight: 600; font-size: 13.5px; } .thm-t .px-ico { margin-left: auto; color: var(--bone); visibility: hidden; } .thm:has(input:checked) .thm-t .px-ico { visibility: visible; }
-.thm-h { padding: 0 4px; margin-top: -8px; color: var(--dim); font-size: 12px; line-height: 1.35; }
-.thm-prev { display: grid; grid-template-columns: 30% 1fr; height: 92px; border-radius: 7px; overflow: hidden; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.thm-prev-s { display: flex; flex-direction: column; gap: 5px; padding: 9px 7px; background: var(--side); } .thm-prev-s i { height: 4px; border-radius: 1px; background: var(--dim); opacity: .55; } .thm-prev-s i.on { background: var(--bone); opacity: 1; } .thm-prev-s i:nth-child(3) { width: 70%; } .thm-prev-s i:nth-child(4) { width: 84%; }
-.thm-prev-m { display: flex; flex-direction: column; gap: 6px; padding: 10px 9px; min-width: 0; } .thm-prev-m b { height: 6px; width: 52%; border-radius: 1px; background: var(--strong); } .thm-prev-m > span:not(.thm-prev-f) { height: 4px; border-radius: 1px; background: var(--dim); } .thm-prev-m span:nth-of-type(1) { width: 92%; } .thm-prev-m span:nth-of-type(2) { width: 70%; }
-.thm-prev-f { margin-top: auto; display: flex; align-items: center; gap: 5px; } .thm-prev-f u { width: 34px; height: 12px; background: var(--bone); clip-path: var(--px-cut); } .thm-prev-f i { width: 7px; height: 7px; background: var(--st-work); } .thm-prev-f i + i { background: var(--st-ok); }
+.thm-t { display: flex; align-items: center; gap: 8px; padding: 0 4px; } .thm-t b { color: var(--strong); font-weight: 600; font-size: 13.5px; letter-spacing: var(--tracking-tight); } .thm-t .px-ico, .thm-t svg { margin-left: auto; color: var(--strong); visibility: hidden; } .thm:has(input:checked) .thm-t :is(.px-ico, svg) { visibility: visible; }
+.thm-h { padding: 0 4px; margin-top: -6px; color: var(--dim); font-size: 12px; line-height: 1.4; }
+.thm-prev { display: grid; grid-template-columns: 32% 1fr; gap: 4px; height: 96px; padding: 4px; border-radius: 11px; overflow: hidden; background: var(--side); box-shadow: inset 0 0 0 1px var(--line); }
+.thm-prev-s { display: flex; flex-direction: column; gap: 5px; padding: 7px 4px; } .thm-prev-s i { height: 5px; border-radius: 99px; background: var(--dim); opacity: .4; margin: 0 2px; } .thm-prev-s i.on { height: 9px; margin: 0; background: var(--raise2); opacity: 1; box-shadow: inset 0 0 0 1px var(--line); } .thm-prev-s i:nth-child(3) { width: 70%; } .thm-prev-s i:nth-child(4) { width: 84%; }
+.thm-prev-m { display: flex; flex-direction: column; gap: 6px; padding: 9px 9px 8px; min-width: 0; border-radius: 8px; background: var(--surface); box-shadow: 0 1px 2px rgb(var(--shadow-c) / .12), 0 0 0 1px var(--line); } .thm-prev-m b { height: 6px; width: 52%; border-radius: 99px; background: var(--strong); } .thm-prev-m > span:not(.thm-prev-f) { height: 4px; border-radius: 99px; background: var(--dim); opacity: .7; } .thm-prev-m span:nth-of-type(1) { width: 92%; } .thm-prev-m span:nth-of-type(2) { width: 70%; }
+.thm-prev-f { margin-top: auto; display: flex; align-items: center; gap: 5px; } .thm-prev-f u { width: 34px; height: 12px; border-radius: 99px; background: var(--bone); } .thm-prev-f i { width: 7px; height: 7px; border-radius: 50%; background: var(--st-work); } .thm-prev-f i + i { background: var(--st-ok); }
+@media (prefers-reduced-motion: reduce) { .thm, .thm:hover { transition: none; transform: none; } }
+html[data-motion="reduced"] .thm, html[data-motion="reduced"] .thm:hover { transition: none; transform: none; }

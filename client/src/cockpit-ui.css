@@ -21,7 +21,7 @@
 /* ---------- topo dos terminais ---------- */
 .oc-app .tbx { border-bottom: 1px solid var(--line); padding-block: 8px; }
 .oc-app .oc-pane { border-radius: 8px; overflow: hidden; }
-.oc-app .oc-ph { background: #050505; border-bottom: 1px solid var(--line); padding: 8px 12px; gap: 10px; }
+.oc-app .oc-ph { background: var(--card); border-bottom: 1px solid var(--line); padding: 8px 12px; gap: 10px; }
 .oc-app .oc-ptitle, .oc-app .oc-ptitle.sub { border: 0; padding: 0; color: var(--strong); font-size: 12.5px; font-weight: 600; }
 .oc-app .oc-ptag, .oc-app .oc-pstate { border-radius: 999px; }
 .oc-app .oc-pbtn { border-radius: 6px; }
@@ -84,15 +84,15 @@
 /* ---------- barra superior no formato da referência: abas em minúsculas, a ativa em negrito com o sublinhado vermelho, ícone de Missions com "!" e o círculo do perfil ---------- */
 .oc-app .tb { border-bottom: 1px solid var(--line); } /* fio cinza discreto; o vermelho fica só no sublinhado da aba selecionada */
 .oc-app .tb-view { text-transform: none; letter-spacing: 0; font: 500 11px var(--mono); color: var(--dim); }
-.oc-app .tb-view.on { color: #fff; font-weight: 700; }
+.oc-app .tb-view.on { color: var(--strong); font-weight: 700; }
 .oc-app .tb-view::after { height: 2px; }
-.oc-app .tb-view-icon { color: var(--dim); } .oc-app .tb-view-icon.on { color: #fff; }
+.oc-app .tb-view-icon { color: var(--dim); } .oc-app .tb-view-icon.on { color: var(--strong); }
 .oc-app .tb-bang { font: 700 12px var(--mono); color: var(--brand-soft); line-height: 1; }
 .oc-app .tb-avatar { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-left: 4px; padding: 0; border: 1px solid var(--brand); border-radius: 50%; background: rgba(140, 36, 42, .14); color: #d9a3a8; font: 700 10px var(--mono); cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease; }
-.oc-app .tb-avatar:hover, .oc-app .tb-avatar:focus-visible, .oc-app .tb-avatar.on { background: rgba(140, 36, 42, .3); color: #fff; outline: none; }
+.oc-app .tb-avatar:hover, .oc-app .tb-avatar:focus-visible, .oc-app .tb-avatar.on { background: rgba(140, 36, 42, .3); color: var(--strong); outline: none; }
 
 /* ---------- faixa da janela do app desktop (macOS): os botões da janela ficam à esquerda e "FORGE <versão>" logo depois deles, como na referência ---------- */
-.oc-titlebar { flex: none; display: flex; align-items: center; height: 28px; padding: 0 12px 0 82px; background: #000; -webkit-app-region: drag; user-select: none; -webkit-user-select: none; }
+.oc-titlebar { flex: none; display: flex; align-items: center; height: 28px; padding: 0 12px 0 82px; background: var(--surface); -webkit-app-region: drag; user-select: none; -webkit-user-select: none; }
 .oc-titlebar span { font: 500 11px var(--mono); color: var(--dim); letter-spacing: .02em; white-space: nowrap; }
 .oc-titlebar b { font-weight: 700; color: var(--strong); margin-right: 6px; }
 

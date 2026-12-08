@@ -187,7 +187,7 @@
 .tg { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 var(--sp-2) var(--sp-2); }
 .tg-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); padding: var(--sp-2) var(--sp-3); }
 .tg-grp { display: inline-flex; align-items: center; gap: var(--sp-2); }
-.tg-lbl { font-size: var(--caps-size); letter-spacing: var(--caps-track); text-transform: uppercase; color: var(--dim); }
+.tg-lbl { font-size: var(--caps-size); letter-spacing: 0; color: var(--dim); }
 .tg-sel { background: var(--raise); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--r-2); padding: 6px 8px; font: inherit; font-size: var(--fs-sm); }
 .tg-chk { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--dim); cursor: pointer; }
 .tg-count { font-size: var(--fs-sm); color: var(--dim); }

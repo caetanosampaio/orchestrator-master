@@ -30,7 +30,8 @@ import './themes.css'; // temas: um bloco de tokens por tema (html[data-theme])
 import './login.css'; // tela de login: os seletores dela (.lg .lg-input) já vencem os `input` globais por especificidade, então a ordem não importa; forge.css e pixel.css seguem como as duas últimas camadas
 import './ai-prepare.css'; // preparação das IAs depois do login (antes de forge.css, que segue como uma das duas últimas camadas)
 import './forge.css'; // estrutura visual do shell (sidebar, abas, painel Live, barra de status)
-import './pixel.css'; // toque de pixel art (fonte, ícones e botões): a ÚLTIMA camada, curta de propósito
+import './pixel.css'; // fonte da interface (Inter), ícones e glifos de estado
+import './design.css'; // redesign: shell e primitivos (botões, campos, menus, diálogos, toasts) e movimento; a ÚLTIMA camada (guia em client/DESIGN.md)
 
 applyTheme(getPrefs().theme); subscribePrefs(() => applyTheme(getPrefs().theme)); // tema: o cache local vale antes do 1º quadro; o do servidor chega em seguida
 getLayouts().start(); // layout da grade por workspace (db.settings.layouts)

@@ -60,6 +60,6 @@ test('interface: Configurações > Times prontos e Arquivos, e o chip do Cockpit
   assert.match(sb, /onClick=\{onOpenWorkspaces\} aria-label="Arquivos: abrir, trocar ou adicionar workspace"[^>]*><Icon name="folderOpen"/, 'Arquivos no rodapé da barra lateral');
   assert.ok(sb.indexOf('aria-label="Arquivos:') < sb.indexOf('aria-label="Sessões:'), 'Arquivos vem antes de Sessões');
   assert.match(src('App.jsx'), /<Settings key=\{settingsKey\} initial=\{settingsTab\} onClose=\{closeSettings\} onOpenWorkspaces=\{openWorkspaces\} \/>/);
-  assert.match(src('tokens.css'), /--w-side: 188px;/);
+  assert.match(src('tokens.css'), /--w-side: 256px;/); // largura da barra lateral do redesign (antes 188px no tokens.css, sobrescrita por 272px no forge.css)
   assert.match(src('use-squads.js'), /options/); assert.match(src('use-squads.js'), /forge:team-templates-changed/, 'o Cockpit recarrega a lista quando as Configurações a mudam');
 });

@@ -240,7 +240,7 @@ test('chat.css: só tokens (nenhuma cor fixa), sem degradê nem brilho, moviment
   for (const m of css.matchAll(/(?:^|[\s;{])(?:color|background|border-color|accent-color|text-decoration-color):\s*([^;}]+)/g)) assert.match(m[1].trim(), /var\(--|^none$|^transparent$|^currentColor$|^inherit$/, m[0]);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/); assert.match(css, /html\[data-motion="reduced"\]/); assert.doesNotMatch(css, /@keyframes|animation: (?!none)/);
   const main = src('main.jsx').split('\n').filter((l) => l.startsWith("import './")); const i = main.findIndex((l) => l.includes("'./chat.css'")); assert.ok(i > 0 && main[i + 1].includes("'./themes.css'"));
-  const tokens = [src('forge.css'), src('themes.css'), src('pixel.css')].join('\n'); for (const m of new Set([...css.matchAll(/var\((--[\w-]+)/g)].map((x) => x[1]))) assert.ok(tokens.includes(`${m}:`), `${m} não existe`);
+  const tokens = [src('tokens.css'), src('themes.css'), src('forge.css')].join('\n'); // os tokens moram em tokens.css desde o redesign for (const m of new Set([...css.matchAll(/var\((--[\w-]+)/g)].map((x) => x[1]))) assert.ok(tokens.includes(`${m}:`), `${m} não existe`);
   for (const f of CHAT) assert.doesNotMatch(src(f), /#[0-9a-f]{6}\b|rgba?\(|style=\{\{[^}]*color/i, f);
 });
 

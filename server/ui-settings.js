@@ -6,9 +6,9 @@ import { now } from './store.js';
 export const FONT_RANGE = Object.freeze({ min: 11, max: 18 });
 export const MAX_NAME = 40;
 export const MAX_EXPANDED = 200;
-export const DEFAULT_UI = Object.freeze({ name: '', isolate: false, role: 'builder', provider: 'claude', providerChosen: false, view: null, autoRestore: true, liveAutoOpen: true, forgeDelegation: true, fontSize: 13, motion: 'auto', theme: 'bigorna', setupDone: false, aiPrepUser: '', sidebarCollapsed: false, expandedWorkspaces: {} });
+export const DEFAULT_UI = Object.freeze({ name: '', isolate: false, role: 'builder', provider: 'claude', providerChosen: false, view: null, autoRestore: true, liveAutoOpen: true, forgeDelegation: true, fontSize: 13, motion: 'auto', theme: 'marfim', setupDone: false, aiPrepUser: '', sidebarCollapsed: false, expandedWorkspaces: {} });
 export const UI_VIEWS = Object.freeze(['chat', 'terminal', 'ask']); // modo em que os workspaces abrem; `ask` = perguntar em cada um; null = ainda não escolheu (a tela inicial pergunta)
-export const THEME_IDS = Object.freeze(['bigorna', 'obsidiana', 'marfim', 'crepusculo', 'brasa', 'musgo', 'pergaminho', 'ascii']); // os mesmos de client/src/themes.js (há teste de paridade)
+export const THEME_IDS = Object.freeze(['marfim', 'bigorna', 'obsidiana', 'crepusculo', 'brasa', 'musgo', 'pergaminho', 'ascii']); // os mesmos de client/src/themes.js (há teste de paridade). 'marfim' (claro) é o padrão: só vale para quem não tem tema salvo; o tema já gravado no banco nunca é trocado
 const KEYS = Object.keys(DEFAULT_UI);
 const AI_PREP_USER_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const ID_RE = /^(?!__proto__$)[A-Za-z0-9_-]{1,64}$/; // __proto__ fora: defesa em profundidade (hoje já não seria explorável)

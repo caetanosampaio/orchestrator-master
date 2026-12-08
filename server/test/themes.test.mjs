@@ -7,19 +7,19 @@ import { sanitizePrefs, DEFAULT_PREFS } from '../../client/src/prefs.js';
 import { THEME_IDS, DEFAULT_UI, readUi, validateUiPatch } from '../ui-settings.js';
 
 const src = (p) => fs.readFileSync(new URL(`../../client/src/${p}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-const css = src('themes.css'), forge = src('forge.css'), pixel = src('pixel.css');
+const css = src('themes.css'), tokens = src('tokens.css');
 const block = (id) => new RegExp(`:root\\[data-theme="${id}"\\], \\.thm-prev\\[data-theme="${id}"\\] \\{([\\s\\S]*?)\\n\\}`).exec(css)?.[1];
-const base = (n) => new RegExp(`--${n}: ([^;]+);`).exec(/:root \{([\s\S]*?)\n\}/.exec(pixel)[1])?.[1] ?? new RegExp(`--${n}: ([^;]+);`).exec(/:root \{([\s\S]*?)\n\}/.exec(forge)[1])?.[1];
+const base = (n) => new RegExp(`--${n}: ([^;]+);`).exec(/:root \{([\s\S]*?)\n\}/.exec(tokens.replace(/\/\*[\s\S]*?\*\//g, ''))[1])?.[1]; // o tema padrão (claro) é o :root de tokens.css
 const token = (id, n) => (id === DEFAULT_THEME ? undefined : new RegExp(`--${n}: ([^;]+);`).exec(block(id))?.[1]) ?? base(n);
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const lum = (h) => rgb(h).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
-test('lista: há um tema preto, um branco e um anoitecer, com nomes próprios, mais os novos; o padrão é o visual de sempre', () => {
-  assert.deepEqual(THEMES.map((t) => t.name), ['Bigorna', 'Obsidiana', 'Marfim', 'Crepúsculo', 'Brasa', 'Musgo', 'Pergaminho', 'ASCII']);
-  assert.equal(DEFAULT_THEME, 'bigorna'); assert.equal(token('obsidiana', 'surface'), '#000000'); assert.ok(lum(token('marfim', 'surface')) > 0.9);
+test('lista: há um tema preto, um branco e um anoitecer, com nomes próprios, mais os novos; o padrão é o claro (redesign)', () => {
+  assert.deepEqual(THEMES.map((t) => t.name), ['Marfim', 'Bigorna', 'Obsidiana', 'Crepúsculo', 'Brasa', 'Musgo', 'Pergaminho', 'ASCII']);
+  assert.equal(DEFAULT_THEME, 'marfim'); assert.ok(themeOf(DEFAULT_THEME).light, 'o padrão é claro'); assert.equal(token('obsidiana', 'surface'), '#000000'); assert.ok(lum(token('marfim', 'surface')) > 0.9);
   assert.equal(new Set(THEMES.map((t) => t.id)).size, THEMES.length); assert.ok(THEMES.every((t) => t.hint && /^[a-z]+$/.test(t.id)));
-  assert.equal(token('bigorna', 'surface'), '#0e0e10', 'o padrão continua sendo o carvão do forge.css'); assert.equal(block('bigorna'), undefined);
+  assert.ok(lum(token('bigorna', 'surface')) < 0.02, 'o Bigorna continua sendo o carvão'); assert.equal(block('marfim'), undefined, 'o padrão é o :root de tokens.css'); assert.ok(block('bigorna'), 'o Bigorna ganhou bloco próprio');
 });
 
 test('paridade: cliente e servidor conhecem exatamente os mesmos temas e o mesmo padrão', () => {
@@ -28,10 +28,10 @@ test('paridade: cliente e servidor conhecem exatamente os mesmos temas e o mesmo
 });
 
 test('servidor: leitura tolerante (banco antigo ou editado volta ao padrão) e escrita estrita (só os temas da lista)', () => {
-  assert.equal(readUi({ settings: {}, workspaces: [] }).theme, 'bigorna'); assert.equal(readUi({ settings: { ui: { theme: 'marfim' } }, workspaces: [] }).theme, 'marfim');
+  assert.equal(readUi({ settings: {}, workspaces: [] }).theme, 'marfim', 'sem tema salvo: o claro'); assert.equal(readUi({ settings: { ui: { theme: 'bigorna' } }, workspaces: [] }).theme, 'bigorna', 'quem já tinha o Bigorna salvo continua nele');
   for (const bad of ['neon', '', null, 7, {}, ['marfim'], '__proto__', 'constructor', 'MARFIM']) {
-    assert.equal(readUi({ settings: { ui: { theme: bad } }, workspaces: [] }).theme, 'bigorna', String(bad));
-    assert.match(validateUiPatch({ theme: bad }).error, /^theme deve ser um destes: bigorna, /, String(bad));
+    assert.equal(readUi({ settings: { ui: { theme: bad } }, workspaces: [] }).theme, 'marfim', String(bad));
+    assert.match(validateUiPatch({ theme: bad }).error, /^theme deve ser um destes: marfim, /, String(bad));
   }
   for (const id of THEME_IDS) assert.deepEqual(validateUiPatch({ theme: id }), { patch: { theme: id } });
   assert.deepEqual(validateUiPatch({ fontSize: 14 }), { patch: { fontSize: 14 } }, 'não enviar o tema não mexe nele');
@@ -39,8 +39,9 @@ test('servidor: leitura tolerante (banco antigo ou editado volta ao padrão) e e
 
 test('cliente: preferência inválida volta ao padrão sem quebrar a tela, e aplicar só troca o atributo', () => {
   assert.equal(sanitizePrefs({ theme: 'crepusculo' }).theme, 'crepusculo');
-  for (const bad of [undefined, null, 'x', 3, '__proto__', 'toString']) { assert.equal(sanitizePrefs({ theme: bad }).theme, 'bigorna'); assert.equal(themeId(bad), 'bigorna'); assert.equal(themeOf(bad).id, 'bigorna'); }
-  const root = { dataset: {} }; assert.equal(applyTheme('brasa', root), 'brasa'); assert.equal(root.dataset.theme, 'brasa'); applyTheme('nada', root); assert.equal(root.dataset.theme, 'bigorna');
+  for (const bad of [undefined, null, 'x', 3, '__proto__', 'toString']) { assert.equal(sanitizePrefs({ theme: bad }).theme, 'marfim'); assert.equal(themeId(bad), 'marfim'); assert.equal(themeOf(bad).id, 'marfim'); }
+  assert.equal(sanitizePrefs({ theme: 'bigorna' }).theme, 'bigorna', 'escolha explícita é mantida');
+  const root = { dataset: {} }; assert.equal(applyTheme('brasa', root), 'brasa'); assert.equal(root.dataset.theme, 'brasa'); applyTheme('nada', root); assert.equal(root.dataset.theme, 'marfim');
 });
 
 test('contraste AA em todos os temas: textos sobre todas as superfícies, botões, e cores de estado que servem de texto', () => {
@@ -55,11 +56,11 @@ test('contraste AA em todos os temas: textos sobre todas as superfícies, botõe
 
 test('terminais: o fundo é o do tema, o texto e as cores ANSI são legíveis, e nos temas claros o xterm corrige o contraste dos programas', () => {
   for (const t of THEMES) {
-    const o = termOptions(t.id); assert.equal(o.theme.background, t.id === DEFAULT_THEME ? '#0b0b0c' : token(t.id, 'term-bg'), `${t.id}: igual ao --term-bg`);
+    const o = termOptions(t.id); assert.equal(o.theme.background, token(t.id, 'term-bg'), `${t.id}: igual ao --term-bg`);
     assert.equal(o.minimumContrastRatio, t.light ? 4.5 : 1); assert.ok(ratio(o.theme.foreground, o.theme.background) >= 7, t.id);
     for (const c of ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan']) assert.ok(ratio(o.theme[c], o.theme.background) >= 4.5, `${t.id}: ${c} ${ratio(o.theme[c], o.theme.background).toFixed(2)}`);
     for (const c of ['black', 'white', 'brightBlack', 'brightWhite', 'cursor', 'cursorAccent', 'selectionBackground']) assert.ok(o.theme[c], `${t.id}: ${c}`);
-    assert.equal(/color-scheme: light/.test(block(t.id) ?? ''), t.light, `${t.id}: os controles nativos acompanham`);
+    assert.equal(t.id === DEFAULT_THEME ? /color-scheme: light/.test(tokens) : /color-scheme: light/.test(block(t.id) ?? ''), t.light, `${t.id}: os controles nativos acompanham`);
   }
   const g = src('components/TerminalGrid.jsx');
   assert.match(g, /\.\.\.termOptions\(getPrefs\(\)\.theme\)/); assert.match(g, /Object\.assign\(term\.options, termOptions\(theme\)\); \}, \[theme\]\)/, 'trocar o tema repinta o terminal sem recriá-lo');
@@ -77,7 +78,8 @@ test('Configurações > Aparência: todos os temas aparecem, em rádios de verda
 test('as camadas usadas pelo app não têm mais branco translúcido fixo: toda sobreposição segue o tema', () => {
   for (const f of ['forge.css', 'flows.css', 'home.css', 'smith.css', 'live.css', 'missions-workflow.css']) assert.ok(!/rgba\(255, ?255, ?255/.test(src(f)), f);
   for (const f of ['flows.css', 'forge.css', 'teams.css', 'missions-workflow.css']) assert.ok(!/background: (#0|#1[0-9a-c]|#2[0-9a-f]{5}|rgba\(28, 28, 28|rgba\(0, 0, 0, \.9)/.test(src(f).replace(/\.fx-setup-art \{[^}]*\}/, '')), `${f}: fundo escuro fixo não acompanha o tema claro`);
-  assert.match(forge, /--tint: 239 236 227;/); for (const id of ['marfim', 'pergaminho']) { const [r] = /--tint: (\d+)/.exec(block(id)).slice(1).map(Number); assert.ok(r < 90, `${id}: sobreposição escura`); }
+  for (const id of ['marfim', 'pergaminho']) assert.ok(Number(token(id, 'tint').split(' ')[0]) < 90, `${id}: sobreposição escura`);
+  for (const { id } of THEMES.filter((t) => !t.light)) assert.ok(Number(token(id, 'tint').split(' ')[0]) > 150, `${id}: sobreposição clara`);
 });
 
 test('sincronização: o tema escolhido vai ao servidor, o do servidor vence o cache, e o cache antigo é migrado uma vez', async () => {

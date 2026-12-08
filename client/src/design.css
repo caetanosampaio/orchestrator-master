@@ -1,0 +1,205 @@
+/* FORGE — design.css: a ÚLTIMA camada (depois de pixel.css). Shell e primitivos do redesign; guia em client/DESIGN.md.
+   Só aparência e movimento: nenhuma regra aqui muda estrutura, ordem, visibilidade ou comportamento. Cor sempre por token (tokens.css / themes.css).
+   Linguagem: superfícies em camadas suaves (chassi --side, folha --surface com canto de 16px e sombra leve, cartões --card), pílulas para o que está ativo,
+   ícones lineares, Inter na interface e mono só em código/terminal/caminho/hora. Movimento curto (120–360 ms, só transform/opacity/cor) e desligado com
+   "Animações reduzidas" (html[data-motion="reduced"]) e prefers-reduced-motion (seção 9). */
+
+/* ======================================================================= 1. base */
+html, body, #root { background: var(--side); }
+body { font-family: var(--sans); font-size: var(--fs-md); line-height: var(--lh); color: var(--text); letter-spacing: var(--tracking-tight); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+h1, h2, h3, h4 { font-family: var(--sans); color: var(--strong); letter-spacing: var(--tracking-title); text-transform: none; }
+code, kbd, pre, samp, .mono { font-family: var(--mono); letter-spacing: 0; }
+::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--strong); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+:focus:not(:focus-visible) { outline: none; }
+/* barras de rolagem: finas, em pílula, quase invisíveis até o hover */
+* { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: rgb(var(--tint) / .32); }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* ======================================================================= 2. casca: chassi + folha de conteúdo flutuante */
+.fx-app { background: var(--side); color: var(--text); font-family: var(--sans); }
+.fx-app .fx-main { margin: 8px 8px 0 8px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); overflow: hidden; isolation: isolate; }
+.fx-app .fx-side:not(.modal) + .fx-main { margin-left: 0; }
+.fx-app.in-settings .fx-main { background: var(--surface); }
+.fx-app .banner { margin: 10px 12px 0; border-radius: var(--r-3); }
+.fx-app .fx-reopen { top: 12px; left: 12px; }
+.fx-app .fx-scrim { background: rgb(var(--shadow-c) / .32); backdrop-filter: blur(3px); }
+.skip { border-radius: var(--r-pill); box-shadow: var(--shadow-2); }
+
+/* ======================================================================= 3. barra lateral */
+.fx-app .fx-side { border-right: 0; padding: 0 10px; background: var(--side); }
+.fx-app .fx-side.modal { background: var(--side); border-radius: 0 var(--r-card) var(--r-card) 0; box-shadow: var(--shadow-3); }
+.fx-app .fx-side-top { height: 52px; padding: 0 4px 0 8px; }
+.fx-app .fx-brand { gap: 9px; font: 650 15px var(--sans); letter-spacing: var(--tracking-title); color: var(--strong); }
+.fx-app .fx-brand-mark { width: 24px; height: 24px; }
+/* busca: campo em pílula */
+.fx-app .fx-search { height: 36px; margin: 0 0 10px; padding: 0 10px 0 12px; border-radius: var(--r-pill); background: rgb(var(--tint) / .055); border: 1px solid transparent; color: var(--dim); }
+.fx-app .fx-search:hover { background: rgb(var(--tint) / .075); }
+.fx-app .fx-search:focus-within { background: var(--field); border-color: var(--line-strong); box-shadow: var(--shadow-1); color: var(--text); }
+.fx-app .fx-search input { font: 450 13.5px var(--sans); }
+.fx-app .fx-search kbd { border: 0; background: rgb(var(--tint) / .07); border-radius: 6px; color: var(--dim); }
+/* navegação: item ativo em pílula elevada (branca no claro), hover em pílula translúcida */
+.fx-app .fx-nav { gap: 2px; padding-bottom: 12px; }
+.fx-app .fx-nav-i { height: 36px; padding: 0 12px; gap: 11px; border-radius: var(--r-pill); color: var(--text); font: 500 13.5px var(--sans); letter-spacing: var(--tracking-tight); transition: var(--t-color), transform var(--dur-1) var(--ease-out); }
+.fx-app .fx-nav-i:hover { background: rgb(var(--tint) / .06); color: var(--strong); }
+.fx-app .fx-nav-i:active { transform: scale(.985); }
+.fx-app .fx-nav-i.on { background: var(--raise); color: var(--strong); font-weight: 560; box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }
+.fx-app .fx-nav-ico { width: 18px; color: var(--dim); }
+.fx-app .fx-nav-run { font: 600 11.5px var(--sans); }
+/* seção "Workspaces" e lista */
+.fx-app .fx-sec-h { height: 32px; padding: 10px 4px 2px 12px; color: var(--dim); font: 600 12.5px var(--sans); letter-spacing: 0; }
+.fx-app .fx-sec-h .fx-n { color: var(--faint); }
+.fx-app .fx-wslist > ul { gap: 3px; }
+.fx-app .fx-ws { border: 0; border-radius: 14px; padding: 3px 0 5px; transition: background-color var(--dur-2) ease, box-shadow var(--dur-2) ease; }
+.fx-app .fx-ws:hover { background: rgb(var(--tint) / .04); }
+.fx-app .fx-ws.on { background: var(--raise); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }
+.fx-app .fx-ws-head { height: 30px; padding: 0 6px 0 11px; border-radius: 10px; font: 560 13.5px var(--sans); letter-spacing: var(--tracking-tight); }
+.fx-app .fx-ws-input { height: 26px; border-radius: 8px; border-color: var(--line-control); background: var(--field); font: 500 13px var(--sans); }
+.fx-app .fx-ws-input:focus { border-color: var(--focus); box-shadow: var(--glow-sm); }
+.fx-app .fx-ws-sub { padding-left: 32px; font: 400 11.5px var(--mono); color: var(--faint); }
+.fx-app .fx-terms { padding: 0 6px 0 20px; gap: 2px; }
+.fx-app .fx-term { height: 26px; padding: 0 8px; border-radius: var(--r-pill); font: 450 12.5px var(--sans); }
+.fx-app .fx-term:hover { background: rgb(var(--tint) / .06); }
+.fx-app .fx-empty-side { color: var(--dim); }
+.fx-app .fx-side-foot { height: 48px; gap: 2px; border-top: 1px solid var(--line); margin: 0 -10px; padding: 0 10px; }
+
+/* ======================================================================= 4. botões de ícone, chips de contagem e atalhos */
+.fx-app .fx-ibtn { width: 30px; height: 30px; border-radius: 10px; color: var(--dim); }
+.fx-app .fx-ibtn.sm { width: 26px; height: 26px; border-radius: 8px; }
+.fx-app .fx-ibtn:hover { background: rgb(var(--tint) / .07); color: var(--strong); }
+.fx-app .fx-ibtn.on { background: rgb(var(--tint) / .09); color: var(--strong); }
+.fx-app .fx-ibtn.close:hover { background: var(--err-bg); color: var(--danger-text); }
+.fx-app .fx-ibtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.fx-app .fx-chip { height: 20px; padding: 0 8px; border-radius: var(--r-pill); background: rgb(var(--tint) / .06); color: var(--dim); font: 550 11px/1 var(--sans); }
+.fx-app .fx-chip.warn { background: var(--warn-bg); color: var(--warn-text); }
+.fx-app .fx-chip.btn { height: 24px; padding: 0 10px; border: 0; background: var(--btn); color: var(--text); box-shadow: var(--shadow-1), 0 0 0 1px var(--line-strong); font: 500 11.5px var(--sans); }
+.fx-app .fx-chip.btn:hover { background: var(--btn-hover); color: var(--strong); }
+.fx-app .fx-chip.btn.on { background: var(--bone); color: var(--ink); box-shadow: none; }
+.fx-app .fx-chip.btn.ghost { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--dim); }
+.fx-app kbd, .kbd { display: inline-flex; align-items: center; gap: 2px; min-width: 20px; height: 20px; padding: 0 6px; border: 0; border-radius: 6px; background: rgb(var(--tint) / .06); box-shadow: inset 0 -1px 0 rgb(var(--tint) / .1); color: var(--dim); font: 550 11px/1 var(--sans); }
+
+/* ======================================================================= 5. Cockpit: abas, barra do caminho e panes */
+.fx-app .fx-tabs { height: 44px; align-items: center; gap: 2px; padding: 0 8px 0 6px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.fx-app .fx-tab { height: 30px; border-right: 0; border-radius: var(--r-pill); color: var(--dim); }
+.fx-app .fx-tab:hover { background: rgb(var(--tint) / .05); color: var(--text); }
+.fx-app .fx-tab.on { background: var(--raise2); color: var(--strong); }
+.fx-app .fx-tab.on::after { display: none; }
+.fx-app .fx-tab-b { padding: 0 4px 0 12px; font: 500 12.5px var(--sans); }
+.fx-app .fx-tab-x { width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; }
+.fx-app .fx-add-menu { border: 0; border-radius: var(--r-pop); background: var(--raise); box-shadow: var(--shadow-pop); padding: 6px; transform-origin: top left; animation: dz-pop var(--dur-2) var(--ease-out) both; }
+.fx-app .fx-add-menu button { border-radius: 9px; padding: 8px 10px; }
+.fx-app .oc-bar.fx-path { min-height: 38px; padding: 0 12px 0 16px; }
+.fx-app .fx-pane .fx-ph { height: 32px; min-height: 32px; padding: 0 8px 0 12px; }
+.fx-app .fx-ptitle { font: 560 12.5px var(--sans); }
+.fx-app .fx-cockpit .oc-empty h3 { font: 600 18px var(--sans); letter-spacing: var(--tracking-title); }
+.fx-app .oc-empty-ico { border-radius: 16px !important; background: var(--raise) !important; border: 0 !important; box-shadow: var(--shadow-2), 0 0 0 1px var(--line) !important; }
+.fx-app .fx-drop { border-radius: 12px; border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.fx-app .fx-drop span { border-radius: var(--r-pill); background: var(--raise); }
+.fx-app .fx-live { background: var(--panel); }
+
+/* ======================================================================= 6. barra de status */
+.fx-app .fx-sb { height: 30px; padding: 0 10px; gap: 4px; background: var(--side); border-top: 0; color: var(--dim); font: 500 11.5px var(--sans); }
+.fx-app .fx-sb-i, .fx-app .fx-sb-status .ss-btn { height: 22px; padding: 0 8px; border-radius: var(--r-pill); }
+.fx-app button.fx-sb-i:hover, .fx-app .fx-sb-btn.on { background: rgb(var(--tint) / .07); color: var(--strong); }
+.fx-app .fx-sb-bar { height: 5px; border-radius: 99px; background: rgb(var(--tint) / .1); }
+
+/* ======================================================================= 7. primitivos
+   .btn (padrão = secundário) + .primary | .secondary | .quiet (.ghost) | .danger | .circular | .sm
+   .chip | .pill | .card | .field | .menu (+ .menu-item) | .dialog (= .oc-dialog) | .kbd (seção 4)
+   Também cobre os botões próprios de outras telas (.fl-btn, .tc-btn, .hm-new, .sq-manage-btn, .ep-reset, .ep-add) para todo botão do app falar a mesma língua. */
+:root:root :is(.fx-app, .oc-modal, .fx-setup, .dz) :is(.btn, .fl-btn, .tc-btn, .hm-new, .sq-manage-btn, .ep-reset, .ep-add) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; height: auto; padding: 0 14px;
+  border: 0 !important; border-radius: var(--r-pill) !important; clip-path: none; background: var(--btn) !important; color: var(--strong) !important;
+  box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line-strong) !important; font: 550 13px/1.2 var(--sans) !important; letter-spacing: -.005em !important; text-transform: none !important; white-space: nowrap; cursor: pointer;
+  transition: background-color var(--dur-1) ease, color var(--dur-1) ease, box-shadow var(--dur-2) ease, transform var(--dur-1) var(--ease-out) !important;
+}
+:root:root :is(.fx-app, .oc-modal, .fx-setup, .dz) :is(.btn, .fl-btn, .tc-btn, .sq-manage-btn, .ep-reset, .ep-add):hover:not(:disabled) { background: var(--btn-hover) !important; box-shadow: var(--shadow-2), inset 0 0 0 1px var(--line-strong) !important; }
+:root:root :is(.fx-app, .oc-modal, .fx-setup, .dz) :is(.btn.primary, .fl-btn-primary, .tc-btn.primary, .hm-new):is(button, a) { background: var(--bone) !important; color: var(--ink) !important; box-shadow: var(--shadow-1) !important; }
+:root:root :is(.fx-app, .oc-modal, .fx-setup, .dz) :is(.btn.primary, .fl-btn-primary, .tc-btn.primary, .hm-new):is(button, a):hover:not(:disabled) { background: var(--bone-hover) !important; color: var(--ink) !important; box-shadow: var(--shadow-2) !important; }
+:root:root :is(.fx-app, .oc-modal, .fx-setup, .dz) :is(.btn.danger, .fl-btn-danger, .tc-btn.danger):is(button, a) { background: var(--btn-danger) !important; color: var(--btn-danger-text) !important; box-shadow: none !important; }
+:root:root :is(.fx-app, .oc-modal, .fx-setup, .dz) :is(.btn.danger, .fl-btn-danger, .tc-btn.danger):is(button, a):hover:not(:disabled) { background: var(--btn-danger-hover) !important; }
+:root:root :is(.fx-app, .oc-modal, .fx-setup, .dz) :is(.btn.quiet, .btn.ghost, .fl-btn-ghost, .tc-btn.quiet):is(button, a) { background: transparent !important; color: var(--dim) !important; box-shadow: none !important; }
+:root:root :is(.fx-app, .oc-modal, .fx-setup, .dz) :is(.btn.quiet, .btn.ghost, .fl-btn-ghost, .tc-btn.quiet):is(button, a):hover:not(:disabled) { background: rgb(var(--tint) / .07) !important; color: var(--strong) !important; }
+:root:root :is(.fx-app, .oc-modal, .fx-setup, .dz) .btn.sm { min-height: 28px; padding: 0 11px; font-size: 12px !important; }
+:root:root :is(.fx-app, .oc-modal, .fx-setup, .dz) .btn.circular { width: 36px; min-height: 36px; height: 36px; padding: 0; border-radius: 50% !important; }
+:root:root :is(.fx-app, .oc-modal, .fx-setup, .dz) .btn.circular.sm { width: 30px; min-height: 30px; height: 30px; }
+:root:root :is(.fx-app, .oc-modal, .fx-setup, .dz) :is(.btn, .fl-btn, .tc-btn, .hm-new, .sq-manage-btn, .ep-reset, .ep-add):is(button, a):active:not(:disabled) { transform: translateY(.5px) scale(.98) !important; }
+:root:root :is(.fx-app, .oc-modal, .fx-setup, .dz) :is(.btn, .fl-btn, .tc-btn, .hm-new, .sq-manage-btn, .ep-reset, .ep-add):disabled { opacity: .45; cursor: not-allowed; box-shadow: none !important; }
+:root:root :is(.fx-app, .oc-modal, .fx-setup, .dz) :is(.btn, .fl-btn, .tc-btn, .hm-new, .sq-manage-btn, .ep-reset, .ep-add):focus-visible { outline: 2px solid var(--focus) !important; outline-offset: 2px !important; }
+:root:root :is(.fx-app, .oc-modal, .fx-setup, .dz) :is(.btn, .fl-btn, .tc-btn, .hm-new, .sq-manage-btn) span:not(.sr) { font: inherit !important; letter-spacing: inherit !important; }
+/* barra do caminho do Cockpit: botões discretos e baixos */
+:root:root .fx-app .fx-path .btn { min-height: 26px; padding: 0 10px; font-size: 12px !important; }
+
+/* chip e pílula: etiquetas suaves (chip = metadado; pílula = estado/seleção) */
+.chip, .pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: var(--r-pill); background: rgb(var(--tint) / .06); color: var(--text); font: 500 12px/1 var(--sans); white-space: nowrap; }
+.chip { background: var(--raise); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--dim); }
+.pill.on, .pill[aria-pressed="true"], .pill[aria-selected="true"] { background: var(--bone); color: var(--ink); }
+.pill.ok { background: var(--ok-bg); color: var(--ok-text); } .pill.warn { background: var(--warn-bg); color: var(--warn-text); } .pill.err { background: var(--err-bg); color: var(--danger-text); }
+/* cartão: superfície elevada com sombra leve */
+.card { background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); padding: var(--sp-4); }
+.card.interactive { cursor: pointer; transition: box-shadow var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out); }
+.card.interactive:hover { box-shadow: var(--shadow-2), 0 0 0 1px var(--line-strong); transform: translateY(-1px); }
+
+/* campos */
+.field,
+.fx-app :is(input[type="text"], input[type="search"]:not(.fx-search input), input[type="number"], input[type="url"], input[type="email"], input[type="password"], input:not([type]), textarea, select):not(.fx-ws-input) {
+  border: 1px solid var(--line-strong); border-radius: var(--r-3); background-color: var(--field); color: var(--strong); font-family: var(--sans); box-shadow: inset 0 1px 1px rgb(var(--shadow-c) / .03);
+  transition: border-color var(--dur-1) ease, box-shadow var(--dur-2) ease, background-color var(--dur-1) ease;
+}
+.field:hover, .fx-app :is(input[type="text"], input[type="number"], input[type="url"], input[type="email"], input[type="password"], input:not([type]), textarea, select):not(.fx-ws-input):hover:not(:focus) { border-color: var(--line-control); }
+.field:focus, .fx-app :is(input[type="text"], input[type="search"]:not(.fx-search input), input[type="number"], input[type="url"], input[type="email"], input[type="password"], input:not([type]), textarea, select):not(.fx-ws-input):focus { border-color: var(--focus); box-shadow: var(--glow-sm); outline: none; }
+.field::placeholder, .fx-app :is(input, textarea)::placeholder { color: var(--faint); opacity: 1; }
+.fx-app input[type="checkbox"], .fx-app input[type="radio"] { accent-color: var(--bone); }
+/* interruptor (o mesmo do app): trilho em pílula, botão com sombra */
+.fx-app :is(.oc-switch-track) { background: var(--track); }
+.fx-app .oc-switch-track i { box-shadow: 0 1px 2px rgb(var(--shadow-c) / .25); }
+
+/* menus e popovers */
+.menu, .fx-app :is(.ss-panel, .lm-pop, .mpo-panel) { background: var(--raise) !important; border: 0 !important; border-radius: var(--r-pop) !important; box-shadow: var(--shadow-pop) !important; transform-origin: top left; animation: dz-pop var(--dur-2) var(--ease-out) both; }
+.menu { padding: 6px; }
+.menu-item { border-radius: 9px; padding: 8px 10px; color: var(--text); transition: background-color var(--dur-1) ease, color var(--dur-1) ease; }
+.menu-item:hover, .menu-item:focus-visible { background: rgb(var(--tint) / .06); color: var(--strong); outline: none; }
+.menu-sep { margin: 6px -6px; background: var(--line); }
+
+/* diálogos (Dialog.jsx: .oc-modal > .oc-dialog; .dialog é o mesmo primitivo para telas novas) */
+.oc-modal { background: rgb(var(--shadow-c) / .34) !important; backdrop-filter: blur(4px); animation: dz-fade var(--dur-2) ease both; }
+.oc-dialog, .oc-modal > [role="dialog"], .dialog { background: var(--card) !important; border: 0 !important; border-radius: 20px !important; box-shadow: var(--shadow-3), 0 0 0 1px var(--line) !important; animation: dz-dialog var(--dur-3) var(--ease-out) both; font-family: var(--sans); }
+.oc-dialog-head { border-bottom: 1px solid var(--line) !important; padding: 16px 16px 14px 22px !important; }
+.oc-dialog-head h2, .oc-dialog-head h3 { font: 600 16px var(--sans) !important; letter-spacing: var(--tracking-title) !important; color: var(--strong); }
+.oc-modal .oc-iconbtn, .fx-app .oc-iconbtn { width: 32px; height: 32px; border-radius: 50%; display: inline-grid; place-items: center; color: var(--dim); background: transparent; border: 0; transition: var(--t-color); }
+.oc-modal .oc-iconbtn:hover, .fx-app .oc-iconbtn:hover { background: rgb(var(--tint) / .07); color: var(--strong); }
+.oc-modal .oc-h, .oc-modal h3, .oc-modal h4 { letter-spacing: 0 !important; }
+.oc-modal .oc-wsrow { background: var(--raise) !important; border: 0 !important; border-radius: 14px !important; box-shadow: var(--shadow-1), 0 0 0 1px var(--line) !important; }
+.oc-modal .oc-wsrow:hover { background: var(--raise) !important; box-shadow: var(--shadow-2), 0 0 0 1px var(--line-strong) !important; }
+.oc-modal .oc-wsrow.on { box-shadow: var(--shadow-1), 0 0 0 2px var(--strong) !important; }
+.oc-modal .oc-pill { border-radius: var(--r-pill); }
+
+/* aviso flutuante (toast): cartão em pílula no rodapé */
+.toast, .fx-app .toast { background: var(--raise); border: 0; border-radius: var(--r-pop); color: var(--strong); box-shadow: var(--shadow-3), 0 0 0 1px var(--line); font-family: var(--sans); padding: 10px 16px 10px 10px; animation: dz-toast var(--dur-3) var(--ease-spring) both; }
+.toast.error, .fx-app .toast.error { color: var(--danger-text); }
+.fx-app .banner.err { background: var(--err-bg); border: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-err) 28%, transparent); color: var(--danger-text); }
+
+/* ======================================================================= 8. movimento: troca de página e entrada de elementos */
+.fx-app .fx-page, .fx-app .set-page { animation: dz-page var(--dur-3) var(--ease-out) both; }
+@keyframes dz-page { from { opacity: 0; transform: translateY(6px); } }
+@keyframes dz-fade { from { opacity: 0; } }
+@keyframes dz-pop { from { opacity: 0; transform: translateY(-4px) scale(.97); } }
+@keyframes dz-dialog { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+@keyframes dz-toast { from { opacity: 0; transform: translate(-50%, 12px) scale(.96); } }
+
+/* ======================================================================= 9. movimento reduzido: nada anima, nada sobe */
+html[data-motion="reduced"] :is(.menu, .fx-add-menu, .ss-panel, .lm-pop, .mpo-panel, .oc-modal, .oc-dialog, .dialog, .toast, .fx-page, .set-page, .thm, .card, .fx-nav-i, .btn) { animation: none !important; transition: none !important; }
+html[data-motion="reduced"] :is(.card.interactive, .thm):hover { transform: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.menu, .fx-add-menu, .ss-panel, .lm-pop, .mpo-panel, .oc-modal, .oc-dialog, .dialog, .toast, .fx-page, .set-page, .thm, .card, .fx-nav-i, .btn) { animation: none !important; transition: none !important; }
+  :is(.card.interactive, .thm):hover { transform: none !important; }
+}
+
+/* ======================================================================= 10. tema ASCII: o caráter de terminal (mono e cantos retos), legível */
+:root[data-theme="ascii"] { --sans: var(--mono); --r-1: 0; --r-2: 2px; --r-3: 3px; --r-4: 4px; --r-card: 4px; --r-pop: 4px; --r-pill: 4px; --r-composer: 6px; --tracking-tight: 0; --tracking-title: 0; }
+:root[data-theme="ascii"] .fx-app .fx-main { border-radius: 4px; }
+:root[data-theme="ascii"] .fx-app :is(.fx-nav-i.on, .fx-ws.on) { box-shadow: inset 0 0 0 1px var(--bone); }

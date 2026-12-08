@@ -1,6 +1,5 @@
 import React from 'react';
 import { AGENT_SIZE, agentPath } from '../agent-mark.mjs';
-import { pixelPath, gridFor } from '../pixel/icons.js';
 const AGENT_D = agentPath();
 
 import { STATUS, statusLabel } from '../labels.js';
@@ -59,12 +58,10 @@ const ICONS = {
   mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6',
   image: 'M4 5h16v14H4zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM5 17l4.5-4.5 3.5 3.5 3-3 3 4',
 };
-/** O ícone em pixel art (pixel/icons.js), na cor do texto; sem canvas, o traço original. */
-export const Icon = ({ name, size = 18 }) => {
-  const px = pixelPath(ICONS[name], size), n = gridFor(size);
-  if (px) return <svg className="px-ico" width={n} height={n} viewBox={`0 0 ${n} ${n}`} fill="currentColor" shapeRendering="crispEdges" aria-hidden="true" focusable="false"><path d={px} /></svg>;
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={ICONS[name]} /></svg>;
-};
+/** Ícone linear de traço (24x24, traço 1,6, cantos arredondados), na cor do texto. Decorativo: o texto ao lado sempre diz o mesmo. */
+export const Icon = ({ name, size = 18 }) => (
+  <svg className="px-ico ico" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={ICONS[name]} /></svg>
+);
 
 /** Três barras que sobem e descem: há saída sendo produzida AGORA (dado real: a saída do pane cresceu na última consulta). Parada sob prefers-reduced-motion. */
 /** Glifo de atividade da sidebar: 3 células verticais; um ponto brilhante desce topo → meio → base em passos (animação em oc.css). Decorativo: o estado real vai no aria-label da linha. */

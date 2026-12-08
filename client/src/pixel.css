@@ -1,46 +1,13 @@
-/* Toque de pixel art do app (a ÚLTIMA camada, curta de propósito). O app é minimalista: planos, cartões, campos, textos e layout são os do forge.css, e as cores são as do tema (themes.css).
-   Aqui só mudam três coisas: as fontes (Inter em todo o texto; Geist Pixel só nos títulos grandes e na marca), os ícones e glifos (components/ui.jsx, StatusGlyph) e os botões (cantos em degraus).
-   Sem cenas, sem cor por papel. Os movimentos andam em passos e param com "Animações reduzidas" (html[data-motion="reduced"]) e prefers-reduced-motion. */
+/* Fonte da interface, ícones e glifos de estado. (O nome do arquivo é histórico: o app não usa mais pixel art na interface; os botões e os títulos estão em design.css.)
+   Inter em todo o texto (empacotada: o produto roda offline). Ícones lineares de traço (components/ui.jsx); o glifo de estado (StatusGlyph) segue na grade de 6x6, pequeno e legível.
+   Movimento sutil, desligado com "Animações reduzidas" (html[data-motion="reduced"]) e prefers-reduced-motion. */
 @font-face { font-family: 'Inter Variable'; src: url('./assets/inter-variable.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: 'Geist Pixel'; src: url('./assets/geist-pixel-square.woff2') format('woff2'); font-weight: 400 700; font-display: swap; } /* um peso só; a faixa evita o negrito falso. Só em 20px ou mais: menor que isso a grade não aparece */
 
-:root {
-  --px: 'Geist Pixel', 'Inter Variable', system-ui, sans-serif;
-  --bone: #efb956; --bone-hover: #f7c973; --ink: #1d1405; /* a ação primária: o ouro da forja (cada tema tem a sua) */
-  --btn: #333333; --btn-hover: #3e3e3e; --btn-danger: #432526; --btn-danger-hover: #553031; --btn-danger-text: #f7a3a3; --bev-hi: rgb(255 255 255 / .09); --bev-lo: rgb(0 0 0 / .34);
-  --px-cut: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px));
-}
-
-/* ---------- fontes: pixel só onde ela se lê bem (títulos grandes e a marca); navegação, nomes, abas, botões e textos em Inter ---------- */
-:root:root :is(.fx-app, .fx-setup) :is(.set-title, .fl-title, .hm-head h1, .fx-setup-card h1, .gm-name h2) { font: 400 26px/32px var(--px) !important; letter-spacing: -.01em !important; }
-:root:root :is(.fx-app, .oc-modal, .fx-setup) :is(.set-block-h, .hm-h2, .fx-brand, .fx-setup-brand b, .oc-dialog-head h2, .oc-dialog-head h3) { font-family: var(--px) !important; font-weight: 400 !important; font-size: 20px !important; line-height: 26px !important; letter-spacing: 0 !important; }
-
-/* ---------- botões: cantos em degraus, chanfro de um bloco e afundam ao apertar ---------- */
-:root:root :is(.fx-app, .oc-modal, .fx-setup) :is(.btn, .fl-btn, .tc-btn, .hm-new, .sq-manage-btn, .ep-reset, .ep-add) {
-  font-family: var(--sans) !important; font-weight: 550 !important; letter-spacing: 0 !important; text-transform: none !important; border: 0 !important; border-radius: 0 !important; clip-path: var(--px-cut);
-  background: var(--btn) !important; color: var(--strong) !important; box-shadow: inset 0 2px 0 var(--bev-hi), inset 0 -2px 0 var(--bev-lo) !important; transition: none !important;
-}
-:root:root :is(.fx-app, .oc-modal, .fx-setup) :is(.btn, .fl-btn, .tc-btn, .sq-manage-btn, .ep-reset, .ep-add):hover:not(:disabled) { background: var(--btn-hover) !important; }
-:root:root :is(.fx-app, .oc-modal, .fx-setup) :is(.btn.primary, .fl-btn-primary, .tc-btn.primary, .hm-new):is(button, a) { background: var(--bone) !important; color: var(--ink) !important; box-shadow: inset 0 2px 0 rgb(255 255 255 / .34), inset 0 -2px 0 rgb(0 0 0 / .26) !important; }
-:root:root :is(.fx-app, .oc-modal, .fx-setup) :is(.btn.primary, .fl-btn-primary, .tc-btn.primary, .hm-new):is(button, a):hover:not(:disabled) { background: var(--bone-hover) !important; color: var(--ink) !important; }
-:root:root :is(.fx-app, .oc-modal, .fx-setup) :is(.btn.danger, .fl-btn-danger, .tc-btn.danger):is(button, a) { background: var(--btn-danger) !important; color: var(--btn-danger-text) !important; }
-:root:root :is(.fx-app, .oc-modal, .fx-setup) :is(.btn.danger, .fl-btn-danger, .tc-btn.danger):is(button, a):hover:not(:disabled) { background: var(--btn-danger-hover) !important; }
-:root:root :is(.fx-app, .oc-modal, .fx-setup) :is(.btn.quiet, .btn.ghost, .fl-btn-ghost, .tc-btn.quiet):is(button, a) { background: transparent !important; color: var(--dim) !important; box-shadow: none !important; }
-:root:root :is(.fx-app, .oc-modal, .fx-setup) :is(.btn.quiet, .btn.ghost, .fl-btn-ghost, .tc-btn.quiet):is(button, a):hover:not(:disabled) { background: rgb(var(--tint) / .07) !important; color: var(--strong) !important; }
-:root:root :is(.fx-app, .oc-modal, .fx-setup) :is(.btn, .fl-btn, .tc-btn, .hm-new, .sq-manage-btn, .ep-reset, .ep-add):is(button, a):active:not(:disabled) { transform: translateY(1px) !important; box-shadow: inset 0 2px 0 rgb(0 0 0 / .26) !important; }
-/* o texto do botão vem num <span> em algumas telas */
-:root:root :is(.fx-app, .oc-modal, .fx-setup) :is(.btn, .fl-btn, .tc-btn, .hm-new, .sq-manage-btn) span:not(.sr) { font: inherit !important; letter-spacing: inherit !important; }
-/* o contorno de foco fica por dentro: o recorte dos cantos esconderia um de fora */
-:root:root :is(.fx-app, .oc-modal, .fx-setup) :is(.btn, .fl-btn, .tc-btn, .hm-new, .sq-manage-btn, .ep-reset, .ep-add):focus-visible { outline: 2px solid var(--strong) !important; outline-offset: -4px !important; }
-:root:root :is(.fx-app, .oc-modal, .fx-setup) :is(.btn.primary, .fl-btn-primary, .tc-btn.primary, .hm-new):is(button, a):focus-visible { outline-color: var(--ink) !important; }
-
-/* ---------- ícones: o botão de ícone é um quadrado em pixel; o ícone dá um pulinho em passos ---------- */
+/* ---------- ícones: traço linear na cor do texto; um pulinho suave no hover ---------- */
 .px-ico { flex: none; display: block; }
-:root:root .fx-ibtn { border-radius: 0; clip-path: var(--px-cut); transition: none; }
-:root:root .fx-ibtn:active { transform: translateY(1px); } :root:root .fx-ibtn:focus-visible { outline-offset: -3px; }
-.fx-nav-i.on .fx-nav-ico, .set-tab.on > svg, .fx-tab.on .fx-tab-b > .px-ico, .fx-ibtn.on > svg { color: var(--bone); }
-:is(.fx-ibtn, .fx-tab-x):hover > svg, .fx-nav-i:hover .fx-nav-ico svg, .set-tab:hover > svg { animation: px-hop .36s steps(3, end) 1; }
-@keyframes px-hop { 0%, 100% { transform: none; } 34% { transform: translateY(-2px); } 67% { transform: translateY(-1px); } }
+.fx-nav-i.on .fx-nav-ico, .set-tab.on > svg, .fx-tab.on .fx-tab-b > .px-ico, .fx-ibtn.on > svg { color: var(--strong); }
+:is(.fx-ibtn, .fx-tab-x):hover > svg, .fx-nav-i:hover .fx-nav-ico svg, .set-tab:hover > svg { animation: px-hop .32s var(--ease-spring) 1; }
+@keyframes px-hop { 0%, 100% { transform: none; } 45% { transform: translateY(-1.5px); } }
 
 /* ---------- glifos de estado (StatusGlyph): blocos cheios na grade de 6x6 ---------- */
 .fx-glyph-box { display: inline-grid; place-items: center; flex: none; overflow: visible; }

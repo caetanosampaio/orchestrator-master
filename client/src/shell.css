@@ -124,7 +124,7 @@ main:focus { outline: none; }
 .wt-item.tone-live .wt-dot { background: var(--ok); box-shadow: none; } .wt-item.tone-work .wt-dot { background: var(--run); box-shadow: 0 0 6px var(--run); }
 .wt-item.tone-warn .wt-dot { background: var(--warn); box-shadow: 0 0 6px var(--warn); } .wt-item.tone-err .wt-dot { background: var(--err); box-shadow: 0 0 6px var(--err); }
 .wt-n { flex: none; min-width: 18px; padding: 0 5px; text-align: center; font-family: var(--mono); font-size: 11px; line-height: 16px; border-radius: 999px; }
-.wt-done { flex: none; width: 16px; height: 16px; display: inline-grid; place-items: center; border-radius: 50%; background: var(--err); color: #fff; font: 700 11px/1 var(--mono); animation: wt-pop .35s cubic-bezier(.2, 1.4, .4, 1) both, wt-pulse 2.4s ease-in-out .5s infinite; }
+.wt-done { flex: none; width: 16px; height: 16px; display: inline-grid; place-items: center; border-radius: 50%; background: var(--err); color: var(--strong); font: 700 11px/1 var(--mono); animation: wt-pop .35s cubic-bezier(.2, 1.4, .4, 1) both, wt-pulse 2.4s ease-in-out .5s infinite; }
 @keyframes wt-pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes wt-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(115, 42, 47, .5); } 50% { box-shadow: 0 0 0 4px rgba(115, 42, 47, 0); } }
 @media (prefers-reduced-motion: reduce) { .wt-done { animation: none; } }

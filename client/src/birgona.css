@@ -1,0 +1,84 @@
+/* Birgona, a bigorna-mascote (components/Birgona.jsx). Uma cor só (currentColor); tokens com reserva, para funcionar em qualquer tema.
+   Movimento sutil, só transform/opacity; desligado com prefers-reduced-motion, html[data-motion="reduced"] e .is-still (pose estática do humor).
+   Fora da tela (.is-offscreen) as animações ficam pausadas. */
+
+.birgona { display: inline-block; flex: none; overflow: visible; color: var(--birgona-ink, var(--strong, #16140f)); vertical-align: middle; }
+.birgona .bg-fig, .birgona .bg-body, .birgona .bg-spark, .birgona .bg-z, .birgona .bg-look, .birgona .bg-eye { transform-box: fill-box; }
+.birgona .bg-fig, .birgona .bg-body { transform-origin: 50% 100%; } /* squash-and-stretch a partir do chão */
+.birgona .bg-spark, .birgona .bg-eye, .birgona .bg-z { transform-origin: 50% 50%; }
+.birgona .bg-look { transform-origin: 50% 50%; }
+.birgona .bg-eye { transition: transform 90ms ease-out; }
+.birgona.is-blink .bg-eye { transform: scaleY(0.08); }
+.birgona .bg-zz { opacity: 0.85; }
+
+/* ---- corpo ---- */
+.birgona.bg-body--breathe .bg-body { animation: bg-breathe 4.2s ease-in-out infinite; }
+.birgona.bg-body--slow .bg-body { animation: bg-breathe 6.4s ease-in-out infinite; }
+.birgona.bg-body--deep .bg-body { animation: bg-breathe-deep 2.8s ease-in-out infinite; }
+.birgona.bg-body--work .bg-body { animation: bg-work 0.9s cubic-bezier(.5, 0, .5, 1) infinite; }
+.birgona.bg-body--bounce .bg-fig { animation: bg-hop 1.5s cubic-bezier(.3, 0, .4, 1) infinite; }
+.birgona.bg-body--bounce .bg-body { animation: bg-hop-squash 1.5s cubic-bezier(.3, 0, .4, 1) infinite; }
+.birgona.bg-body--shake .bg-fig { animation: bg-shake 2.6s ease-in-out infinite; }
+
+@keyframes bg-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(0.99, 1.022); } }
+@keyframes bg-breathe-deep { 0%, 100% { transform: scale(1, 1); } 45% { transform: scale(0.982, 1.04); } }
+@keyframes bg-work { 0%, 100% { transform: scale(1, 1); } 40% { transform: scale(1.025, 0.97); } 70% { transform: scale(0.99, 1.015); } }
+@keyframes bg-hop { 0%, 55%, 100% { transform: translateY(0); } 72% { transform: translateY(-5px); } 86% { transform: translateY(0); } }
+@keyframes bg-hop-squash { 0%, 50%, 100% { transform: scale(1, 1); } 58% { transform: scale(1.05, 0.93); } 72% { transform: scale(0.97, 1.04); } 88% { transform: scale(1.04, 0.95); } }
+@keyframes bg-shake { 0%, 40%, 100% { transform: translateX(0); } 44% { transform: translateX(-1.2px); } 48% { transform: translateX(1.2px); } 52% { transform: translateX(-0.9px); } 56% { transform: translateX(0.6px); } 60% { transform: translateX(0); } }
+
+/* ---- olhar (dentro da máscara) ---- */
+.birgona--thinking .bg-look { animation: bg-scan 5.2s ease-in-out infinite; }
+.birgona--listening .bg-eye { animation: bg-wide 2.8s ease-in-out infinite; }
+@keyframes bg-scan { 0%, 18%, 100% { transform: translate(0, 0); } 30%, 46% { transform: translate(2.6px, -0.3px); } 58%, 74% { transform: translate(0.8px, 0.6px); } 86% { transform: translate(-0.4px, 0); } }
+@keyframes bg-wide { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.07); } }
+.birgona--listening.is-blink .bg-eye { animation: none; }
+
+/* ---- faíscas ---- */
+.birgona.bg-sparks--twinkle .bg-spark { animation: bg-twinkle 3.6s ease-in-out infinite; }
+.birgona.bg-sparks--twinkle .bg-spark-1 { animation-delay: -1.2s; }
+.birgona.bg-sparks--twinkle .bg-spark-2 { animation-delay: -2.4s; }
+.birgona.bg-sparks--jump .bg-spark { animation: bg-jump 0.9s cubic-bezier(.2, .7, .3, 1) infinite; }
+.birgona.bg-sparks--jump .bg-spark-1 { animation-delay: -0.3s; }
+.birgona.bg-sparks--jump .bg-spark-2 { animation-delay: -0.6s; }
+.birgona.bg-sparks--hide .bg-spark { opacity: 0; }
+.birgona.bg-sparks--zz .bg-spark { opacity: 0.18; }
+.birgona .bg-z-0 { animation: bg-z 3.2s ease-in-out infinite; }
+.birgona .bg-z-1 { animation: bg-z 3.2s ease-in-out infinite -1.6s; }
+
+@keyframes bg-twinkle { 0%, 100% { opacity: 1; transform: translateY(0) scale(1); } 50% { opacity: 0.55; transform: translateY(-1.2px) scale(0.9); } }
+@keyframes bg-jump { 0% { opacity: 0; transform: translate(1.5px, 5px) scale(0.6); } 25% { opacity: 1; } 60% { opacity: 1; transform: translate(-0.5px, -2px) scale(1); } 100% { opacity: 0; transform: translate(-1.5px, -5px) scale(0.7); } }
+@keyframes bg-z { 0% { opacity: 0; transform: translate(-1px, 3px) scale(0.8); } 30%, 70% { opacity: 0.85; } 100% { opacity: 0; transform: translate(2px, -4px) scale(1.05); } }
+
+/* ---- pausa e movimento reduzido: pose estática do humor ---- */
+.birgona.is-offscreen *, .birgona.is-offscreen { animation-play-state: paused !important; }
+.birgona.is-still *, html[data-motion="reduced"] .birgona * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .birgona * { animation: none !important; transition: none !important; } }
+
+/* ---- carregando ---- */
+.birgona-loader { display: inline-flex; align-items: center; gap: var(--sp-2, 8px); color: var(--dim, #5f5b53); font-size: var(--fs-sm, 13px); line-height: 1.3; }
+.birgona-loader .birgona { color: var(--strong, #16140f); }
+.birgona-loader-track { display: inline-flex; align-items: flex-end; gap: 6px; }
+.birgona-loader-wave { display: inline-flex; align-items: flex-end; gap: 4px; height: 14px; padding-bottom: 3px; }
+.birgona-loader-wave i { width: 4px; height: 4px; border-radius: 999px; background: currentColor; opacity: 0.35; animation: bg-wave 1.4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 0.14s); }
+@keyframes bg-wave { 0%, 45%, 100% { opacity: 0.35; transform: translateY(0) scale(0.85); } 18% { opacity: 1; transform: translateY(-6px) scale(1); } }
+.birgona-loader-text { color: var(--dim, #5f5b53); }
+.birgona-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+html[data-motion="reduced"] .birgona-loader-wave i { animation: none; opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) { .birgona-loader-wave i { animation: none; opacity: 0.6; } }
+
+/* ---- estado vazio ---- */
+.birgona-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: var(--sp-2, 8px); padding: var(--sp-6, 32px) var(--sp-4, 16px); max-width: 420px; margin: 0 auto; }
+.birgona-empty-figure { color: var(--faint, #8a857a); margin-bottom: var(--sp-2, 8px); }
+.birgona-empty-title { margin: 0; color: var(--strong, #16140f); font-size: var(--fs-lg, 16px); font-weight: 600; line-height: var(--lh-tight, 1.3); }
+.birgona-empty-desc { margin: 0; color: var(--dim, #5f5b53); font-size: var(--fs-sm, 13px); line-height: var(--lh, 1.5); }
+.birgona-empty-actions { margin-top: var(--sp-3, 12px); display: flex; gap: var(--sp-2, 8px); justify-content: center; flex-wrap: wrap; }
+.birgona-empty-action { appearance: none; border: 1px solid var(--line-strong, rgba(0, 0, 0, .14)); background: var(--raise, #ffffff); color: var(--strong, #16140f); font: inherit; font-size: var(--fs-sm, 13px); padding: 7px 16px; border-radius: 999px; cursor: pointer; transition: background-color var(--dur-1, 120ms) ease, border-color var(--dur-1, 120ms) ease; }
+.birgona-empty-action:hover { background: var(--raise2, #f3f1ec); }
+.birgona-empty-action:focus-visible { outline: 2px solid var(--focus, #16140f); outline-offset: 2px; }
+
+/* ---- boas-vindas ---- */
+.birgona-welcome { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--sp-3, 12px); padding: var(--sp-6, 32px) var(--sp-4, 16px); }
+.birgona-welcome-figure { color: var(--strong, #16140f); margin-bottom: var(--sp-1, 4px); }
+.birgona-welcome-title { margin: 0; color: var(--strong, #16140f); font-size: clamp(26px, 4vw, 38px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.birgona-welcome-sub { margin: 0; color: var(--dim, #5f5b53); font-size: var(--fs-md, 14px); line-height: var(--lh, 1.5); max-width: 520px; }

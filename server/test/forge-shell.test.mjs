@@ -83,13 +83,13 @@ test('shell: barra lateral com marca, busca, navegação e workspaces com termin
 });
 
 test('identidade: tokens neutros (sem cor de marca nem por papel), glifos animados que respeitam "Animações reduzidas" e mascotes só nas Configurações', () => {
-  const css = src('forge.css'), main = src('main.jsx'), grid = src('components/TerminalGrid.jsx'), home = src('pages/Home.jsx');
+  const css = src('forge.css'), tok = src('tokens.css'), main = src('main.jsx'), grid = src('components/TerminalGrid.jsx'), home = src('pages/Home.jsx');
   const layers = main.trim().split('\n').filter((l) => l.startsWith("import './"));
-  assert.ok(layers.at(-2).includes('forge.css'), 'forge.css é a identidade do app'); assert.ok(layers.at(-1).includes('pixel.css'), 'só o toque de pixel art (fonte, ícones e botões) vem depois');
-  const roles = /--c-builder: (#[0-9a-f]{6}); --c-pilot: (#[0-9a-f]{6}); --c-review: (#[0-9a-f]{6}); --c-scout: (#[0-9a-f]{6}); --c-tower: (#[0-9a-f]{6});/i.exec(css);
+  assert.ok(layers.at(-3).includes('forge.css'), 'forge.css é a estrutura visual do app'); assert.ok(layers.at(-2).includes('pixel.css'), 'fonte, ícones e glifos'); assert.ok(layers.at(-1).includes('design.css'), 'o redesign (shell e primitivos) é a última camada');
+  const roles = /--c-builder: (#[0-9a-f]{6}); --c-pilot: (#[0-9a-f]{6}); --c-review: (#[0-9a-f]{6}); --c-scout: (#[0-9a-f]{6}); --c-tower: (#[0-9a-f]{6});/i.exec(tok);
   assert.ok(roles && new Set(roles.slice(1)).size === 1, 'todos os papéis no mesmo cinza');
   assert.match(css, /\.tc-m, \.sh-row, \.td-card[^{]*\{ --role: #8a8a8a !important; \}/, 'a cor do papel inline é neutralizada');
-  assert.match(css, /--bone: #efece3; --bone-hover: #ffffff; --ink: #0b0b0c;/, 'ação primária neutra, texto escuro');
+  assert.match(tok, /--bone: #1f1e1b; --bone-hover: #3a3833; --ink: #ffffff;/, 'ação primária neutra (no claro padrão: pílula escura com texto claro)');
   for (const k of ['fx-spin', 'fx-breathe', 'fx-pop', 'fx-draw']) assert.match(css, new RegExp(`@keyframes ${k} `));
   assert.match(css, /html\[data-motion="reduced"\] \.fx-app \*/); assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.ok(!/variant="mascot"/.test(grid), 'o cabeçalho do terminal usa a logo, não o mascote'); assert.ok(!/ForgeMascot/.test(home), 'o Início sem mascote');

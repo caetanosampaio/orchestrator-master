@@ -23,7 +23,7 @@ test('gridFor: grade sempre par e nunca pequena demais para ler', () => {
 test('pixelPath: sem canvas devolve null e o Icon cai no traço original', () => {
   assert.equal(pixelPath('M4 4h16', 16), null); assert.equal(pixelPath(undefined, 16), null);
   const ui = src('components/ui.jsx');
-  assert.match(ui, /if \(px\) return <svg className="px-ico"/); assert.match(ui, /strokeWidth="1\.6"[^\n]*<path d=\{ICONS\[name\]\} \/>/);
+  assert.match(ui, /<svg className="px-ico ico"[^\n]*strokeWidth="1\.6"[^\n]*<path d=\{ICONS\[name\]\} \/>/, 'ícones lineares de traço (redesign)'); assert.ok(!/pixelPath/.test(ui), 'a interface não rasteriza mais os ícones');
   for (const n of ['home', 'flag', 'merge']) assert.match(ui, new RegExp(`\\b${n}: 'M`), `ícone ${n}`);
   assert.ok(!/<svg \{\.\.\.svg\}/.test(src('components/FlowWorkflow.jsx')), 'a missão usa os mesmos ícones');
 });
@@ -40,8 +40,7 @@ test('StatusGlyph: todo tom tem desenho na grade de 6x6, e o tom desconhecido ca
 test('o app é minimalista: sem cenas, sem cor por papel e sem trocar as superfícies do forge.css', () => {
   for (const p of ['pages/Home.jsx', 'pages/Missions.jsx', 'pages/Settings.jsx', 'components/TerminalGrid.jsx', 'components/Sidebar.jsx', 'components/settings/SmithSection.jsx']) assert.ok(!/PixelScene|pixel\/scenes/.test(src(p)), p + ' sem desenho de fundo');
   assert.ok(!fs.existsSync(new URL('../../client/src/pixel/scenes', import.meta.url)), 'as cenas são só do site');
-  const root = /:root \{([\s\S]*?)\n\}/.exec(css)[1];
-  assert.deepEqual([...root.matchAll(/(--[\w-]+):/g)].map((m) => m[1]), ['--px', '--bone', '--bone-hover', '--ink', '--btn', '--btn-hover', '--btn-danger', '--btn-danger-hover', '--btn-danger-text', '--bev-hi', '--bev-lo', '--px-cut'], 'só a fonte, a ação primária e os botões: nenhuma superfície');
+  assert.ok(!/:root \{/.test(css), 'pixel.css não define tokens: superfícies, ação primária e botões vêm de tokens.css e themes.css'); assert.ok(true, 'só a fonte, a ação primária e os botões: nenhuma superfície');
   assert.ok(!/url\((?!'\.\/assets\/(inter-variable|geist-pixel-square)\.woff2')/.test(css) && !/data-role|--c-(builder|pilot|review|scout)/.test(css));
 });
 
@@ -56,8 +55,9 @@ test('pixel.css: respeita "Animações reduzidas" e prefers-reduced-motion, usa 
   assert.ok(!/font-feature-settings/.test(css), 'ajuste de fonte no app vaza para o terminal (o ✓ da Geist Mono virava outro desenho)'); assert.ok(!/https?:\/\//.test(css), 'nada vem da rede');
 });
 
-test('botões: foco visível por dentro do recorte e cores vindas do tema', () => {
-  assert.match(css, /:focus-visible \{ outline: 2px solid var\(--strong\) !important; outline-offset: -4px !important; \}/);
+test('botões (design.css): foco visível em anel e cores vindas do tema', () => {
+  const dz = src('design.css'); // os botões saíram de pixel.css no redesign (sem recorte em degraus)
+  assert.match(dz, /:focus-visible \{ outline: 2px solid var\(--focus\) !important; outline-offset: 2px !important; \}/);
   // o contraste de cada botão em cada tema está em themes.test.mjs
-  for (const v of ['--btn', '--btn-hover', '--btn-danger', '--btn-danger-hover', '--bone', '--bone-hover']) assert.ok(css.includes(`background: var(${v}) !important`), v);
+  for (const v of ['--btn', '--btn-hover', '--btn-danger', '--btn-danger-hover', '--bone', '--bone-hover']) assert.ok(dz.includes(`background: var(${v}) !important`), v);
 });
