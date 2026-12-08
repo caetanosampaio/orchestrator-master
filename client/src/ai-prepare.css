@@ -47,3 +47,10 @@
 @media (max-width: 460px) { .ap-grid { grid-template-columns: minmax(0, 1fr); } .ap-art { display: none; } }
 html[data-motion="reduced"] .ap-btn { transition: none; }
 @media (prefers-reduced-motion: reduce) { .ap-btn { transition: none; } }
+
+/* fundo em tela cheia, mais apagado para a lista ficar legível */
+.ap-bg { opacity: .55; z-index: 0; }
+.ap-card { z-index: 1; background: transparent; border-color: transparent; }
+.ap-card::before, .ap-card::after { content: none; }
+.ap-cell { background: rgba(11, 11, 12, .86); }
+.ap-title, .ap-lead { text-shadow: 0 0 6px #0b0b0c, 0 0 14px #0b0b0c; }

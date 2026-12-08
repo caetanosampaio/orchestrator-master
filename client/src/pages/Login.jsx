@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useReducer, useRef, useState } from 'react';
 import { auth } from '../api.js';
 import { logoSvg } from '../forge-logo.mjs';
-import AsciiScene, { AsciiBanner, AsciiSpinner } from '../components/AsciiScene.jsx';
+import { AsciiBackdrop, AsciiBanner, AsciiSpinner } from '../components/AsciiScene.jsx';
 import { desktopInfo } from '../components/DesktopTitleBar.jsx';
 import {
   FIELDS, LEGAL_LINKS, MODE_TEXT, OAUTH_LABEL, OAUTH_POLL_MS, RESET_SENT_TEXT,
@@ -258,19 +258,15 @@ export default function Login({ unavailable = null, onRetry, retrying = false, o
 
   return (
     <div className="lg">
+      <AsciiBackdrop className="lg-bg" cx={0.3} />
       {mac && <div className="lg-drag" aria-hidden="true" />}
       <div className="lg-shell">
         <aside className="lg-hero" aria-label="Sobre o FORGE">
           <AsciiBanner className="lg-banner" />
-          <AsciiScene className="lg-art" />
+
           <div className="lg-hero-copy">
             <p className="lg-hero-title">Uma forja para o seu time de IAs.</p>
-            <ul className="lg-points">
-              <li><b>Terminais lado a lado</b><span>Cada agente no seu pane, com um maestro coordenando.</span></li>
-              <li><b>Modelo e esforço certos</b><span>A tabela do FORGE escolhe, para gastar menos sem perder qualidade.</span></li>
-              <li><b>Missões com revisão</b><span>Nada conclui sem passar pela sua decisão.</span></li>
-            </ul>
-          </div>
+            </div>
         </aside>
         <div className="lg-wrap">
           <main className="lg-card">

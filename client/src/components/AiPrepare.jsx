@@ -4,7 +4,7 @@ import { useAuth } from '../auth-view.js';
 import { normalizeAccounts } from '../accounts-view.js';
 import { useStore } from '../store.jsx';
 import { providerStates, installLabel } from '../ai-prepare-view.js';
-import AsciiScene, { AsciiSpinner } from './AsciiScene.jsx';
+import { AsciiBackdrop, AsciiSpinner } from './AsciiScene.jsx';
 import ProviderLogo from './ProviderLogo.jsx';
 import AccountsPanel from './AccountsPanel.jsx';
 
@@ -91,8 +91,9 @@ export default function AiPrepare({ mode = 'first', onDone }) {
 
   return (
     <div className="ap" role="dialog" aria-modal="true" aria-labelledby="ap-title">
+      <AsciiBackdrop className="ap-bg" cx={0.5} h={4.6} />
       <div className="ap-card">
-        <AsciiScene className="ap-art" still={phase !== 'scan'} />
+
         {phase === 'scan' ? (
           <>
             <h1 id="ap-title" className="ap-title" ref={head} tabIndex={-1}>{mode === 'added' ? 'Preparando a nova conta' : 'Preparando as suas IAs'} <AsciiSpinner /></h1>

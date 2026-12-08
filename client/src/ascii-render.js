@@ -1,0 +1,140 @@
+// Renderizador ASCII da forja: uma cena 3D pequena (bigorna + espada girando + faíscas) sombreada em tons de glifos, com pontilhado (halftone) e fumaça ao fundo.
+// Tudo em CPU e puro: `renderFrame` devolve o texto do quadro e o mesmo `t` dá o mesmo quadro (testável em Node, sem WebGL nem canvas).
+// Estilo: monocromático, densidade do glifo = luz (referência: imagens de dithering/ASCII em tela cheia).
+
+const RAMP = " .,:;-=+*#%@";
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+// ruído de valor 2D/3D barato para a fumaça
+function vnoise(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+  const h = (a, b, c) => hash(a * 57 + b * 113 + c * 31);
+  const l = (p, q, r) => p + (q - p) * r;
+  return l(l(l(h(xi, yi, zi), h(xi + 1, yi, zi), u), l(h(xi, yi + 1, zi), h(xi + 1, yi + 1, zi), u), v), l(l(h(xi, yi, zi + 1), h(xi + 1, yi, zi + 1), u), l(h(xi, yi + 1, zi + 1), h(xi + 1, yi + 1, zi + 1), u), v), w);
+}
+const fbm = (x, y, z) => vnoise(x, y, z) * 0.55 + vnoise(x * 2.1, y * 2.1, z * 1.3) * 0.3 + vnoise(x * 4.3, y * 4.3, z * 1.7) * 0.15;
+
+const box = (x, y, z, hx, hy, hz) => {
+  const qx = Math.abs(x) - hx, qy = Math.abs(y) - hy, qz = Math.abs(z) - hz;
+  const ox = qx > 0 ? qx : 0, oy = qy > 0 ? qy : 0, oz = qz > 0 ? qz : 0;
+  return Math.sqrt(ox * ox + oy * oy + oz * oz) + Math.min(Math.max(qx, qy, qz), 0);
+};
+const sphere = (x, y, z, r) => Math.sqrt(x * x + y * y + z * z) - r;
+const capsule = (x, y, z, h, r) => { const yy = y - clamp(y, -h, h); return Math.sqrt(x * x + yy * yy + z * z) - r; };
+// segmento de lâmina: afunila até a ponta quando `tip`; o corte do fim (quebrada) é serrilhado
+const blade = (x, y, z, y0, y1, tip, jag) => {
+  let hw = 0.13;
+  if (tip) hw *= Math.pow(clamp((y - y0) / 0.32, 0, 1), 0.75);
+  const yy = jag ? y + 0.035 * Math.sin(x * 70) : y;
+  return Math.max(Math.abs(x) - hw, Math.abs(z) - 0.022, Math.abs(yy - (y0 + y1) / 2) - (y1 - y0) / 2);
+};
+
+function makeField(t, broken) {
+  const a = 0.5 + 0.32 * Math.sin(t * 0.35), ca = Math.cos(a), sa = Math.sin(a);
+  const b = 0.35 + 0.8 * Math.sin(t * 0.45), cb = Math.cos(b), sb = Math.sin(b);
+  let mat = 0;
+  const anvil = (x, y, z) => {
+    const bx = x - 0.3, by = y + 0.55, bd = Math.sqrt(bx * bx + by * by + z * z) - 1.3;
+    if (bd > 0.3) return bd;
+    const px = x * ca - z * sa, pz = x * sa + z * ca;
+    let d = box(px, y + 0.92, pz, 0.5, 0.1, 0.32) - 0.025;                   // base
+    d = Math.min(d, box(px, y + 0.74, pz, 0.34, 0.09, 0.24) - 0.02);        // pé
+    d = Math.min(d, box(px, y + 0.52, pz, 0.2, 0.16, 0.18) - 0.02);         // cintura
+    d = Math.min(d, box(px, y + 0.28, pz, 0.6, 0.1, 0.27) - 0.025);         // mesa
+    d = Math.min(d, box(px + 0.74, y + 0.28, pz, 0.17, 0.1, 0.2) - 0.02);   // calcanhar
+    const h = clamp((px - 0.5) / 0.7, 0, 1), hy = 0.1 * (1 - h) + 0.03, hz = 0.27 * (1 - h) + 0.035; // bico (chifre)
+    d = Math.min(d, Math.max(Math.abs(y + 0.28) - hy, Math.abs(pz) - hz, px - 1.2) * 0.8);
+    return d;
+  };
+  const sword = (x, y, z) => {
+    const rad = Math.sqrt(x * x + z * z), bd = Math.max(rad - 0.42, Math.abs(y - 1.2) - 1.1);
+    if (bd > 0.25) return bd;
+    const xr = x * cb - z * sb, zr = x * sb + z * cb;
+    let d = blade(xr, y, zr, 0.25, broken ? 0.8 : 1.55, true, false);
+    if (broken) d = Math.min(d, blade(xr - 0.06, y - 0.03, zr, 1.0, 1.55, false, true));
+    d = Math.min(d, box(xr, y - 1.6, zr, 0.32, 0.035, 0.05) - 0.012);       // guarda
+    d = Math.min(d, capsule(xr, y - 1.86, zr, 0.19, 0.038));                // empunhadura
+    return Math.min(d, sphere(xr, y - 2.13, zr, 0.075));                    // pomo
+  };
+  const field = (x, y, z) => { const da = anvil(x, y, z), ds = sword(x, y, z); if (ds < da) { mat = 1; return ds; } mat = 0; return da; };
+  return { field, mat: () => mat };
+}
+
+const LX = -0.5, LY = 0.72, LZ = -0.48; // luz de cima, à esquerda, do lado da câmera
+const LL = Math.sqrt(LX * LX + LY * LY + LZ * LZ);
+
+/**
+ * Quadro ASCII `cols` x `rows` (linhas unidas por \n). `aspect` = altura/largura da célula do glifo (~1.9).
+ * opts: t (segundos), cx/cy (centro da cena, fração da tela), h (altura do mundo visível: menor = objeto maior), broken (espada quebrada), smoke (0..1).
+ */
+export function renderFrame(cols, rows, { t = 0, aspect = 1.9, cx = 0.5, cy = 0.5, h = 3.8, broken = false, smoke = 1 } = {}) {
+  const { field, mat } = makeField(t, broken);
+  const wpp = h / (rows * aspect), ro = [0, 1.5, -6.2];
+  const out = new Array(rows), lum = new Float32Array(cols * rows);
+  const ctrX = cx * cols, ctrY = cy * rows;
+  for (let j = 0; j < rows; j++) {
+    const wy = (ctrY - (j + 0.5)) * aspect * wpp + 0.55;
+    for (let i = 0; i < cols; i++) {
+      const wx = (i + 0.5 - ctrX) * wpp;
+      let dx = wx - ro[0], dy = wy - ro[1], dz = -ro[2]; const dl = Math.sqrt(dx * dx + dy * dy + dz * dz); dx /= dl; dy /= dl; dz /= dl;
+      let L = 0, hit = false, tt = 4.4;
+      if (Math.abs(wx) < 1.9 && wy > -1.4 && wy < 2.6) {
+        for (let s = 0; s < 44; s++) {
+          const d = field(ro[0] + dx * tt, ro[1] + dy * tt, ro[2] + dz * tt);
+          if (d < 0.004) { hit = true; break; }
+          tt += d * 0.8; if (tt > 8.4) break;
+        }
+      }
+      if (hit) {
+        const px = ro[0] + dx * tt, py = ro[1] + dy * tt, pz = ro[2] + dz * tt, m = mat(), e = 0.006;
+        let nx = field(px + e, py, pz) - field(px - e, py, pz), ny = field(px, py + e, pz) - field(px, py - e, pz), nz = field(px, py, pz + e) - field(px, py, pz - e);
+        const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+        const diff = Math.max(0, (nx * LX + ny * LY + nz * LZ) / LL);
+        const hx = LX / LL - dx, hy = LY / LL - dy, hz = LZ / LL - dz, hl = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1;
+        const sp = Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hl), m ? 28 : 12) * (m ? 0.95 : 0.4);
+        const rim = Math.pow(1 - Math.abs(nx * dx + ny * dy + nz * dz), 3) * 0.3;
+        L = clamp(0.2 + diff * (m ? 0.7 : 0.78) + sp + rim, 0, 1);
+      } else if (dy < -0.001) { // chão: um brilho de brasa embaixo da bigorna
+        const tp = (-1.02 - ro[1]) / dy, fx = ro[0] + dx * tp, fz = ro[2] + dz * tp;
+        if (tp > 0) L = 0.42 * Math.exp(-(fx * fx * 0.6 + fz * fz * 1.1)) * clamp(1 - Math.abs(fz) * 0.18, 0, 1);
+      }
+      if (!hit && smoke > 0) { // fumaça pontilhada, mais densa no meio e rarefeita nas bordas
+        const nxn = i / cols, nyn = j / rows, vx = nxn - 0.5, vy = nyn - 0.5, vig = clamp(1 - (vx * vx * 1.3 + vy * vy * 1.9) * 2.1, 0, 1);
+        const f = fbm(nxn * 5.2 + t * 0.04, nyn * 3.1 - t * 0.03, t * 0.05);
+        L = Math.max(L, clamp((f - 0.36) * 1.6, 0, 1) * 0.42 * vig * smoke);
+      }
+      lum[j * cols + i] = L;
+    }
+  }
+  // faíscas subindo da mesa da bigorna (mesma posição de mundo para qualquer tamanho)
+  const sparks = [];
+  for (let k = 0; k < 46; k++) {
+    const per = 1.3 + (k % 6) * 0.27, ph = ((t + k * 0.41) % per) / per, hh = hash(k + 1), h2 = hash(k + 71);
+    const wx = 0.15 + (hh - 0.35) * 0.9 + (h2 - 0.5) * ph * 1.5, wy = -0.12 + ph * (1.2 + h2 * 1.4);
+    sparks.push([Math.round(wx / wpp + ctrX - 0.5), Math.round(ctrY - (wy - 0.55) / (aspect * wpp) - 0.5), ph < 0.3 ? "*" : ph < 0.6 ? "+" : ph < 0.85 ? "." : "'"]);
+  }
+  for (let j = 0; j < rows; j++) {
+    let line = "";
+    for (let i = 0; i < cols; i++) {
+      let L = lum[j * cols + i];
+      if ((i % 9 === 0) && (j % 5 === 0)) L = Math.max(L, 0.13); // grade de pontos
+      const lv = L * (RAMP.length - 1), base = Math.floor(lv), idx = Math.min(RAMP.length - 1, base + (lv - base > BAYER[(j & 3) * 4 + (i & 3)] ? 1 : 0));
+      line += RAMP[idx];
+    }
+    out[j] = line;
+  }
+  for (const [i, j, ch] of sparks) if (i >= 0 && i < cols && j >= 0 && j < rows) out[j] = out[j].slice(0, i) + ch + out[j].slice(i + 1);
+  return out.join("\n");
+}
+
+/** Letras de bloco (5 linhas) para o título. */
+const GLYPHS = {
+  F: ["#####", "#    ", "#### ", "#    ", "#    "], O: [" ### ", "#   #", "#   #", "#   #", " ### "], R: ["#### ", "#   #", "#### ", "#  # ", "#   #"],
+  G: [" ####", "#    ", "# ###", "#   #", " ### "], E: ["#####", "#    ", "#### ", "#    ", "#####"],
+};
+export function banner(text = "FORGE") {
+  return [0, 1, 2, 3, 4].map((r) => [...text].map((c) => (GLYPHS[c] || GLYPHS.F)[r]).join("  ")).join("\n");
+}

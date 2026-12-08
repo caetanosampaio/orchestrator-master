@@ -13,6 +13,7 @@ import path from 'node:path';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { asyncRoute } from './async-route.js';
 import { authConfig } from './auth-config.js';
+import { ART_OK, ART_FAIL } from './callback-art.js';
 import { TOKEN_HEADER } from './session-token.js';
 
 export const AUTH_FILE = 'auth.json';
@@ -139,37 +140,7 @@ export function publicUser(u) {
 }
 
 // ---------- página do callback (texto fixo: nada da query é ecoado) ----------
-// Artes ASCII da página (a barra invertida vai como § e é trocada na hora; a CSP da página não permite imagens nem scripts, então tudo é texto e CSS).
-const ART_OK = [
-  '         /§',
-  '        /  §',
-  '        |  |',
-  '        |  |',
-  '        |  |',
-  '        |  |',
-  '   _____|  |_____',
-  "  '-----.  .-----'",
-  '        |  |',
-  '        |  |',
-  "        '--'",
-  '        (__)',
-  '',
-  '  .  *   .   *   .  ',
-].join('\n').split('§').join('\\');
-const ART_FAIL = [
-  '        /§',
-  '       /  §',
-  '       |  |',
-  '       | /§',
-  '       |/  §',
-  '                ',
-  '     .  *  .',
-  '      § | /',
-  '    ====+====',
-  '        |',
-  '        |',
-  '       (_)',
-].join('\n').split('§').join('\\');
+// A arte de fundo (ART_OK/ART_FAIL) é texto pré-renderizado: a CSP da página não permite imagens nem scripts.
 const BANNER = ['######   ####   #####    ####   ######', '#       #    #  #    #  #       #', '#####   #    #  #####   #  ###  #####', '#       #    #  #   #   #    #  #', '#        ####   #    #   ####   ######'].join('\n');
 
 function page(ok, text) {
@@ -179,20 +150,20 @@ function page(ok, text) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FORGE</title><style>
 *{box-sizing:border-box}html,body{height:100%}
 body{margin:0;display:grid;place-items:center;padding:24px 14px;background:#0b0b0c;color:#d8d4c8;font:14px/1.55 ui-monospace,"Geist Mono","Cascadia Mono",Consolas,"Courier New",monospace}
-main{position:relative;width:min(94vw,520px);padding:26px 26px 22px;text-align:center;background:#121214;border:1px solid #5a5851}
+main{position:relative;z-index:1;width:min(94vw,520px);padding:26px 26px 22px;text-align:center;background:rgba(14,14,16,.9);border:1px solid #5a5851}
 main::before,main::after{content:"+";position:absolute;color:#8d897f;line-height:1;background:#121214;padding:0 2px}
 main::before{top:-7px;left:-5px}main::after{bottom:-7px;right:-5px}
 pre{margin:0;font:inherit;white-space:pre}
 .banner{display:block;width:max-content;margin:0 auto;text-align:left;color:#efece3;font-size:11px;line-height:1.05}
-.art{display:block;width:max-content;margin:18px auto 6px;text-align:left;color:${ok ? '#9c988d' : '#a58a85'};font-size:13px;line-height:1.12}
-.spark{animation:tw 1.6s steps(2,end) infinite}
-@keyframes tw{50%{opacity:.35}}
+.bg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;white-space:pre;color:${ok ? '#cfcbbf' : '#b9a9a3'};opacity:.5;font-size:clamp(6px,1.15vw,15px);line-height:1.15;pointer-events:none}
+.spark{animation:tw 3.2s ease-in-out infinite}
+@keyframes tw{50%{opacity:.32}}
 h1{margin:10px 0 6px;color:#efece3;font-size:18px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 h1::before{content:"${mark} ";color:${ok ? '#9bb596' : '#cc7d72'}}
 p{margin:0 auto;max-width:400px;color:#8d897f;font-size:13px}
 .hint{margin-top:18px;padding-top:12px;border-top:1px dashed #5a5851;color:#d8d4c8;font-size:12.5px}
 @media (prefers-reduced-motion:reduce){.spark{animation:none}}
-</style></head><body><main><pre class="banner" aria-hidden="true">${BANNER}</pre><pre class="art spark" aria-hidden="true">${ok ? ART_OK : ART_FAIL}</pre><h1>${title}</h1><p>${text}</p><p class="hint">${hint}</p></main></body></html>`;
+</style></head><body><pre class="bg spark" aria-hidden="true">${ok ? ART_OK : ART_FAIL}</pre><main><pre class="banner" aria-hidden="true">${BANNER}</pre><h1>${title}</h1><p>${text}</p><p class="hint">${hint}</p></main></body></html>`;
 }
 const PAGE_TEXT = {
   ok: 'Seu login foi concluído com sucesso. Volte ao FORGE: ele já abriu para você.',
