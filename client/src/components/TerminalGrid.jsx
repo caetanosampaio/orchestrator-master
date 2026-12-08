@@ -397,7 +397,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
   const opening = useRef(false); // trava síncrona: dois cliques seguidos nunca abrem duas vezes (o estado `busy` só vale depois da renderização)
   const nextSquad = () => 1 + Math.max(0, ...sessions.filter((x) => x.view !== 'chat').map((x) => Number(/ S(\d+)\.\d+$/.exec(x.title)?.[1] ?? 0))); // a conversa leva o assunto no título: não conta
   /** Abre os terminais. `join` = chave de squad (session.squadId) de um squad ATIVO deste workspace: o terminal entra no worktree dele. Devolve false se não abriu nada por decisão/trava. */
-  const open = async (list, { squad = false, join = null, confirmMore = true, provider: useProvider = provider, providers: perSlot = null, models: perModel = null, efforts: perEffort = null, templateId = null, slotIndexes = null, view = null, permission = null, title = null, titleAuto = false, onSession = null, okNote = null } = {}) => {
+  const open = async (list, { squad = false, join = null, confirmMore = true, provider: useProvider = provider, providers: perSlot = null, models: perModel = null, efforts: perEffort = null, templateId = null, slotIndexes = null, accountId: forcedAccount = null, view = null, permission = null, title = null, titleAuto = false, onSession = null, okNote = null } = {}) => {
     if (opening.current) return false;
     if (!ws) { onOpenWorkspaces?.(); return false; }
     if (squad && confirmMore && liveMine > 0 && !window.confirm(`Já há ${liveMine} ${liveMine === 1 ? 'terminal ativo' : 'terminais ativos'} em ${where}. Abrir MAIS ${list.length} terminais de uma nova equipe?`)) return false;
@@ -410,7 +410,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
       // Worktree DESLIGADO = automático: o servidor dá worktree próprio a cada agente que edita assim que há mais de um no workspace (qualquer agente); LIGADO = worktree sempre, um squad compartilha UM.
       // time salvo/pronto: `templateId` + `slotIndex` da vaga (sempre os dois juntos) e o servidor aplica as skills e a instrução do time, conferindo papel e agente da vaga
       const slotOfTeam = (i) => (templateId && Number.isInteger(slotIndexes?.[i]) ? { templateId, slotIndex: slotIndexes[i] } : {});
-      const accOf = (i) => { const id = accountFor((perSlot && perSlot[i]) || useProvider); return id ? { accountId: id } : {}; };
+      const accOf = (i) => { const slotProv = (perSlot && perSlot[i]) || useProvider, id = forcedAccount && slotProv === useProvider ? forcedAccount : ws?.balanceAccounts?.includes(slotProv) ? null : accountFor(slotProv); /* divisão ligada: o servidor escolhe a conta */ return id ? { accountId: id } : {}; };
       const spawn = (r, i, ack, squadId) => api.post('/api/terminals', { role: r, provider: (perSlot && perSlot[i]) || useProvider, ...accOf(i), ...(perModel?.[i] ? { model: perModel[i] } : {}), ...(perEffort?.[i] ? { effort: perEffort[i] } : {}), ...slotOfTeam(i), isolate: isolate ? true : 'auto', ...(!isolate && editors > 1 ? { expectEditors: editors } : {}), ...(squadId ? { squadId } : {}), workspaceId: ws.id, topicId, ...(view ? { view } : {}), ...(permission ? { permission, ...(permission === 'bypass' ? { acknowledgeBypass: true } : {}) } : {}), ...(ack ? { acknowledgeProjectConfig: true } : {}), ...(n ? { title: `${byRole[r]?.label ?? r} S${n}.${i + 1}`, titleAuto: true } : title ? { title, ...(titleAuto ? { titleAuto: true } : {}) } : {}) }); // titleAuto: nome provisório, o servidor o troca pelo assunto da conversa
       // Worktree: um squad inteiro compartilha UM worktree. O 1º terminal o cria; os outros entram nele (esperam o 1º para saber o id). Terminal avulso continua com o seu.
       let rs;
@@ -435,7 +435,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
         onSession?.(ses);
       }
       const bad = rs.filter((r) => r.status === 'rejected');
-      const needAccount = bad.some((x) => x.reason?.code === 'account_required') ? ' Escolha a conta no rodapé (clique na conta e em "usar nos novos").' : bad.some((x) => ['no_account', 'account_disconnected'].includes(x.reason?.code)) ? ' Veja Configurações > Contas.' : '';
+      const needAccount = bad.some((x) => x.reason?.code === 'all_accounts_at_limit') ? '' : bad.some((x) => x.reason?.code === 'account_required') ? ' Escolha a conta no rodapé (clique na conta e em "usar nos novos").' : bad.some((x) => ['no_account', 'account_disconnected'].includes(x.reason?.code)) ? ' Veja Configurações > Contas.' : '';
       if (bad.length) notify(`${bad.length} de ${list.length} terminais não abriram: ${bad[0].reason?.message ?? 'erro'}${needAccount}`, 'error');
       else if (okNote && !said && rs.some((x) => x.status === 'fulfilled' && x.value?.session)) notify(okNote);
     } finally { opening.current = false; setBusy(false); loadTerminals(); loadAccounts?.(); } // o servidor lembra a última conta usada: relê para o seletor
@@ -507,7 +507,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
     if (!request || request.workspaceId !== ws?.id || !terminals || ran.current === request.at) return;
     ran.current = request.at; onRequestHandled?.();
     if (request.kind === 'team') openSquad(request.squad);
-    else open(Array(request.count ?? 1).fill(request.role ?? freeRole(providers, request.provider ?? provider)), { provider: request.provider ?? provider, models: request.model ? Array(request.count ?? 1).fill(request.model) : null, efforts: request.effort ? Array(request.count ?? 1).fill(request.effort) : null, permission: request.permission ?? null, view: request.view ?? null });
+    else open(Array(request.count ?? 1).fill(request.role ?? freeRole(providers, request.provider ?? provider)), { provider: request.provider ?? provider, models: request.model ? Array(request.count ?? 1).fill(request.model) : null, efforts: request.effort ? Array(request.count ?? 1).fill(request.effort) : null, permission: request.permission ?? null, view: request.view ?? null, accountId: request.accountId ?? null });
   }, [request, ws?.id, !!terminals]); // eslint-disable-line react-hooks/exhaustive-deps
   // terminal livre: sem função fixa (faz o que o usuário pedir e abre outros terminais)
   const solo = (id = provider) => open([freeRole(providers, id)], { squad: false, provider: id, view: 'terminal' });

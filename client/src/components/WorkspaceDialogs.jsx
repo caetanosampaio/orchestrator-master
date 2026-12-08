@@ -5,6 +5,8 @@ import { usePrefs } from '../hooks.js';
 import { useSquads } from '../use-squads.js';
 import { slotOptions } from '../squads.js';
 import { aiShortName } from '../provider-catalog.js';
+import { accountsOf, pickAccount } from '../accounts-view.js';
+import { useChosenAccounts } from '../account-choice.js';
 import { defaultAi, dialogRoles, freeRole, modeOf, permById, permsOf, permsOfWorkspace, withoutPerm } from '../workspace-menu.js';
 import Dialog from './Dialog.jsx';
 import { AiIcon } from './ProviderLogo.jsx';
@@ -37,20 +39,24 @@ function Ack({ value, onChange }) {
 
 /** Terminal novo com todas as escolhas: IA, função, modelo, esforço, permissões e quantidade. Só monta o pedido; quem abre é o Cockpit (onRun). */
 export function NewTerminalDialog({ ws, onClose, onRun }) {
-  const { terminals, maestro } = useStore(), [prefs] = usePrefs(), sq = useSquads();
+  const { terminals, maestro, accounts, lastAccount } = useStore(), [prefs] = usePrefs(), sq = useSquads(), chosen = useChosenAccounts();
   const providers = terminals?.providers ?? [], ais = providers.filter((p) => p.available);
-  const [ai, setAi] = useState(() => defaultAi(ws, providers, prefs.provider));
+  const [ai, setAi] = useState(() => defaultAi(ws, providers, prefs.provider)), [acct, setAcct] = useState('');
   const prov = providers.find((p) => p.id === ai), perms = permsOf(prov);
   const [view, setView] = useState('terminal'), [role, setRole] = useState(() => freeRole(providers, defaultAi(ws, providers, prefs.provider))), [model, setModel] = useState(''), [effort, setEffort] = useState(''), [perm, setPerm] = useState(''), [n, setN] = useState(1), [ack, setAck] = useState(false);
   const inherited = permById(perms.some((p) => p.id === ws.permission) ? ws.permission : 'default');
   const cur = perm && perms.some((p) => p.id === perm) ? perm : inherited.id; // a IA escolhida pode não ter o modo que estava marcado
   const opts = slotOptions(sq.options, ai), readOnly = role === 'planner';
   const room = Math.max(0, (terminals?.maxSessions ?? 8) - (terminals?.sessions ?? []).filter((s) => s.status === 'running').length);
-  const needsAck = !readOnly && cur === 'bypass', pick = (id) => { setAi(id); setModel(''); setEffort(''); setAck(false); setRole((r) => (r === 'assistant' && freeRole(providers, id) !== 'assistant' ? 'builder' : r)); }; // a IA sem o Maestro não tem o papel Livre
+  const needsAck = !readOnly && cur === 'bypass', pick = (id) => { setAi(id); setAcct(''); setModel(''); setEffort(''); setAck(false); setRole((r) => (r === 'assistant' && freeRole(providers, id) !== 'assistant' ? 'builder' : r)); }; // a IA sem o Maestro não tem o papel Livre
+  // Conta deste(s) terminal(is): só aparece com MAIS de uma conta da IA; a pré-selecionada é a marcada no rodapé ou a última usada
+  // Com a divisão ligada neste workspace para esta IA, o padrão é "Dividir automaticamente" (sem conta: o servidor reparte); escolher uma conta específica sempre vale.
+  const accs = accountsOf(accounts, ai), split = ws.balanceAccounts?.includes(ai) === true && accs.length > 1;
+  const accId = acct === 'auto' && split ? '' : accs.some((a) => a.id === acct) ? acct : split ? '' : (pickAccount({ accounts, provider: ai, chosen: chosen[ai], lastUsed: lastAccount }) ?? '');
   const asChat = view === 'chat' && prov?.capabilities?.chat === true && !readOnly;
   const submit = (e) => {
     e.preventDefault(); if (room <= 0 || (needsAck && !ack)) return;
-    onClose(); onRun(ws, { kind: 'terminal', provider: ai, role: role === 'assistant' ? freeRole(providers, ai) : role, model: model || null, effort: effort || null, permission: readOnly ? null : cur, view: asChat ? 'chat' : 'terminal', count: Math.min(n, room) });
+    onClose(); onRun(ws, { kind: 'terminal', provider: ai, role: role === 'assistant' ? freeRole(providers, ai) : role, model: model || null, effort: effort || null, permission: readOnly ? null : cur, view: asChat ? 'chat' : 'terminal', count: Math.min(n, room), ...(accs.length > 1 && accId ? { accountId: accId } : {}) });
   };
   return (
     <Dialog title="Novo terminal" onClose={onClose} id="wd-new">
@@ -62,13 +68,14 @@ export function NewTerminalDialog({ ws, onClose, onRun }) {
           <label>Função<select value={role} onChange={(e) => setRole(e.target.value)}>{dialogRoles(terminals?.roles, prov).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
           {opts?.models?.length > 0 && <label>Modelo<select value={model} onChange={(e) => setModel(e.target.value)}><option value="">Padrão</option>{opts.models.map((m) => <option key={m.id} value={m.id}>{m.label ?? m.id}</option>)}</select></label>}
           {opts?.efforts?.length > 0 && <label>Esforço<select value={effort} onChange={(e) => setEffort(e.target.value)}><option value="">Padrão</option>{opts.efforts.map((m) => <option key={m.id} value={m.id}>{m.label ?? m.id}</option>)}</select></label>}
+          {accs.length > 1 && <label>Conta<select value={split && !accId ? 'auto' : accId} onChange={(e) => setAcct(e.target.value)}>{split ? <option value="auto">Dividir automaticamente</option> : !accId && <option value="">Escolher conta…</option>}{accs.map((a) => <option key={a.id} value={a.id}>{a.label}{a.plan ? ` · ${a.plan}` : ''}</option>)}</select></label>}
           <label>Quantidade<input type="number" min={1} max={Math.max(1, room)} value={n} onChange={(e) => setN(Math.max(1, Math.min(Math.max(1, room), Math.trunc(Number(e.target.value)) || 1)))} /></label>
         </div>
         {readOnly ? <p className="wd-note">Esta função é sempre somente leitura, sem acesso total.</p>
           : <Pick legend="Permissões" value={cur} onChange={(v) => { setPerm(v); setAck(false); }} options={permOptions(perms, { bypassAvailable: terminals?.bypassAvailable, current: null })} note={prov?.permissionsNote ?? null} />}
         {maestro?.autonomous === true && !readOnly && <p className="wd-note" role="status">O Maestro autônomo está ligado: enquanto estiver, todo terminal abre com acesso total, seja qual for o modo escolhido.</p>}
         {needsAck && <Ack value={ack} onChange={setAck} />}
-        <div className="wd-acts">{room <= 0 && <span className="wd-err">Limite de terminais atingido.</span>}<Btn type="button" kind="quiet" onClick={onClose}>Cancelar</Btn><Btn type="submit" kind="primary" disabled={room <= 0 || ais.length === 0 || (needsAck && !ack)}>{n > 1 ? `Abrir ${Math.min(n, room)} terminais` : 'Abrir terminal'}</Btn></div>
+        <div className="wd-acts">{room <= 0 && <span className="wd-err">Limite de terminais atingido.</span>}<Btn type="button" kind="quiet" onClick={onClose}>Cancelar</Btn><Btn type="submit" kind="primary" disabled={room <= 0 || ais.length === 0 || (needsAck && !ack) || (accs.length > 1 && !accId && !split)}>{n > 1 ? `Abrir ${Math.min(n, room)} terminais` : 'Abrir terminal'}</Btn></div>
       </form>
     </Dialog>
   );

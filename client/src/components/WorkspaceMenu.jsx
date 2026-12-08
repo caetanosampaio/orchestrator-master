@@ -3,12 +3,13 @@ import { useStore } from '../store.jsx';
 import { usePrefs } from '../hooks.js';
 import { useSquads } from '../use-squads.js';
 import { aiShortName } from '../provider-catalog.js';
+import { accountsOf } from '../accounts-view.js';
 import { defaultAi, modeOf, menuTeams, nextIndex, permById, permsOfWorkspace, placeMenu, withoutPerm } from '../workspace-menu.js';
 import { shortPath } from '../forge-shell.js';
 import ProviderLogo, { AiIcon } from './ProviderLogo.jsx';
 import { Icon } from './ui.jsx';
 
-const TITLES = { add: 'Adicionar terminal', teams: 'Abrir um time', perms: 'Permissões da IA', ai: 'IA padrão', close: 'Encerrar terminais', term: 'Terminal' };
+const TITLES = { add: 'Adicionar terminal', teams: 'Abrir um time', perms: 'Permissões da IA', ai: 'IA padrão', balance: 'Dividir entre contas', close: 'Encerrar terminais', term: 'Terminal' };
 /** "a conversa" ou "o terminal": o chat e o terminal são a mesma sessão, só muda como ela aparece. */
 const kindOf = (s) => (s?.view === 'chat' ? 'conversa' : 'terminal');
 
@@ -33,7 +34,7 @@ function Item({ icon, label, hint, text, tag, sub, checked, danger, disabled, on
  * Aqui nada abre terminal nem grava sozinho: `onRun` pede ao Cockpit, `onPatch` grava os ajustes e `onDialog` abre a janela certa (opções, edição, exclusão, acesso total).
  */
 export default function WorkspaceMenu({ menu, onClose, onRun, onPatch, onView, onDialog, onOpen, onSessions, onTeams }) {
-  const { workspaces, terminals, maestro, notify } = useStore();
+  const { workspaces, terminals, maestro, notify, accounts } = useStore();
   const [prefs] = usePrefs(), sq = useSquads();
   const ws = workspaces.find((w) => w.id === menu.wsId);
   const [panel, setPanel] = useState(menu.panel ?? 'root'), from = useRef(null);
@@ -82,6 +83,9 @@ export default function WorkspaceMenu({ menu, onClose, onRun, onPatch, onView, o
   };
   const copy = async () => { try { await navigator.clipboard.writeText(ws.path); notify('Caminho da pasta copiado.'); } catch { notify('Não foi possível copiar o caminho.', 'error'); } };
   const pickPerm = (p) => { if (p.id === 'bypass' && ws.permission !== 'bypass') onDialog({ type: 'bypass', wsId: ws.id }); else onPatch(ws, { permission: p.id }); };
+  // Dividir entre contas: só para a IA instalada que tem MAIS de uma conta; o servidor distribui os terminais novos sem conta pedida (account-balance.js)
+  const multi = ais.filter((p) => accountsOf(accounts, p.id).length > 1), balanced = Array.isArray(ws.balanceAccounts) ? ws.balanceAccounts : [];
+  const toggleBalance = (id) => onPatch(ws, { balanceAccounts: balanced.includes(id) ? balanced.filter((x) => x !== id) : [...balanced, id] });
   const full = room <= 0, chatAi = ais.find((p) => p.id === ai && p.capabilities?.chat === true)?.id ?? ais.find((p) => p.capabilities?.chat === true)?.id;
 
   const team = (t) => (
@@ -105,6 +109,7 @@ export default function WorkspaceMenu({ menu, onClose, onRun, onPatch, onView, o
           {[['chat', 'Chat'], ['terminal', 'Terminal']].map(([id, label]) => <Item key={id} icon={<Icon name={id} size={14} />} label={label} checked={modeOf(ws, prefs.view) === id} onClick={then(() => { if (ws.view !== id) onView(ws, id); })} />)}
         </div>
         <Item data="perms" icon={<Icon name="gate" size={14} />} label="Permissões da IA" hint={perm.label} sub onClick={() => go('perms')} />
+        {multi.length > 0 && <Item data="balance" icon={<Icon name="refresh" size={14} />} label="Dividir entre contas" hint={multi.some((p) => balanced.includes(p.id)) ? 'ligado' : 'desligado'} sub onClick={() => go('balance')} />}
         <Item data="ai" icon={<AiIcon id={ai} size={14} />} label="IA padrão" hint={aiShortName(ai, providers.find((p) => p.id === ai)?.label)} sub onClick={() => go('ai')} />
         <i className="wm-sep" role="separator" />
         <Item icon={<Icon name="folderOpen" size={14} />} label="Abrir" onClick={then(() => onOpen(ws))} />
@@ -154,6 +159,11 @@ export default function WorkspaceMenu({ menu, onClose, onRun, onPatch, onView, o
         <Item icon={<Icon name={one.status === 'running' ? 'stop' : 'trash'} size={14} />} label={`${one.status === 'running' ? 'Encerrar' : 'Remover'} ${kindOf(one) === 'conversa' ? 'esta conversa' : 'este terminal'}`} text={one.status === 'running' ? 'Os outros terminais continuam abertos' : 'Já parou: sai da lista'} danger onClick={then(() => onDialog({ type: 'close', wsId: ws.id, sessionId: one.id }))} />
         <i className="wm-sep" role="separator" />
         <Item data="ws" icon={<Icon name="more" size={14} />} label={`Opções de ${name}`} onClick={() => setPanel('root')} />
+      </>}
+
+      {panel === 'balance' && <>
+        <p className="wm-note">Os próximos terminais desta IA se dividem entre as contas (sem sobrecarregar nenhuma). A conta escolhida na hora de abrir sempre vale.</p>
+        {multi.map((p) => <Item key={p.id} icon={<AiIcon id={p.id} size={14} />} label={aiShortName(p.id, p.label)} checked={balanced.includes(p.id)} text={`${accountsOf(accounts, p.id).length} contas`} onClick={then(() => toggleBalance(p.id))} />)}
       </>}
 
       {panel === 'ai' && ais.map((p) => <Item key={p.id} icon={<AiIcon id={p.id} size={14} />} label={aiShortName(p.id, p.label)} checked={p.id === ai} text={modeOf(ws, prefs.view) === 'chat' && p.capabilities?.chat !== true ? 'Ainda sem chat: abre como terminal' : undefined} onClick={then(() => onPatch(ws, { provider: p.id }))} />)}

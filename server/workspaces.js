@@ -77,7 +77,7 @@ export function workspaceRemovalBlocker(db, workspaceId, terminals = null) {
  * Ligar o acesso total pede confirmação explícita, só funciona com token de sessão (app) e fica na trilha de atividade, assim como desligar.
  */
 export function setupWorkspaceSettings(app, { db, isProvider, allowBypass = () => false }) {
-  const KEYS = ['view', 'permission', 'provider', 'acknowledgeBypass'];
+  const KEYS = ['view', 'permission', 'provider', 'acknowledgeBypass', 'balanceAccounts'];
   app.post('/api/workspaces/:id/settings', (req, res) => {
     const bad = (m, code = 400, c) => res.status(code).json({ error: m, ...(c ? { code: c } : {}) });
     const ws = db.workspaces.find((w) => w.id === req.params.id); if (!ws) return bad('Workspace não encontrado.', 404);
@@ -86,10 +86,13 @@ export function setupWorkspaceSettings(app, { db, isProvider, allowBypass = () =
     if (b.view !== undefined && b.view !== null && !['chat', 'terminal'].includes(b.view)) return bad('view deve ser "chat" ou "terminal".');
     if (b.permission !== undefined && b.permission !== null && !isPermission(b.permission)) return bad(`permission deve ser um destes: ${PERMISSIONS.join(', ')}.`);
     if (b.provider !== undefined && b.provider !== null && !(typeof b.provider === 'string' && isProvider(b.provider))) return bad('IA desconhecida.');
+    // balanceAccounts: ids das IAs em que os próximos terminais se dividem entre as contas (lista sem repetição, só IAs conhecidas); null ou lista vazia desliga
+    if (b.balanceAccounts !== undefined && b.balanceAccounts !== null && !(Array.isArray(b.balanceAccounts) && b.balanceAccounts.length <= 16 && b.balanceAccounts.every((p) => typeof p === 'string' && isProvider(p)))) return bad('balanceAccounts deve ser uma lista de IAs conhecidas.');
     const turningOn = b.permission === 'bypass' && ws.permission !== 'bypass';
     if (turningOn && !allowBypass()) return bad(BYPASS_NEEDS_APP, 403, 'bypass_unavailable');
     if (turningOn && b.acknowledgeBypass !== true) return bad(BYPASS_NEEDS_ACK, 409, 'bypass_ack');
     const wasOn = ws.permission === 'bypass', prev = { ...ws };
+    if (b.balanceAccounts !== undefined) { const list = b.balanceAccounts === null ? [] : [...new Set(b.balanceAccounts)]; if (list.length) ws.balanceAccounts = list; else delete ws.balanceAccounts; }
     for (const [k, off] of [['view', null], ['permission', 'default'], ['provider', null]]) { if (b[k] === undefined) continue; if (b[k] === null || b[k] === off) delete ws[k]; else ws[k] = b[k]; }
     try { store.saveOrThrow(); } catch { for (const k of Object.keys(ws)) delete ws[k]; Object.assign(ws, prev); return bad('Não foi possível gravar os ajustes: o banco não pôde ser gravado; nada foi alterado.', 500); }
     if (turningOn) store.log('workspace', `Acesso total LIGADO como padrão dos terminais de ${ws.displayName || ws.name} (escolha do usuário)`, { workspaceId: ws.id });

@@ -142,3 +142,26 @@ test('safeLoginUrl: subdomínios legítimos de claude.ai/claude.com passam; nome
   for (const u of ['https://platform.claude.com/oauth/authorize', 'https://login.claude.ai/x', 'https://claude.com/cai/oauth']) assert.notEqual(v.safeLoginUrl(u), null, u);
   for (const u of ['https://evilclaude.com/x', 'https://claude.com.evil.io/x', 'https://notclaude.ai/x', 'https://claude.ai.evil.com/x', 'https://xclaude.com/x']) assert.equal(v.safeLoginUrl(u), null, u);
 });
+
+test('conta por terminal no menu do workspace: o diálogo "Novo terminal" só mostra a conta com mais de uma, pré-seleciona a marcada/última e leva o accountId até o servidor', async () => {
+  const { readFileSync } = await import('node:fs');
+  const dlg = readFileSync(new URL('../../client/src/components/WorkspaceDialogs.jsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const grid = readFileSync(new URL('../../client/src/components/TerminalGrid.jsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(dlg, /accs\.length > 1 && <label>Conta<select/, 'o seletor só existe com várias contas');
+  assert.match(dlg, /pickAccount\(\{ accounts, provider: ai, chosen: chosen\[ai\], lastUsed: lastAccount \}\)/, 'pré-seleção = marcada no rodapé, senão a última usada');
+  assert.match(dlg, /\.\.\.\(accs\.length > 1 && accId \? \{ accountId: accId \} : \{\}\)/, 'o pedido leva a conta escolhida');
+  assert.match(dlg, /\(accs\.length > 1 && !accId && !split\)/, 'sem conta escolhida não abre (exceto dividindo automaticamente)');
+  assert.match(dlg, /<option value="auto">Dividir automaticamente<\/option>/, 'com a divisão ligada o padrão é dividir');
+  assert.match(grid, /accountId: request\.accountId \?\? null/, 'o pedido do menu passa a conta ao open');
+  assert.match(grid, /forcedAccount && slotProv === useProvider \? forcedAccount : /, 'a conta forçada vale só para a IA dela e tem prioridade');
+});
+
+test('dividir entre contas na interface: o menu do workspace só oferece para IA com várias contas, grava balanceAccounts e o cliente deixa o servidor escolher a conta', async () => {
+  const { readFileSync } = await import('node:fs');
+  const rd = (p) => readFileSync(new URL(`../../client/src/${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const menu = rd('components/WorkspaceMenu.jsx'), grid = rd('components/TerminalGrid.jsx');
+  assert.match(menu, /multi = ais\.filter\(\(p\) => accountsOf\(accounts, p\.id\)\.length > 1\)/, 'só com mais de uma conta');
+  assert.match(menu, /onPatch\(ws, \{ balanceAccounts: balanced\.includes\(id\)/, 'liga e desliga por IA no workspace');
+  assert.match(menu, /\{multi\.length > 0 && <Item data="balance"/, 'sem IA com várias contas, o item nem aparece');
+  assert.match(grid, /ws\?\.balanceAccounts\?\.includes\(slotProv\) \? null : accountFor\(slotProv\)/, 'divisão ligada: o cliente não manda a "última usada"');
+});

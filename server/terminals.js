@@ -27,6 +27,7 @@ import os from 'node:os';
 const plannerBlock = (prov) => (prov.capabilities?.readOnly === false ? `${prov.label} não garante somente leitura: o planejador não pode usar esta IA.` : prov.capabilities?.planner === false ? `${prov.label} ainda não abre o planejador de missão: use o Claude Code ou o Codex CLI.` : null);
 import { resolveLegacyAccountId } from './account-compat.js';
 import { transplantTranscript, machineClaudeDir } from './account-transplant.js';
+import { pickBalanced } from './account-balance.js';
 import { cleanLine } from './harness.js';
 import { restrictDir } from './maestro.js';
 import { shellPtyArgs, cmdSafe } from './win-cmdline.js';
@@ -84,7 +85,7 @@ export const MAX_TEAM_INSTRUCTION = 1500;
  * `ptyLib`, `resolveCommand(s)`, `track` e `worktrees` só são injetados nos testes/boot; o padrão é o node-pty real e a CLI do provedor no PATH. `provider` é o PADRÃO (panes e registros sem o campo).
  * `findTemplate(id)`: o time (salvo ou pronto) com esse id, ou null (o boot liga team-templates.js findTeam). Sem ele, nenhum `templateId` é aceito.
  */
-export function createTerminalManager({ db, ptyLib = null, provider = getProvider(), loadouts = null, agentStatus = null, resolveCommand = provider.resolve, resolveCommands = {}, trustFolders = null, autoFullAccess = null, allowBypass = () => false, chat = null, track = null, worktrees = null, maxSessions = MAX_SESSIONS, now = store.now, uid = store.uid, killTree = killTreeSync, waitFor = waitGone, usage = null, defaults = null, newSessionId = randomUUID, mcp = null, inspectConfig = inspectProjectConfig, persist = null, isChildAlive = null, transcriptExists = null, pidIsAlive = pidAlive, maxRecords = MAX_RECORDS, sweepMs = SWEEP_MS, setTimer = setInterval, clearTimer = clearInterval, onEnd = null, accounts = null, statusLine = null, findTemplate = null, paneFilesDir = null, lockDir = restrictDir, hookNode = process.execPath, homeDir = os.homedir() } = {}) {
+export function createTerminalManager({ db, ptyLib = null, provider = getProvider(), loadouts = null, agentStatus = null, resolveCommand = provider.resolve, resolveCommands = {}, trustFolders = null, autoFullAccess = null, allowBypass = () => false, chat = null, track = null, worktrees = null, maxSessions = MAX_SESSIONS, now = store.now, uid = store.uid, killTree = killTreeSync, waitFor = waitGone, usage = null, defaults = null, newSessionId = randomUUID, mcp = null, inspectConfig = inspectProjectConfig, persist = null, isChildAlive = null, transcriptExists = null, pidIsAlive = pidAlive, maxRecords = MAX_RECORDS, sweepMs = SWEEP_MS, setTimer = setInterval, clearTimer = clearInterval, onEnd = null, accounts = null, limitsView = null, statusLine = null, findTemplate = null, paneFilesDir = null, lockDir = restrictDir, hookNode = process.execPath, homeDir = os.homedir() } = {}) {
   // Provedor de cada pane: o padrão do gerenciador ou o registrado no pane/registro (id desconhecido cai no padrão: nunca lança numa leitura).
   const provOf = (id) => (id === undefined || id === null || id === provider.id ? provider : isProvider(id) ? getProvider(id) : provider);
   const cmdOf = (p) => (p === provider ? resolveCommand() : (resolveCommands[p.id] ?? p.resolve)());
@@ -321,8 +322,9 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
         opts = { ...opts, isolate: iso, isolateAuto: iso };
       }
       return await createReserved(opts, { flowWorktreeId: fwId, hold });
-    } finally { if (hold.title) pendingTitles.delete(hold.title); creating--; if (wtGiven) wtClaims.delete(fwId); if (held) { const n = (editorsHeld.get(held) ?? 1) - 1; if (n > 0) editorsHeld.set(held, n); else editorsHeld.delete(held); } }
+    } finally { if (hold.title) pendingTitles.delete(hold.title); if (hold.balanced) { const n = (balReserved.get(hold.balanced) ?? 1) - 1; if (n > 0) balReserved.set(hold.balanced, n); else balReserved.delete(hold.balanced); } creating--; if (wtGiven) wtClaims.delete(fwId); if (held) { const n = (editorsHeld.get(held) ?? 1) - 1; if (n > 0) editorsHeld.set(held, n); else editorsHeld.delete(held); } }
   }
+  const balReserved = new Map(); // conta -> terminais sendo abertos AGORA pela divisão entre contas (entram na contagem até a criação terminar)
   const editorsHeld = new Map(); // workspaceId -> criações em curso de panes que editam
   const wtClaims = new Set(); // worktrees de missão com criação de terminal em curso (create com worktreeId)
   /**
@@ -382,6 +384,17 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
       if (!accountSpecOf(prov.id)) { // provider sem bloco `account` não oferece contas
         if (accountId !== undefined && accountId !== null) return fail(400, `${prov.label} não usa contas do FORGE.`, { code: 'account_provider_mismatch' });
       } else {
+        // Dividir entre contas (ligado pelo usuário no workspace, por IA): sem conta pedida, escolhe a de menos terminais em andamento; conta pedida sempre vale. Sem divisão ou sem 2 contas utilizáveis: o caminho de sempre.
+        if ((accountId === undefined || accountId === null) && hold) {
+          const wsB = (db.workspaces ?? []).find((w) => w.id === (workspaceId !== undefined && workspaceId !== null ? workspaceId : db.settings?.activeWorkspaceId));
+          if (Array.isArray(wsB?.balanceAccounts) && wsB.balanceAccounts.includes(prov.id)) {
+            const usable = accounts.list().filter((a) => a.provider === prov.id && accounts.resolveFor(prov.id, a.id)?.ok === true);
+            let lim = null; try { lim = limitsView ? limitsView() : null; } catch { lim = null; }
+            const pick = pickBalanced({ provider: prov.id, candidates: usable, running: live(), reserved: balReserved, limits: lim, nowMs: Date.parse(now()) || Date.now() });
+            if (pick) { accountId = pick; hold.balanced = pick; balReserved.set(pick, (balReserved.get(pick) ?? 0) + 1); try { store.log('terminal', `Conta escolhida pela divisão entre contas (${prov.id}): ${pick}`, { workspaceId: wsB.id }); } catch { /* o log é informativo */ } }
+            else if (usable.length > 1) return fail(409, `Todas as contas do ${prov.label} estão no limite agora: espere a janela reiniciar, ou desligue a divisão no menu do workspace e escolha uma conta.`, { code: 'all_accounts_at_limit' });
+          }
+        }
         const r = accounts.resolveFor(prov.id, accountId);
         if (!r?.ok) return fail(r?.status ?? 409, r?.error ?? 'Conta indisponível.', { code: r?.code ?? 'no_account' });
         account = r.account.id;

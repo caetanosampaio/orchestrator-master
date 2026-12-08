@@ -99,3 +99,13 @@ test('acesso total no workspace: confirmação, só no app, e fica na trilha ao 
 test('falha ao gravar desfaz os ajustes e responde 500', async () => {
   const a = await api(); try { await a.post({ permission: 'edits' }); const before = JSON.stringify(a.ws), tmp = path.join(process.env.ORCH_DATA_DIR, 'db.json.tmp'); fs.mkdirSync(tmp); try { const r = await a.post({ permission: 'auto', view: 'chat' }); assert.equal(r.status, 500); assert.equal(JSON.stringify(a.ws), before); } finally { fs.rmSync(tmp, { recursive: true, force: true }); } } finally { await a.close(); }
 });
+
+test('ajustes do workspace: balanceAccounts (dividir entre contas) é lista de IAs conhecidas, sem repetição; null ou vazia desliga; inválida não muda nada', async () => {
+  const a = await api(); try {
+    let r = await a.post({ balanceAccounts: ['claude', 'codex', 'claude'] }); assert.equal(r.status, 200); assert.deepEqual(r.body.balanceAccounts, ['claude', 'codex']);
+    for (const bad of ['claude', [7], ['inexistente'], [{}], Array(17).fill('claude'), {}]) { r = await a.post({ balanceAccounts: bad }); assert.equal(r.status, 400, JSON.stringify(bad)); assert.deepEqual(a.ws.balanceAccounts, ['claude', 'codex'], 'recusada: nada muda'); }
+    r = await a.post({ view: 'chat' }); assert.deepEqual(r.body.balanceAccounts, ['claude', 'codex'], 'outro ajuste não mexe nela');
+    r = await a.post({ balanceAccounts: [] }); assert.equal(Object.hasOwn(r.body, 'balanceAccounts'), false);
+    await a.post({ balanceAccounts: ['claude'] }); r = await a.post({ balanceAccounts: null }); assert.equal(Object.hasOwn(r.body, 'balanceAccounts'), false);
+  } finally { await a.close(); }
+});
