@@ -882,3 +882,14 @@ test('reinício (revisão): IA sem sinal de estado — a tarefa interrompida NUN
   b.lastOutputAt = NEWER; w.tick(60_000); w.watchers.shift()?.(); w.tick(60_000); w.watchers.shift()?.();
   assert.equal(w.m.taskState(id).status, 'delivered', 'sem trabalho observado depois do reinício nada é concluído');
 });
+
+test('comunicação enxuta: todo papel leva a regra (relatório só no report_done, Maestro pontual), também com a delegação própria; a linha da tarefa repete a regra para qualquer terminal', async () => {
+  const T = await import('../terminals.js');
+  for (const [k, r] of Object.entries(T.ROLES)) { assert.match(r.prompt, /Comunicacao enxuta/, k); assert.doesNotMatch(r.prompt, /[&|<>^%"`]/, `${k}: sem caracteres de shell`); }
+  assert.match(T.ROLES.builder.prompt, /SO no report_done/); assert.match(T.ROLES.reviewer.prompt, /no maximo uma frase/); assert.match(T.ROLES.assistant.prompt, /SO no report_done/, 'o terminal Livre que recebe tarefa também');
+  for (const k of ['builder', 'reviewer', 'scout', 'assistant']) assert.match(T.ROLES[k].prompt, /USUARIO escrever diretamente neste terminal, responda e relate a ele normalmente/, k + ': a regra enxuta só vale para tarefa do maestro');
+  assert.doesNotMatch(T.ROLES.planner.prompt, /report_done/, 'o planejador não recebe tarefas');
+  assert.match(T.ROLES.maestro.prompt, /preciso e pontual/); assert.doesNotMatch(T.ROLES.maestro.prompt, /SO no report_done/);
+  const src = fs.readFileSync(new URL('../maestro.js', import.meta.url), 'utf8');
+  assert.match(src, /não o repita no terminal nem escreva outro para o usuário/, 'a própria tarefa traz a regra, mesmo para terminal livre ou que virou construtor');
+});

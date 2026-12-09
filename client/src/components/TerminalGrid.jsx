@@ -231,7 +231,7 @@ export function TerminalPane({ session, role, state, waiting, maximized, fontSiz
         <span className={`fx-pstate st-${shown}`} role="status" aria-label={label}><StatusGlyph state={shown} size={13} /></span>
         <ProviderLogo id={session.provider || 'claude'} size={13} title={session.providerLabel || 'Claude Code'} />
         <b className="fx-ptitle">{nm.name}</b>
-        {nm.role && !(isLead && nm.role === 'Maestro') && <span className="fx-chip">{nm.role}</span>}
+        {nm.role && !isLead && <span className="fx-chip">{nm.role}</span>}{/* quem age como Maestro mostra só a tag Maestro: um terminal Livre que vira Maestro não fica com as duas */}
         {isLead && <span className="fx-chip fx-lead" title="Este terminal é o Maestro: ele distribui tarefas aos outros">Maestro</span>}
         <button type="button" className="fx-chip fx-tid" title={`ID do terminal: ${id}
 Clique para copiar`} aria-label={`Copiar o ID do terminal ${sid}`} onClick={() => navigator.clipboard?.writeText(id).then(() => notify(`ID ${id} copiado.`), () => notify('Não foi possível copiar o ID.', 'error'))}>{sid}</button>

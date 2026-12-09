@@ -432,7 +432,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     // `running` velho com uma pergunta ao usuário parada na tela (a notificação de permissão não chegou): o Enter responderia a ela
     if (target.agent?.state === 'running' && screenAsking(task.to)) return { ok: false, transient: true, error: 'O terminal de destino parece esperar uma resposta sua (permissão ou pergunta); responda a ela primeiro.' };
     const joined = task.join ? '(Você entrou no time deste workspace a pedido do usuário: faça só o que a tarefa pede e não envie tarefas nem abra terminais enquanto estiver no time.) ' : '';
-    const line = `[Tarefa ${task.id} do maestro] ${joined}${task.text}${task.hint ?? ''} (Ao terminar, chame a ferramenta report_done com task_id ${task.id} e um resumo curto com: o que foi feito, arquivos alterados e pendências.)`;
+    const line = `[Tarefa ${task.id} do maestro] ${joined}${task.text}${task.hint ?? ''} (Ao terminar, chame a ferramenta report_done com task_id ${task.id} e um resumo curto com: o que foi feito, arquivos alterados e pendências. Esse resumo é o seu relatório: não o repita no terminal nem escreva outro para o usuário; depois do report_done responda no máximo uma frase.)`;
     const w = typeLine(task.to, target, line); if (!w.ok) { task.status = 'failed'; task.decidedAt = now(); task.note = w.error; return { ok: false, error: w.error }; }
     task.status = 'delivered'; task.decidedAt = now(); task.decidedBy = by; task.note = null; task.sawRunning = false;
     watch();

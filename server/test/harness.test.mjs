@@ -141,7 +141,7 @@ test('o que a tabela FAZ nos terminais: Maestro novo abre com o modelo/esforço 
   for (const role of ['builder', 'reviewer', 'scout', 'x']) assert.deepEqual(H.terminalDefaults(d, role, 'claude'), {});
   assert.deepEqual(H.terminalDefaults({}, 'maestro', 'claude'), { model: 'opus', effort: 'high' });
   const src = fs.readFileSync(new URL('../terminals.js', import.meta.url), 'utf8');
-  assert.match(src, /if \(model === null && d\.model\) model = d\.model/); assert.match(src, /extraPrompt \? `\$\{\(ownDelegation \? ROLES_BASE : ROLES\)\[role\]\.prompt\} Instrucao/, 'a instrução entra no prompt só na criação');
+  assert.match(src, /if \(model === null && d\.model\) model = d\.model/); assert.match(src, /extraPrompt \? `\$\{\(ownDelegation \? ROLES_TERSE : ROLES\)\[role\]\.prompt\} Instrucao/, 'a instrução entra no prompt só na criação');
   assert.doesNotMatch(src.slice(src.indexOf('async function resumeReserved'), src.indexOf('const history = ')), /defaults\?\./, 'a retomada não aplica padrões');
 });
 
