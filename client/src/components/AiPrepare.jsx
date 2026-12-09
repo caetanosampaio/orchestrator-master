@@ -86,8 +86,30 @@ export default function AiPrepare({ mode = 'first', onDone }) {
   };
 
   const rows = providerStates({ accounts: data.accounts, providers: data.providers, recipes, install: inst });
+  const readyRows = rows.filter((r) => r.state === 'ready'), otherRows = rows.filter((r) => r.state !== 'ready');
   const ready = data.accounts.filter((a) => a.status?.loggedIn === true).length;
   const title = mode === 'added' ? 'Conta conectada' : auth?.user?.name ? `Tudo pronto, ${String(auth.user.name).split(' ')[0]}` : 'Preparando as suas IAs';
+
+  const renderRow = (r) => {
+    const label = installLabel(r), busyOther = installing && !r.installing;
+    const [glyph, mark] = r.state === 'ready' ? ['✓', 'Pronta'] : r.installing ? ['↓', 'Instalando'] : r.state === 'installed' ? ['•', 'Instalada'] : ['○', 'Não instalada'];
+    return (
+      <li key={r.id} className={`ap-cell ${r.state === 'ready' ? 'ok' : r.state === 'installed' ? 'wait' : 'off'}`}>
+            <div className="ap-cell-top"><ProviderLogo id={r.id} size={20} /><b className="ap-cell-name">{r.label}</b></div>
+            <p className={`ap-cell-state${r.installing ? ' run' : ''}`}><i aria-hidden="true">{glyph}</i>{mark}</p>
+            <p className="ap-cell-detail">{r.installing ? 'Pode levar alguns minutos.' : r.detail}</p>
+            {r.state === 'installed' && r.loginHint && <p className="ap-cell-hint">{r.loginHint}</p>}
+            {r.failed && <p className="ap-cell-fail" role="alert">{r.failed}</p>}
+            {r.installing && inst.lines.length > 0 && <pre className="ap-log" aria-live="off">{inst.lines.slice(-3).join('\n')}</pre>}
+            <div className="ap-cell-act">
+              {r.state === 'ready' ? null
+                : r.installing ? <button type="button" className="ap-btn" onClick={cancelInstall}>Cancelar</button>
+                : label ? <button type="button" className="ap-btn" disabled={busyOther || opening} onClick={() => (r.state === 'installed' ? signIn(r) : install(r.id))}>{label}</button>
+                : <span className="ap-manual">instalação manual</span>}
+            </div>
+          </li>
+    );
+  };
 
   return (
     <div className="ap" role="dialog" aria-modal="true" aria-labelledby="ap-title">
@@ -111,29 +133,11 @@ export default function AiPrepare({ mode = 'first', onDone }) {
               <h1 id="ap-title" className="ap-title" ref={head} tabIndex={-1}>{title}</h1>
               <p className="ap-lead">{err ? err : ready > 0 ? `${ready} ${ready === 1 ? 'conta pronta' : 'contas prontas'} para uso. Outras assinaturas você adiciona depois, em Configurações > Contas.` : 'Nenhuma IA está conectada ainda. Instale ou conecte uma abaixo para começar.'}</p>
             </div>
-            <ul className="ap-grid">
-              {rows.length === 0 && <li className="ap-cell off"><b className="ap-cell-name">Nenhuma IA encontrada</b><p className="ap-cell-detail">Use "Verificar de novo".</p></li>}
-              {rows.map((r) => {
-                const label = installLabel(r), busyOther = installing && !r.installing;
-                const [glyph, mark] = r.state === 'ready' ? ['✓', 'Pronta'] : r.installing ? ['↓', 'Instalando'] : r.state === 'installed' ? ['•', 'Instalada'] : ['○', 'Não instalada'];
-                return (
-                  <li key={r.id} className={`ap-cell ${r.state === 'ready' ? 'ok' : r.state === 'installed' ? 'wait' : 'off'}`}>
-                    <div className="ap-cell-top"><ProviderLogo id={r.id} size={20} /><b className="ap-cell-name">{r.label}</b></div>
-                    <p className={`ap-cell-state${r.installing ? ' run' : ''}`}><i aria-hidden="true">{glyph}</i>{mark}</p>
-                    <p className="ap-cell-detail">{r.installing ? 'Pode levar alguns minutos.' : r.detail}</p>
-                    {r.state === 'installed' && r.loginHint && <p className="ap-cell-hint">{r.loginHint}</p>}
-                    {r.failed && <p className="ap-cell-fail" role="alert">{r.failed}</p>}
-                    {r.installing && inst.lines.length > 0 && <pre className="ap-log" aria-live="off">{inst.lines.slice(-3).join('\n')}</pre>}
-                    <div className="ap-cell-act">
-                      {r.state === 'ready' ? null
-                        : r.installing ? <button type="button" className="ap-btn" onClick={cancelInstall}>Cancelar</button>
-                        : label ? <button type="button" className="ap-btn" disabled={busyOther || opening} onClick={() => (r.state === 'installed' ? signIn(r) : install(r.id))}>{label}</button>
-                        : <span className="ap-manual">instalação manual</span>}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+            {rows.length === 0 && <ul className="ap-list"><li className="ap-cell off"><b className="ap-cell-name">Nenhuma IA encontrada</b><p className="ap-cell-detail">Use "Verificar de novo".</p></li></ul>}
+            {readyRows.length > 0 && <ul className="ap-list" aria-label="IAs prontas">{readyRows.map(renderRow)}</ul>}
+            {otherRows.length > 0 && (readyRows.length > 0
+              ? <details className="ap-other"><summary>Outras IAs ({otherRows.length})</summary><ul className="ap-list">{otherRows.map(renderRow)}</ul></details>
+              : <ul className="ap-list" aria-label="IAs disponíveis">{otherRows.map(renderRow)}</ul>)}
             {note && <p className="ap-note" role="alert">{note}</p>}
             <div className="ap-actions">
               <button type="button" className="ap-btn" onClick={() => setMore((m) => !m)} aria-expanded={more}>{more ? 'Ocultar contas' : ready > 0 ? 'Conectar outra conta' : 'Conectar uma conta'}</button>

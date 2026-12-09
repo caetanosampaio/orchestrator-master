@@ -21,8 +21,11 @@
 .ap-steps li.now { color: var(--strong); font-weight: 550; } .ap-steps li.now i { background: var(--bone); color: var(--ink); animation: ap-pulse 1.6s var(--ease-in-out) infinite; }
 .ap-steps li.done { color: var(--text); } .ap-steps li.done i { background: var(--ok-bg); color: var(--ok-text); }
 
-/* grade de IAs: 3 colunas (2 e 1 em telas estreitas) */
-.ap-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); margin: var(--sp-5) 0 0; padding: 0; list-style: none; }
+/* lista de IAs: uma coluna; as que ainda não estão prontas ficam recolhidas quando já há uma pronta */
+.ap-list { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 600px; margin: var(--sp-5) auto 0; padding: 0; list-style: none; }
+.ap-other { max-width: 600px; margin: var(--sp-4) auto 0; }
+.ap-other > summary { cursor: pointer; color: var(--dim); font-size: var(--fs-sm); text-align: center; }
+.ap-other .ap-list { margin-top: var(--sp-3); }
 .ap-cell { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: var(--sp-4); border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); animation: ap-rise var(--dur-4) var(--ease-out) both; transition: box-shadow var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out); }
 .ap-cell:hover { box-shadow: var(--shadow-2), 0 0 0 1px var(--line-strong); }
 .ap-cell:nth-child(2) { animation-delay: 40ms; } .ap-cell:nth-child(3) { animation-delay: 80ms; } .ap-cell:nth-child(4) { animation-delay: 120ms; } .ap-cell:nth-child(n+5) { animation-delay: 160ms; }
@@ -59,9 +62,9 @@
 @keyframes ap-rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes ap-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 
-@media (max-width: 760px) { .ap-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ap-card { padding: var(--sp-5) var(--sp-2); } }
+@media (max-width: 760px) { .ap-card { padding: var(--sp-5) var(--sp-2); } }
 @media (max-width: 460px) {
-  .ap-grid { grid-template-columns: minmax(0, 1fr); } .ap-title { font-size: var(--fs-xl); }
+  .ap-title { font-size: var(--fs-xl); }
   .ap-actions .ap-btn { flex: 1 1 100%; } .ap-grow { display: none; }
 }
 html[data-motion="reduced"] .ap :is(*, *::before, *::after), html[data-motion="reduced"] .ap { animation: none !important; transition: none !important; }
