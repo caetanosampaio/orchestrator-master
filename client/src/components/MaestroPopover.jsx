@@ -4,6 +4,7 @@ import { useStore } from '../store.jsx';
 import { Btn } from './ui.jsx';
 import { maestroSummary, timelineRows, collapsedLine, unseenFailed, TASK_LABEL } from '../maestro-view.js';
 
+const SESSION_START = Date.now(); // falha anterior a esta abertura do app é histórico: fica só na linha do tempo
 const SEEN_KEY = 'forge.maestro.failedSeen', SEEN_MAX = 200;
 const readSeenFails = () => { try { const v = JSON.parse(window.localStorage.getItem(SEEN_KEY) ?? '[]'); return new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []); } catch { return new Set(); } };
 const saveSeenFails = (set) => { try { window.localStorage.setItem(SEEN_KEY, JSON.stringify([...set].slice(-SEEN_MAX))); } catch { /* sem armazenamento: só vale nesta sessão */ } };
@@ -32,7 +33,7 @@ export default function MaestroPopover({ onOpenSettings }) {
   }, [pending.map((t) => t.id).join(','), asks.map((o) => o.id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // painel aberto = as falhas atuais foram vistas
     if (!open) return;
-    const fresh = unseenFailed(tasks, seenFails); if (!fresh.length) return;
+    const fresh = unseenFailed(tasks, seenFails, SESSION_START); if (!fresh.length) return;
     const next = new Set([...seenFails, ...fresh.map((t) => t.id)]); setSeenFails(next); saveSeenFails(next);
   }, [open, tasks]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function MaestroPopover({ onOpenSettings }) {
   }, [open]);
   if (!maestro) return null;
   const run = async (fn) => { setBusy(true); try { setMaestro(await fn()); } catch (e) { notify(e.message, 'error'); } finally { setBusy(false); } };
-  const newFails = unseenFailed(tasks, seenFails), tone = newFails.length ? 'err' : pending.length ? 'warn' : maestro.autonomous ? 'auto' : 'idle';
+  const newFails = unseenFailed(tasks, seenFails, SESSION_START), tone = newFails.length ? 'err' : pending.length ? 'warn' : maestro.autonomous ? 'auto' : 'idle';
   return (
     <div className="mpo" ref={box}>
       <button type="button" className={`mpo-btn tone-${tone}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="true" aria-controls="mpo-panel"
