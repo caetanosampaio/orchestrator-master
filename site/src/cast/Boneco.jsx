@@ -45,7 +45,6 @@ export default function Boneco({ id, state = 'idle', size = 44, delay = 0, look 
             <rect x="0" y="0" width="100" height="100" fill={`url(#${hl})`} />
             {rich && <rect x="0" y="0" width="100" height="100" filter={`url(#${grain})`} opacity=".16" style={{ mixBlendMode: 'multiply' }} />}
           </g>
-          {mood !== 'off' && c.eyes.map(([x, y], i) => <ellipse key={`k${i}`} cx={x + (i ? 5 : -5)} cy={y + 12} rx="5" ry="2.6" fill={s.blush} opacity={mood === 'done' ? 0.55 : 0.3} />)}
           <g className="bnc-track"><g className="bnc-eyes">{c.eyes.map(eye)}</g></g>
           {mood === 'done' && <path d={`M${mid[0] - 5} ${mid[1] + 12} Q${mid[0]} ${mid[1] + 18} ${mid[0] + 5} ${mid[1] + 12}`} stroke={s.eye} strokeWidth="3" strokeLinecap="round" fill="none" />}
           {mood === 'err' && <ellipse cx={mid[0]} cy={mid[1] + 15} rx="3.2" ry="4" fill={s.eye} />}

@@ -21,7 +21,7 @@ test('um boneco por provider do servidor, sem repetir forma nem cor; IA desconhe
 test('humor por estado do terminal e paleta de sombreamento', () => {
   assert.deepEqual(['working', 'boot', 'waiting', 'done', 'idle', 'failed', 'exited', '???'].map(moodOf), ['work', 'boot', 'wait', 'done', 'idle', 'err', 'off', 'idle']);
   assert.equal(mix('#000000', '#ffffff', 0.5), '#808080');
-  const s = shades(castFor('codex')); for (const k of ['light', 'base', 'dark', 'eye', 'blush']) assert.match(s[k], /^#[0-9a-f]{6}$/);
+  const s = shades(castFor('codex')); for (const k of ['light', 'base', 'dark', 'eye']) assert.match(s[k], /^#[0-9a-f]{6}$/);
   assert.equal(shades(castFor('copilot')).eye, '#5b3d00', 'olhos escuros onde o corpo é claro');
   assert.match(roundPoly([[0, 0], [10, 0], [10, 10]], 2), /^M.*Q.*Z$/);
 });

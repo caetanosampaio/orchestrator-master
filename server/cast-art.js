@@ -26,7 +26,6 @@ export const CAST = Object.freeze([
 export const ANVIL = 'M17 40 C17 37.8 18.6 36.5 21 36.5 H73 C83.5 36.5 91 40.5 91 46 C91 50.5 85 52.6 75.5 53.6 C67.5 54.4 63 57.5 63 62.5 V65.5'
   + ' C63 68.6 65.6 70.4 70 71.4 C75.2 72.6 77.5 75.6 77.5 79.6 V82.5 C77.5 83.6 76.6 84.5 75.5 84.5 H28.5 C27.4 84.5 26.5 83.6 26.5 82.5 V79.6'
   + ' C26.5 75.6 28.8 72.6 34 71.4 C38.4 70.4 41 68.6 41 65.5 V62.5 C41 57.8 36 54.6 28.6 52.4 C21.4 50.2 17 46 17 40 Z';
-const STAR = 'M25 9.5 L26.6 13.4 L30.5 15 L26.6 16.6 L25 20.5 L23.4 16.6 L19.5 15 L23.4 13.4 Z';
 
 function mix(a, b, k) {
   const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
@@ -36,7 +35,7 @@ function mix(a, b, k) {
 
 /** Um boneco em SVG. mood: 'done' (olhos "^^" e sorriso) ou 'err' (olhos em "x" e boca aberta). */
 function boneco(c, mood, size, i) {
-  const light = mix(c.color, '#ffffff', 0.22), dark = mix(c.color, '#000000', 0.28), eye = c.eye || mix(c.color, '#ffffff', 0.86), blush = mix(c.color, '#ff5a7a', 0.5);
+  const light = mix(c.color, '#ffffff', 0.22), dark = mix(c.color, '#000000', 0.28), eye = c.eye || mix(c.color, '#ffffff', 0.86);
   const id = `c${i}`, [[x1, y1], [x2, y2]] = c.eyes, mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
   const eyes = c.eyes.map(([x, y]) => (mood === 'done'
     ? `<path d="M${x - 5.5} ${y + 2} Q${x} ${y - 8} ${x + 5.5} ${y + 2}" stroke="${eye}" stroke-width="4.6" stroke-linecap="round" fill="none"/>`
@@ -44,21 +43,20 @@ function boneco(c, mood, size, i) {
   const mouth = mood === 'done'
     ? `<path d="M${mx - 5} ${my + 12} Q${mx} ${my + 18} ${mx + 5} ${my + 12}" stroke="${eye}" stroke-width="3" stroke-linecap="round" fill="none"/>`
     : `<ellipse cx="${mx}" cy="${my + 15}" rx="3.2" ry="4" fill="${eye}"/>`;
-  const cheeks = c.eyes.map(([x, y], k) => `<ellipse cx="${x + (k ? 5 : -5)}" cy="${y + 12}" rx="5" ry="2.6" fill="${blush}" opacity="${mood === 'done' ? 0.55 : 0.3}"/>`).join('');
   return `<svg class="b" style="--i:${i}" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true"><defs>`
     + `<linearGradient id="${id}g" x1=".15" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="${light}"/><stop offset=".55" stop-color="${c.color}"/><stop offset="1" stop-color="${dark}"/></linearGradient>`
     + `<radialGradient id="${id}h" cx=".34" cy=".3" r=".34"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`
     + `<clipPath id="${id}c"><path d="${c.d}"/></clipPath></defs>`
     + `<ellipse cx="50" cy="93" rx="27" ry="3.6" fill="#000" opacity=".08"/><g transform="rotate(${c.tilt} 50 90)"><g class="bb">`
     + `<path d="${c.d}" fill="url(#${id}g)"/><g clip-path="url(#${id}c)"><path d="${c.d}" fill="none" stroke="${dark}" stroke-width="9" opacity=".35" transform="translate(-2 -3)"/><rect width="100" height="100" fill="url(#${id}h)"/></g>`
-    + `${cheeks}${eyes}${mouth}</g></g></svg>`;
+    + `${eyes}${mouth}</g></g></svg>`;
 }
 
-/** A bigorna da logo, com os olhos da marca e (no sucesso) a faísca acesa. */
+/** A bigorna da logo, com os olhos da marca (sem estrela). */
 function anvil(ok, size) {
   return `<svg class="a" width="${size}" height="${size}" viewBox="14 4 80 84" aria-hidden="true"><defs><linearGradient id="ag" x1=".2" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#3a3633"/><stop offset="1" stop-color="#1d1b19"/></linearGradient></defs>`
     + `<path d="${ANVIL}" fill="url(#ag)"/><ellipse cx="46.5" cy="45" rx="3.6" ry="${ok ? 5.2 : 2.2}" fill="#fcfcfa"/><ellipse cx="58.5" cy="45" rx="3.6" ry="${ok ? 5.2 : 2.2}" fill="#fcfcfa"/>`
-    + (ok ? `<path class="s" d="${STAR}" fill="#e8743b"/>` : '') + '</svg>';
+    + '</svg>';
 }
 
 /** A turma: cinco bonecos de cada lado da bigorna, todos comemorando (ok) ou assustados (falha). */

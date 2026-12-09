@@ -95,5 +95,5 @@ test('página: CSP fechada, autônoma (sem rede, sem recurso externo, sem preloa
   const logoBody = lits(/const BODY = ([\s\S]*?);\r?\n/.exec(logo)[1]), pageBody = lits(/const BODY = new Path2D\(([\s\S]*?)\);\r?\n/.exec(html)[1]);
   assert.ok(logoBody.startsWith('M17 40') && logoBody.length > 200, 'forma do corpo lida da logo');
   assert.equal(pageBody, logoBody, 'a bigorna da abertura é o corpo exato da logo');
-  assert.ok(html.includes(/'(M25 9\.5[^']+)'/.exec(logo)[1]), 'estrela da logo');
+  assert.ok(!/M25 9\.5/.test(logo) && !/Path2D\('M25 9\.5/.test(html) && !/T_STAR|c\.blush|happy/.test(html), 'sem estrela sobre a bigorna, sem bochecha e sem carinha de comemoração');
 });

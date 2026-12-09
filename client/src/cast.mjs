@@ -34,9 +34,9 @@ export function mix(a, b, k) {
   const c = (s) => Math.round(((x >> s) & 255) * (1 - k) + ((y >> s) & 255) * k).toString(16).padStart(2, '0');
   return `#${c(16)}${c(8)}${c(0)}`;
 }
-/** Paleta de sombreamento de um boneco: luz (topo), base, sombra (base do corpo), olhos e bochechas. */
+/** Paleta de sombreamento de um boneco: luz (topo), base, sombra (base do corpo), olhos (sem bochechas). */
 export function shades(c) {
-  return { light: mix(c.color, '#ffffff', 0.22), base: c.color, dark: mix(c.color, '#000000', 0.28), eye: c.eye || mix(c.color, '#ffffff', 0.86), blush: mix(c.color, '#ff5a7a', 0.5) };
+  return { light: mix(c.color, '#ffffff', 0.22), base: c.color, dark: mix(c.color, '#000000', 0.28), eye: c.eye || mix(c.color, '#ffffff', 0.86) };
 }
 
 /** Estado do terminal -> humor do boneco. */

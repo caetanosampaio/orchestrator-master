@@ -27,7 +27,6 @@ const hashT = /^#t=([\d.]+)$/.exec(location.hash);           // um instante qual
 const BODY = new Path2D('M17 40 C17 37.8 18.6 36.5 21 36.5 H73 C83.5 36.5 91 40.5 91 46 C91 50.5 85 52.6 75.5 53.6 C67.5 54.4 63 57.5 63 62.5 V65.5'
   + ' C63 68.6 65.6 70.4 70 71.4 C75.2 72.6 77.5 75.6 77.5 79.6 V82.5 C77.5 83.6 76.6 84.5 75.5 84.5 H28.5 C27.4 84.5 26.5 83.6 26.5 82.5 V79.6'
   + ' C26.5 75.6 28.8 72.6 34 71.4 C38.4 70.4 41 68.6 41 65.5 V62.5 C41 57.8 36 54.6 28.6 52.4 C21.4 50.2 17 46 17 40 Z');
-const STAR = new Path2D('M25 9.5 L26.6 13.4 L30.5 15 L26.6 16.6 L25 20.5 L23.4 16.6 L19.5 15 L23.4 13.4 Z');
 const ANVIL_EYES = [[46.5, 45, 3.6, 5.2], [58.5, 45, 3.6, 5.2]]; // cx, cy, rx, ry
 
 // ---------- os bonequinhos: uma forma por IA, numa caixa de 100x100 com o chão em y=90 (os mesmos de client/src/cast.mjs; o teste confere) ----------
@@ -54,7 +53,7 @@ const CAST = [ // ordem da fila, da esquerda para a direita (a bigorna fica no m
 // ---------- utilidades ----------
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const mix = (h, w, k) => { const a = parseInt(h.slice(1), 16), b = parseInt(w.slice(1), 16); const c = (s) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k); return '#' + [c(16), c(8), c(0)].map((v) => v.toString(16).padStart(2, '0')).join(''); };
-for (const c of CAST) { c.light = mix(c.color, '#ffffff', 0.22); c.dark = mix(c.color, '#000000', 0.28); c.eyeCol = c.eye || mix(c.color, '#ffffff', 0.86); c.blush = mix(c.color, '#ff5a7a', 0.5); }
+for (const c of CAST) { c.light = mix(c.color, '#ffffff', 0.22); c.dark = mix(c.color, '#000000', 0.28); c.eyeCol = c.eye || mix(c.color, '#ffffff', 0.86); }
 // textura granulada (fixa, gerada uma vez): dá "matéria" ao corpo sem pesar
 const GRAIN = (() => { const n = document.createElement('canvas'); n.width = n.height = 96; const g = n.getContext('2d'), img = g.createImageData(96, 96);
   let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -76,7 +75,7 @@ const T_CAST = (i) => 0.25 + [4, 5, 3, 6, 2, 7, 1, 8, 0, 9].indexOf(i) * 0.19; /
 const T_ANVIL = 2.45, LAND_ANVIL = T_ANVIL + 0.5;  // a bigorna chega por último
 const T_LOOK = LAND_ANVIL + 0.15;                   // todos viram os olhos para ela
 const T_CHEER = 3.75;                               // comemoram juntos
-const T_STAR = 4.15, T_NAME = 4.35;                 // faísca da logo e o nome
+const T_NAME = 4.35;                                // o nome
 
 let W = 0, H = 0, DPR = 1;
 function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
@@ -110,21 +109,12 @@ function drawCast(c, x, gy, size, t, i) {
   // olhos: em pílula; olham para a frente, depois para a bigorna; em "^^" na comemoração
   const side = i < 5 ? 1 : -1, lookK = easeOut(clamp((t - T_LOOK) / 0.25));
   const lx = side * 3 * lookK, ly = d.air ? 2 : -0.6 * lookK;
-  const happy = cheerU > 0 && cheerU < 0.9;
-  const open = d.air ? 0.6 : happy ? 1 : blinkK(t, c.seed);
-  ctx.fillStyle = c.blush; ctx.globalAlpha = happy ? 0.55 : 0.3;
-  c.eyes.forEach(([ex, ey], k) => { ctx.beginPath(); ctx.ellipse(ex + (k ? 5 : -5) + lx * 0.5, ey + 12, 5, 2.6, 0, 0, Math.PI * 2); ctx.fill(); });
-  ctx.globalAlpha = 1;
+  const open = d.air ? 0.6 : blinkK(t, c.seed); // sem bochechas e sem carinha de comemoração: os olhos seguem iguais, só o pulinho fica
   ctx.fillStyle = c.eyeCol; ctx.strokeStyle = c.eyeCol; ctx.lineCap = 'round';
   for (const [ex, ey] of c.eyes) {
     const w = 7.5, h = 17 * open, cx = ex + lx, cy = ey + ly;
-    if (happy) { ctx.lineWidth = 4.6; ctx.beginPath(); ctx.moveTo(cx - 5.5, cy + 2); ctx.quadraticCurveTo(cx, cy - 8, cx + 5.5, cy + 2); ctx.stroke(); continue; }
     ctx.fillStyle = c.eyeCol; ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - Math.max(h, 1.6) / 2, w, Math.max(h, 1.6), w / 2); ctx.fill();
     if (h > 8) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(cx + 1.1, cy - h / 2 + 3.4, 1.5, 0, Math.PI * 2); ctx.fill(); } // brilho do olho
-  }
-  if (happy) { // sorriso
-    const mx = (c.eyes[0][0] + c.eyes[1][0]) / 2 + lx, my = (c.eyes[0][1] + c.eyes[1][1]) / 2 + ly;
-    ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(mx - 5, my + 12); ctx.quadraticCurveTo(mx, my + 18, mx + 5, my + 12); ctx.stroke();
   }
   ctx.restore();
 }
@@ -148,12 +138,6 @@ function drawAnvil(x, gy, size, t) {
   const open = d.air ? 0.15 : Math.max(0.1, easeOut(clamp((u - 0.62) / 0.2))) * blinkK(t + 1.1, 0.8);
   ctx.fillStyle = '#fcfcfa';
   for (const [ex, ey, rx, ry] of ANVIL_EYES) { ctx.beginPath(); ctx.ellipse(ex, ey, rx, Math.max(ry * open, 0.7), 0, 0, Math.PI * 2); ctx.fill(); }
-  // a faísca da logo acende sobre a bigorna
-  const s = easeOut(clamp((t - T_STAR) / 0.3));
-  if (s > 0) {
-    ctx.save(); ctx.translate(25, 15); ctx.scale(s * (1 + 0.25 * Math.max(0, 1 - (t - T_STAR) / 0.5)), s); ctx.rotate((1 - s) * 1.2); ctx.translate(-25, -15);
-    ctx.fillStyle = '#e8743b'; ctx.fill(STAR); ctx.restore();
-  }
   ctx.restore();
 }
 
