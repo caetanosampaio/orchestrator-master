@@ -44,7 +44,7 @@ export default function WorkspaceMenu({ menu, onClose, onRun, onPatch, onView, o
   const sessions = (terminals?.sessions ?? []).filter((s) => s.status === 'running'), mine = sessions.filter((s) => s.workspaceId === menu.wsId);
   const room = (terminals?.maxSessions ?? 8) - sessions.length;
   const one = menu.sessionId ? (terminals?.sessions ?? []).find((s) => s.id === menu.sessionId && s.workspaceId === menu.wsId) ?? null : null;
-  const teams = useMemo(() => menuTeams({ squads: sq.squads, presets: sq.presets, providers, room }), [sq.squads, sq.presets, providers, room]);
+  const teams = useMemo(() => menuTeams({ squads: sq.squads, providers, room }), [sq.squads, providers, room]);
   const perm = permById(ws?.permission), ai = defaultAi(ws, providers, prefs.provider);
 
   useLayoutEffect(() => {
@@ -134,7 +134,6 @@ export default function WorkspaceMenu({ menu, onClose, onRun, onPatch, onView, o
       {panel === 'teams' && <>
         {!sq.ready && <p className="wm-note">Carregando os times…</p>}
         {teams.mine.length > 0 && <div className="wm-lbl" role="presentation">Seus times</div>}{teams.mine.map(team)}
-        {teams.ready.length > 0 && <div className="wm-lbl" role="presentation">Prontos do FORGE</div>}{teams.ready.map(team)}
         <i className="wm-sep" role="separator" />
         <Item icon={<Icon name="sliders" size={14} />} label="Criar e editar times" onClick={then(onTeams)} />
       </>}

@@ -9,7 +9,7 @@ export const NAV = Object.freeze([
     item('ferreiro', 'Ferreiro', 'flame', 'O seu ferreiro: sobe de nível com os tokens que as suas IAs consomem e ganha roupa, joias e forja novas.', ['golem', 'nível', 'martelo', 'roupa', 'bichinho', 'pet', 'mascote', 'tokens', 'evolução', 'forja']),
   ]),
   group('times', 'Missões e times', [
-    item('equipes', 'Times prontos', 'layers', 'Os times que aparecem no Cockpit vêm daqui: instale os prontos, edite e monte os seus.', ['squad', 'squads', 'equipes', 'times', 'modelo', 'esforço', 'predefinições', 'instalar'], { tag: 'Squads', own: true }), // `own`: a seção desenha o próprio cabeçalho (título, ação e as páginas de ver e editar)
+    item('equipes', 'Meus times', 'layers', 'Os times que você monta e abre no Cockpit: o papel, a IA, o modelo e as skills de cada vaga.', ['squad', 'squads', 'equipes', 'times', 'modelo', 'esforço', 'vagas'], { tag: 'Squads', own: true }), // `own`: a seção desenha o próprio cabeçalho (título, ação e as páginas de ver e editar)
     item('tarefas', 'Quem faz cada tarefa', 'route', 'Para cada tipo de tarefa, qual IA faz, com qual modelo, quanto ela pensa e com qual agente.', ['harness', 'roteamento', 'maestro', 'piloto', 'ajudantes', 'modelo', 'esforço', 'skills', 'agentes', 'tabela'], { tag: 'Harness', own: true }),
     item('skills', 'Skills', 'book', 'As instruções que cada papel do squad carrega ao abrir um terminal.', ['skill', 'papéis', 'loadout', 'instruções', 'mcp', 'protocolo', 'mapear', 'revisar'], { tag: 'Squad', own: true }),
     item('orquestracao', 'Orquestração', 'network', 'Como o Maestro envia tarefas aos outros terminais.', ['maestro', 'autônomo', 'aprovação']),

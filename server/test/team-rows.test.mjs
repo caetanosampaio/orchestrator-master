@@ -100,12 +100,12 @@ test('instalar: nome livre entre os seus times, vagas com modelo e esforço, tim
   assert.equal(isInstalled(t, mine), true); assert.equal(isInstalled(other, mine), false); assert.equal(isInstalled(null, null), false);
 });
 
-test('Times prontos: seções Para instalar (do servidor) e Seus, ver por dentro e editar abrem como página dentro das Configurações, e instalar passa pela edição', () => {
+test('Meus times: só os seus times, ver por dentro e editar abrem como página dentro das Configurações; os presets não são mais oferecidos', () => {
   const t = src('components/TeamsSettings.jsx'), cards = src('components/TeamCards.jsx'), page = src('pages/Settings.jsx'), nav = src('settings-nav.js');
-  assert.ok(!/title="Do FORGE"/.test(t), 'sem a lista de todas as possibilidades'); assert.match(t, /title="Para instalar"/); assert.match(t, /title="Seus"/); assert.match(t, /Ver por dentro/); assert.match(t, /Novo time/);
-  assert.match(t, /view\.name === 'edit'/); assert.match(t, /view\.name === 'detail'/); assert.match(t, /draftForInstall\(s, sq\.squads\)/); assert.match(t, /mode: 'install'/, '"Instalar" abre a edição antes de salvar');
-  assert.match(t, /saveLabel=\{mode === 'install' \? 'Instalar time' : null\}/); assert.match(t, /sq\.create\(body\)/, 'só salvar cria o time (via /api/team-templates)');
-  assert.match(t, /readyTeams\(sq\.presets\)/, 'os times para instalar vêm dos presets do servidor'); assert.ok(!/curatedSquads|CURATED/.test(t + src('squads.js')), 'sem a lista fixa no cliente');
+  assert.ok(!/title="Do FORGE"/.test(t), 'sem a lista de todas as possibilidades'); assert.ok(!/Para instalar/.test(t), "sem a lista de presets"); assert.match(t, /title="Seus times"/); assert.match(t, /Ver por dentro/); assert.match(t, /Novo time/);
+  assert.match(t, /view\.name === 'edit'/); assert.match(t, /view\.name === 'detail'/); assert.ok(!/draftForInstall|mode: 'install'/.test(t), 'sem o fluxo de instalar');
+  assert.match(t, /sq\.create\(body\)/, 'só salvar cria o time (via /api/team-templates)');
+  assert.ok(!/readyTeams/.test(t), 'a tela não lê os presets do servidor'); assert.ok(!/curatedSquads|CURATED/.test(t + src('squads.js')), 'sem a lista fixa no cliente');
   assert.match(src('use-squads.js'), /setPresets\(Array\.isArray\(d\?\.presets\) \? d\.presets : \[\]\)/, 'presets ausente = lista vazia (servidor antigo)');
   assert.match(t, /\{squad\.instruction && <Block title="Instrução do time"/, '"Ver por dentro" mostra a instrução'); assert.match(t, /aria-label=\{`Skills da vaga \$\{k \+ 1\}`\}/, 'e as skills de cada vaga');
   assert.match(cards, /slotSkills\(s\)/, 'o cartão mostra as skills de cada vaga');
@@ -122,7 +122,7 @@ test('Times prontos: seções Para instalar (do servidor) e Seus, ver por dentro
 test('Cockpit sem terminais: só os times de Configurações (instalados e seus), sem equipes fixas; vazio orienta e leva a Times prontos; o agente padrão dos times básicos saiu das Configurações', () => {
   const grid = src('components/TerminalGrid.jsx'), gal = src('components/SquadGallery.jsx'), t = src('components/TeamsSettings.jsx');
   assert.ok(!/builtinSquads|presetSquads|curatedSquads/.test(grid), 'o Cockpit não lista equipes embutidas');
-  assert.match(grid, /<SquadGallery mine=\{sq\.missing \? \[\] : sq\.squads\} mineTitle="Times prontos"/); assert.match(grid, /Nenhum time pronto ainda/); assert.match(grid, /onOpenSettings\?\.\('equipes'\)/, 'leva a Configurações > Times prontos');
+  assert.match(grid, /<SquadGallery mine=\{sq\.missing \? \[\] : sq\.squads\} mineTitle="Meus times"/); assert.match(grid, /Você ainda não montou um time/); assert.ok(!/readyTeams/.test(grid), "o Cockpit não oferece presets"); assert.match(grid, /onOpenSettings\?\.\('equipes'\)/, 'leva a Configurações > Meus times');
   assert.match(grid, /onOpen=\{openSquad\}/, 'abrir um time continua como antes'); assert.ok(!/oc-agent/.test(grid), 'sem a linha do agente padrão das equipes prontas');
   assert.match(gal, /\{mine\.length === 0 && !onNew && empty\}/);
   assert.ok(!/Times básicos do Cockpit|Agente dos times básicos/.test(t), 'a escolha do agente das equipes embutidas saiu');

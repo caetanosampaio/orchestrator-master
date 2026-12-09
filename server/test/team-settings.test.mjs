@@ -42,9 +42,9 @@ test('rascunho: editar mantém model/effort; duplicar zera o id e põe "(cópia)
 });
 
 
-test('interface: Configurações > Times prontos e Arquivos, e o chip do Cockpit virou "Arquivos" na sidebar', () => {
+test('interface: Configurações > Meus times e Arquivos, e o chip do Cockpit virou "Arquivos" na sidebar', () => {
   const st = ['pages/Settings.jsx', 'settings-nav.js', 'components/settings/SettingsUi.jsx', 'components/settings/AppSections.jsx', 'components/settings/TeamSections.jsx', 'components/settings/AisSection.jsx', 'components/settings/SmithSection.jsx'].map(src).join('\n');
-  assert.match(st, /item\('equipes', 'Times prontos'/); assert.match(st, /item\('arquivos', 'Arquivos'/); assert.match(st, /<TeamsSettings \/>/); assert.match(st, /onOpenWorkspaces/);
+  assert.match(st, /item\('equipes', 'Meus times'/); assert.match(st, /item\('arquivos', 'Arquivos'/); assert.match(st, /<TeamsSettings \/>/); assert.match(st, /onOpenWorkspaces/);
   const t = src('components/TeamsSettings.jsx');
   assert.match(t, /useSquads\(\)/); assert.match(t, /options: sq\.options/, 'modelo e esforço vêm do `options` do servidor'); assert.match(t, /draftFromCopy\(s\)/);
   assert.match(t, /templateBody\(draft, \{ previous: /, 'o corpo salvo sai do rascunho limpo (vagas com skills e a instrução)'); assert.match(src('squads.js'), /cleanSlots\(draft\?\.slots\)/, 'templateBody usa as vagas limpas');

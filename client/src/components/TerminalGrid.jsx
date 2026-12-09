@@ -24,7 +24,7 @@ import SquadGallery from './SquadGallery.jsx';
 import { AsciiBackdrop } from './AsciiScene.jsx';
 import { Birgona, BirgonaLoader } from './Birgona.jsx';
 import { useSquads } from '../use-squads.js';
-import { startPlan, readyTeams, slotOptions } from '../squads.js';
+import { startPlan, slotOptions } from '../squads.js';
 import { PRESETS } from '../team-view.js';
 import { withoutFlowTerminals } from '../flow-terminals.js';
 import { getPrefs } from '../prefs.js';
@@ -592,8 +592,8 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
           <h3>{where}</h3>
           <p className="dim">Nenhum terminal ativo. Abra um time com um clique ou um terminal só.</p>
           <div className="oc-empty-act"><Btn kind="primary" disabled={busy || room <= 0} onClick={() => solo()}>Abrir um terminal</Btn>{onWorkspaceDialog && <Btn kind="quiet" onClick={() => onWorkspaceDialog({ type: 'terminal', wsId: ws.id })}>Com opções</Btn>}</div>
-          <SquadGallery mine={sq.missing ? [] : sq.squads} mineTitle="Times prontos" mineHint="os que você instalou ou montou em Configurações" byRole={byRole} providers={providers} busy={busy} launchingId={launchingId} room={room} builtins={sq.ready && !sq.missing && sq.squads.length === 0 ? readyTeams(sq.presets) : []} onOpen={openSquad} onManage={() => onOpenSettings?.('equipes')}
-            empty={<div className="oc-noteams">{sq.ready ? <b>Nenhum time pronto ainda</b> : <BirgonaLoader text="Carregando os times…" size={18} />}<p className="dim small">Os times que abrem aqui vêm de Configurações. Instale um time pronto ou monte o seu, e escolha qual abrir em cada workspace.</p>{sq.ready && <Btn kind="primary" onClick={() => onOpenSettings?.('equipes')}>Abrir Times prontos</Btn>}</div>} />
+          <SquadGallery mine={sq.missing ? [] : sq.squads} mineTitle="Meus times" mineHint="os que você montou em Configurações" byRole={byRole} providers={providers} busy={busy} launchingId={launchingId} room={room} onOpen={openSquad} onManage={() => onOpenSettings?.('equipes')}
+            empty={<div className="oc-noteams">{sq.ready ? <b>Você ainda não montou um time</b> : <BirgonaLoader text="Carregando os times…" size={18} />}<p className="dim small">Monte um time em Configurações (o papel e a IA de cada vaga) e abra tudo com 1 clique.</p>{sq.ready && <Btn kind="primary" onClick={() => onOpenSettings?.('equipes')}>Montar um time</Btn>}</div>} />
           {restorable > 0 && <div className="oc-empty-act"><Btn kind="quiet" onClick={() => onOpenSessions?.()} title="Abre as Sessões para retomá-las, na ordem em que estavam">Restaurar {restorable} {restorable === 1 ? 'sessão' : 'sessões'}</Btn></div>}
           {wsView === 'chat' && <div className="oc-empty-act"><Btn kind="quiet" onClick={() => setGalleryFor(null)}>Voltar ao chat</Btn></div>}
           <p className="dim small oc-foot">Os terminais <b>não passam</b> pelas aprovações do ciclo automático: o que o agente faz ali é decisão sua.</p>

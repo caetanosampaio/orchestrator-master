@@ -67,7 +67,7 @@ function Detail({ row, go, accounts }) {
         <span className={`oc-pill${st.kind === 'ok' ? ' ok' : st.kind === 'bad' ? ' bad' : ''}`}>{st.text}</span>
       </div>
       <Row title="Terminais" hint="Quantos terminais deste agente estão abertos agora.">{row.active > 0 ? `${row.active} ${row.active === 1 ? 'aberto' : 'abertos'}` : 'nenhum aberto'}</Row>
-      <Row title="Modelos e esforço" hint="O que dá para escolher por vaga em Times prontos.">{o ? `${o.models.length} ${o.models.length === 1 ? 'modelo' : 'modelos'} · ${o.efforts.length} ${o.efforts.length === 1 ? 'nível' : 'níveis'}` : 'padrão da CLI'}</Row>
+      <Row title="Modelos e esforço" hint="O que dá para escolher por vaga em Meus times.">{o ? `${o.models.length} ${o.models.length === 1 ? 'modelo' : 'modelos'} · ${o.efforts.length} ${o.efforts.length === 1 ? 'nível' : 'níveis'}` : 'padrão da CLI'}</Row>
       {row.id === 'claude' && <>
         <Row title="Instalação" hint="Os terminais executam o comando claude encontrado no PATH, com o seu login e as suas permissões.">
           {!state ? <span className="dim">verificando…</span> : ex?.available

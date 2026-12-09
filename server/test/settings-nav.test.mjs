@@ -12,7 +12,7 @@ test('navegação: três grupos, ids únicos, cada seção com rótulo, ícone e
   assert.deepEqual(NAV.map((g) => g.label), ['IAs e contas', 'Missões e times', 'App e computador']);
   const items = flatItems(); assert.equal(new Set(items.map((i) => i.id)).size, items.length);
   for (const i of items) assert.ok(i.label && i.icon && i.hint, i.id);
-  assert.equal(itemById('equipes').label, 'Times prontos'); assert.equal(itemById('equipes').tag, 'Squads');
+  assert.equal(itemById('equipes').label, 'Meus times'); assert.equal(itemById('equipes').tag, 'Squads');
   for (const id of ['orquestracao', 'accounts', 'equipes', 'ias', 'ferreiro', 'perfil']) assert.ok(itemById(id), id); // abertas por TerminalGrid, MaestroPopover, PrereqModal e pelos links
   assert.equal(DEFAULT_TAB, 'perfil');
 });
