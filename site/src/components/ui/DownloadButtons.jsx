@@ -33,10 +33,10 @@ export default function DownloadButtons({ align = 'start', size = 'lg', ghost = 
   return (
     <div ref={root} className={`flex flex-col gap-3 ${align === 'center' ? 'items-center' : 'items-start'}`}>
       <div className={`flex flex-wrap gap-3 ${align === 'center' ? 'justify-center' : ''}`}>
-        {item('win', 'Baixar para Windows', 'molten')}
+        {item('win', 'Baixar para Windows', 'primary')}
         {item('mac', 'Baixar para macOS', ghost)}
       </div>
-      <p role="status" className={note ? `max-w-[52ch] rounded-lg border border-st-wait/35 bg-st-wait/[.07] px-4 py-2 text-[14px] text-fg ${align === 'center' ? 'text-center' : ''}` : 'sr-only'}>{note}</p>
+      <p role="status" className={note ? `max-w-[52ch] rounded-lg border border-st-wait bg-card px-4 py-2 text-[14px] text-ink ${align === 'center' ? 'text-center' : ''}` : 'sr-only'}>{note}</p>
     </div>
   );
 }

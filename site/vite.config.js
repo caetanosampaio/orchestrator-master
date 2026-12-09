@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 
-// O ferreiro do site é o MESMO do app: importa a lógica pura de client/src (pixel-smith.js, smith.js...) por @forge,
+// O catálogo de IAs e a marca vêm do app (client/src/provider-catalog.js e forge-logo.mjs) por @forge, sem copiar;
 // sem copiar. Por isso o servidor de dev lê client/src, e SÓ ele fora de site/: o repositório tem dados reais do
 // usuário (data/db.json) que nunca podem ser servidos, nem em desenvolvimento.
 export default defineConfig({

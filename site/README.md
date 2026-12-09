@@ -2,7 +2,7 @@
 
 Landing page e páginas legais do FORGE, a ADE para trabalhar com agentes de IA todo dia usando as assinaturas que a pessoa já paga. Só em português.
 
-**Stack:** React 18 + Vite 7 + Tailwind CSS 4 + [motion](https://motion.dev) (animações). Pacote próprio (`site/package.json`), independente do app (`client/`) e do servidor. O visual é de **produto**: fundo escuro neutro, um acento creme/âmbar, Geist, cantos suaves, fios de 1px e brilho sutil, com a janela do app em destaque.
+**Stack:** React 18 + Vite 7 + Tailwind CSS 4 + [motion](https://motion.dev) (animações). Pacote próprio (`site/package.json`), independente do app (`client/`) e do servidor. O visual é **claro e de títulos gigantes**: fundo creme, Geist, e a cor vem só dos bonequinhos das IAs (`src/cast/`, cópia de `client/src/cast.mjs`), que caem, piscam, olham o cursor e trabalham nas demonstrações; as janelas escuras do app contrastam com a página.
 
 ## Comandos
 

@@ -1,24 +1,20 @@
 import React from 'react';
+import Boneco from '../cast/Boneco.jsx';
+import { CAST } from '../cast/cast.mjs';
 import DownloadButtons from '../components/ui/DownloadButtons.jsx';
-import Smith from '../components/smith/Smith.jsx';
-import { Chapter, Reveal } from '../components/ui/motion.jsx';
+import { Reveal } from '../components/ui/motion.jsx';
 
-const REQS = ['Windows 10 e 11', 'macOS com chip Apple', 'Uma assinatura de IA'];
-
-/** Chamada final (#baixar, alvo dos botões de download): o ferreiro, o título grande e o calor da forja vindo de baixo. */
+/** Chamada final: a turma inteira comemorando, em onda (humor "concluído", cada um com um atraso). */
 export default function FinalCta() {
   return (
-    <Chapter id="baixar" labelledBy="baixar-title" className="!py-28 md:!py-40">
-      <div aria-hidden="true" className="forge-heat" />
-      <div className="wrap flex flex-col items-center text-center">
-        <Reveal><Smith stage={4} mood="working" scale={3} /></Reveal>
-        <Reveal delay={0.05}><h2 id="baixar-title" className="mt-8 text-[clamp(44px,8vw,96px)] font-[650] leading-[1] tracking-[-.05em]">Acenda a sua forja.</h2></Reveal>
-        <Reveal delay={0.1}><p className="lede mx-auto mt-6 max-w-[46ch]">Baixe o FORGE, conecte a assinatura de IA que você já usa e escolha a pasta do projeto.</p></Reveal>
-        <Reveal delay={0.14} className="mt-10"><DownloadButtons align="center" /></Reveal>
-        <ul aria-label="Requisitos" className="mt-10 flex flex-wrap justify-center gap-x-6 gap-y-2 text-[13px] text-fg-4">
-          {REQS.map((r) => <li key={r}>{r}</li>)}
-        </ul>
+    <section id="baixar" aria-labelledby="cta-t" className="section pb-10 md:pb-16">
+      <div className="wrap">
+        <Reveal><h2 id="cta-t" className="giant max-w-[14ch]">Todo mundo pronto. Falta só você.</h2></Reveal>
+        <Reveal delay={0.08} className="mt-8"><DownloadButtons /></Reveal>
+        <div className="stage mt-16" aria-hidden="true" style={{ '--drop': '0px' }}>
+          {CAST.map((c, i) => <div key={c.ai} className="cell"><span className="block aspect-square w-full [&>svg]:size-full"><Boneco id={c.ai} size={0} state="done" delay={i * 0.16} /></span></div>)}
+        </div>
       </div>
-    </Chapter>
+    </section>
   );
 }

@@ -18,7 +18,7 @@ export const MATRIX = [
     { t: 'Harness de roteamento', d: '16 tipos de tarefa com IA, modelo, esforço e skills; piloto do Maestro', v: ['padrão de fábrica', 'editável', 'editável e compartilhado'] },
     { t: 'Agentes personalizados', d: 'instrução própria, usada pelo harness', v: [false, 'até 20', 'até 20, compartilhados'] },
     { t: 'Skills prontas e loadouts', d: 'skills e MCPs por papel, sem tocar no seu projeto', v: ['skills do papel', '17 skills prontas', '17 skills prontas'] },
-    { t: 'Times prontos', d: 'Web, Backend, Full stack, Bugs, Pesquisa, Construção e Auditoria', v: ['Dupla, Squad e Squad de 6', '+ 7 times prontos e times seus', '+ times compartilhados'] },
+    { t: 'Times', d: 'papel, IA, modelo e skills de cada vaga', v: ['Dupla, Squad e Squad de 6', '+ times montados por você', '+ times compartilhados'] },
     { t: 'Exportar e importar o harness', d: 'leve as suas rotas e agentes para outra máquina', v: [false, true, true] },
   ] },
   { cat: 'Código e Git', icon: 'branch', rows: [
