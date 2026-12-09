@@ -1,7 +1,7 @@
 import React from 'react';
 import { Reveal } from '../components/ui/motion.jsx';
 
-/** Índice dos recursos (de data.js, do FAQ e das seções antigas). `plano`: o que data.js diz. `cena`: a aba do tour que mostra o recurso. */
+/** Índice curto dos recursos (de data.js e do FAQ). `plano`: o que data.js diz. */
 const ITEMS = [
   ['Terminais em paralelo', 'Cada agente num terminal de verdade. 4 por workspace no Grátis, até 50 no Pro.', 'Grátis · Pro', 0],
   ['Maestro que divide o trabalho', 'Lê o pedido e envia as tarefas aos agentes, sempre com a sua aprovação.', 'Grátis', 1],
@@ -28,7 +28,7 @@ export default function Recursos() {
             </Reveal>
           ))}
         </ul>
-        <p className="mt-6 text-[14.5px] text-ink-3">Veja vários deles em ação em <a href="#produto" className="text-ink underline underline-offset-4">Veja o FORGE trabalhando</a>. Os recursos de cada plano estão em <a href="#planos" className="text-ink underline underline-offset-4">Preços</a>.</p>
+        <p className="mt-6 text-[14.5px] text-ink-3">Veja vários deles em ação em <a href="#produto" className="text-ink underline underline-offset-4">Veja o FORGE trabalhando</a> e em <a href="#bots" className="text-ink underline underline-offset-4">Bots</a>. Os recursos de cada plano estão em <a href="#planos" className="text-ink underline underline-offset-4">Preços</a>.</p>
       </div>
     </section>
   );

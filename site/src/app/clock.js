@@ -28,5 +28,5 @@ export const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${Stri
 export const fmtTok = (n) => (n < 1000 ? String(Math.round(n)) : `${(n / 1000).toFixed(1).replace('.', ',')}k`);
 export const typed = (text, t, t0, cps = 28) => text.slice(0, Math.max(0, Math.min(text.length, Math.floor((t - t0) * cps))));
 export const between = (t, a, b) => t >= a && t < b;
-const FR = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+const FR = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢'];
 export const spin = (t) => FR[Math.floor(t * 10) % FR.length];

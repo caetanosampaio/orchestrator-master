@@ -20,9 +20,7 @@ function state(s, t) {
   if (s.decide && t >= s.b && t < 45) return 'waiting';
   return t < s.b ? 'running' : 'done';
 }
-const LABEL = { queue: 'aguardando', running: 'executando', verifying: 'verificando…', waiting: 'aguardando você', done: 'concluída' };
 const G = { queue: 'idle', running: 'work', verifying: 'work', waiting: 'wait', done: 'ok' };
-const TONE = { queue: '', running: 'work', verifying: 'work', waiting: 'wait', done: 'ok' };
 
 function Node({ s, t, sel, compact }) {
   const st = state(s, t), k = TASKS[s.task];

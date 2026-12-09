@@ -2,7 +2,7 @@ import React from 'react';
 import { Brand } from '../components/ui/Icon.jsx';
 import { PLANOS } from '../data.js';
 
-const LINKS = [['#como-funciona', 'Como funciona'], ['#recursos', 'Recursos'], ...(PLANOS.length ? [['#planos', 'Preços']] : []), ['#perguntas', 'FAQ'], ['termos.html', 'Termos de Uso'], ['privacidade.html', 'Privacidade'], ['reembolso.html', 'Reembolso']];
+const LINKS = [['#produto', 'Produto'], ['#bots', 'Bots'], ['#recursos', 'Recursos'], ...(PLANOS.length ? [['#planos', 'Preços']] : []), ['#perguntas', 'FAQ'], ['termos.html', 'Termos de Uso'], ['privacidade.html', 'Privacidade'], ['reembolso.html', 'Reembolso']];
 
 /** Rodapé: marca, links (com as páginas legais) e o aviso de marcas. */
 export default function Footer() {

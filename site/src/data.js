@@ -9,8 +9,8 @@ export const VERSION_TAG = 'Versão 0.1 · pré-lançamento · Windows e macOS';
 
 /** Seções do menu (id da seção -> rótulo). `plans` só aparece se houver PLANOS. */
 export const NAV = [
-  { id: 'como-funciona', label: 'Como funciona' },
-  { id: 'recursos', label: 'Recursos' },
+  { id: 'produto', label: 'Produto' },
+  { id: 'bots', label: 'Bots' },
   { id: 'planos', label: 'Preços', plans: true },
   { id: 'perguntas', label: 'FAQ' },
 ];

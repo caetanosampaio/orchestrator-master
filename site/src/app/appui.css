@@ -1,8 +1,8 @@
 /* A janela do FORGE nas simulações: mesmo grafite, fios e tipografia pequena do app real (client/src/forge.css). Escopo .fw. */
 .fw { --bg: #131415; --side: #101112; --card: #181a1c; --raise: #202225; --line: rgb(255 255 255 / .075); --line2: rgb(255 255 255 / .13);
   --tx: #e7e6e2; --tx2: #b4b6bb; --dim: #85888f; --work: #e3b341; --wait: #f08c3a; --ok: #4fbf7f; --err: #ef5f5f;
-  display: flex; flex-direction: column; height: 620px; background: var(--bg); color: var(--tx); border: 1px solid #000; border-radius: 14px; overflow: hidden; font-size: 12px; line-height: 1.4; letter-spacing: 0; text-align: left; }
-.fw.compact { height: 470px; font-size: 11.5px; }
+  display: flex; flex-direction: column; height: 640px; background: var(--bg); color: var(--tx); border: 1px solid #2a2c30; border-radius: 14px; overflow: hidden; font-size: 12px; line-height: 1.4; letter-spacing: 0; text-align: left; }
+.fw.compact { height: 500px; font-size: 11.5px; }
 .fw * { box-sizing: border-box; }
 .fw .mono { font-family: var(--font-mono); font-size: 11px; }
 .fw-title { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; background: #0d0e0f; border-bottom: 1px solid var(--line); color: var(--dim); font-size: 11px; flex: none; }
@@ -50,3 +50,52 @@
 .fw ::-webkit-scrollbar { display: none; }
 [data-anim=paused] .fw :is(.fw-spin, .fw-in, .fw-flash) { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .fw :is(.fw-spin, .fw-in, .fw-flash) { animation: none !important; } }
+
+/* ---------- Terminais (cli.jsx): saída das CLIs reais, densa e mono ---------- */
+.cl-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: #0f1011; transition: box-shadow .3s; }
+.cl-pane.focus { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); }
+.cl-pane.waiting { box-shadow: inset 0 0 0 1px #f08c3a88; }
+.cl-h { display: flex; align-items: center; gap: 6px; padding: 5px 8px; background: var(--card); border-bottom: 1px solid var(--line); white-space: nowrap; min-width: 0; }
+.cl-st { font-size: 10.5px; }
+.cl-sub { display: flex; align-items: center; gap: 8px; padding: 3px 8px; color: var(--dim); border-bottom: 1px solid var(--line); font-size: 10.5px; white-space: nowrap; min-width: 0; }
+.cl-br { max-width: 120px; color: #a9b3c9; }
+.cl { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 6px 8px; font-family: var(--font-mono); font-size: 10.8px; line-height: 1.58; display: flex; flex-direction: column; justify-content: flex-end; }
+.cl > * { flex-shrink: 0; }
+.cl-row { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.cl-diff { display: flex; white-space: pre; overflow: hidden; margin: 0 -2px; border-radius: 2px; }
+.cl-diff .n { width: 30px; flex: none; text-align: right; padding-right: 6px; color: #8a8f98; }
+.cl-diff .s { width: 12px; flex: none; }
+.cl-diff .c { overflow: hidden; text-overflow: ellipsis; }
+.cl-diff.add { background: rgb(79 191 127 / .13); color: #b9f0cf; } .cl-diff.add .s { color: #6fd39a; }
+.cl-diff.del { background: rgb(239 95 95 / .13); color: #f6c1c1; } .cl-diff.del .s { color: #f28b8b; }
+.cl-diff.ctx { color: #9a9ea7; }
+.cl-done { margin-top: 2px; padding: 3px 6px; border-radius: 5px; background: rgb(79 191 127 / .08); border: 1px solid rgb(79 191 127 / .25); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--tx); }
+.cl-ask { margin-top: 4px; padding: 5px 8px; border: 1px solid #f08c3a77; border-radius: 6px; background: #1e170e; white-space: nowrap; overflow: hidden; }
+
+/* diff largo (cena de revisão) */
+.dv { font-family: var(--font-mono); font-size: 11px; line-height: 1.62; }
+.dv-file { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--card); border-bottom: 1px solid var(--line); color: var(--tx2); white-space: nowrap; overflow: hidden; }
+.dv-row { display: flex; white-space: pre; overflow: hidden; }
+.dv-row .n { width: 34px; flex: none; text-align: right; padding-right: 8px; color: #8a8f98; }
+.dv-row .s { width: 14px; flex: none; text-align: center; }
+.dv-row .c { overflow: hidden; text-overflow: ellipsis; }
+.dv-row.add { background: rgb(79 191 127 / .12); color: #c3f2d6; } .dv-row.add .s { color: #6fd39a; }
+.dv-row.del { background: rgb(239 95 95 / .12); color: #f6c7c7; } .dv-row.del .s { color: #f28b8b; }
+.dv-row.ctx { color: #9a9ea7; }
+.dv-note { margin: 4px 10px 6px 56px; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line2); background: #15171a; font-family: var(--font-sans); font-size: 11.5px; color: var(--tx2); white-space: normal; }
+.dv-hunk { color: #7f9cd8; background: rgb(91 140 255 / .07); padding: 1px 10px; white-space: pre; overflow: hidden; }
+
+/* ---------- Bots (sections/Bots.jsx) ---------- */
+.fw.bt-card { height: 340px; font-size: 11.5px; }
+.bt-bub { position: relative; z-index: 3; padding: 4px 9px; border-radius: 10px; background: #1d1f23; border: 1px solid var(--line2); color: var(--tx); font-size: 11px; line-height: 1.35; white-space: normal; text-align: center; }
+.bt-bub::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; margin-left: -4px; background: #1d1f23; border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); transform: rotate(45deg); }
+.bt-pkt { position: absolute; z-index: 2; top: calc(2.5rem + 26px); transform: translateX(-50%); padding: 1px 7px; border-radius: 99px; border: 1px solid; background: #121417; font-family: var(--font-mono); font-size: 10px; white-space: nowrap; }
+.bt-dash { animation: btdash 1.2s linear infinite; }
+@keyframes btdash { to { stroke-dashoffset: -16; } }
+[data-anim=paused] .bt-dash { animation: none; }
+@media (prefers-reduced-motion: reduce) { .bt-dash { animation: none; } }
+
+/* grade estreita da cena de terminais: 2x2 com espaço, 2 empilhados no celular */
+.cl-grid-c { grid-template-columns: 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.cl-grid-c > :nth-child(n+3) { display: none; }
+@container (min-width: 640px) { .cl-grid-c { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cl-grid-c > :nth-child(n+3) { display: flex; } }

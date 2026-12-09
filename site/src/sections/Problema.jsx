@@ -6,7 +6,7 @@ const COM = ['Terminais lado a lado, com o estado de cada agente à vista', 'Cad
 
 const List = ({ items, mark, tone }) => (
   <ul className="mt-6 grid gap-4">
-    {items.map((t) => <li key={t} className="flex gap-3 text-[18px] leading-snug"><span aria-hidden="true" className={`mt-[2px] grid size-6 shrink-0 place-items-center rounded-full text-[13px] font-bold ${tone}`}>{mark}</span><span>{t}</span></li>)}
+    {items.map((t) => <li key={t} className="flex gap-3 text-[18px] leading-snug"><span aria-hidden="true" className={`mt-[2px] grid size-6 shrink-0 place-items-center rounded-full text-[13px] font-bold ${tone}`}>{mark}</span><span className="text-ink-2">{t}</span></li>)}
   </ul>
 );
 
@@ -19,10 +19,10 @@ export default function Problema() {
         <div className="mt-12 grid gap-4 md:grid-cols-2">
           <Reveal className="card p-7 sm:p-9">
             <h3 className="text-[28px]">Sem o FORGE</h3>
-            <List items={SEM} mark="✕" tone="bg-line text-ink-2" />
+            <List items={SEM} mark="✕" tone="bg-line-2 text-ink-2" />
           </Reveal>
-          <Reveal delay={0.08} className="rounded-2xl bg-ink p-7 text-bg sm:p-9">
-            <h3 className="text-[28px] !text-bg">Com o FORGE</h3>
+          <Reveal delay={0.08} className="rounded-2xl border border-[#2c4a39] bg-[#0a140f] p-7 sm:p-9">
+            <h3 className="text-[28px]">Com o FORGE</h3>
             <List items={COM} mark="✓" tone="bg-st-ok text-[#06210f]" />
           </Reveal>
         </div>
