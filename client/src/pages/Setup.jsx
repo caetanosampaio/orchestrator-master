@@ -1,41 +1,79 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
-import { usePrefs, usePrefersReduced } from '../hooks.js';
-import { mountScene } from '../forge-scene.js';
+import { usePrefs } from '../hooks.js';
 import { prereqIssues } from '../prereqs.js';
 import AccountsPanel from '../components/AccountsPanel.jsx';
 import StatusGlyph from '../components/StatusGlyph.jsx';
-import ProviderLogo from '../components/ProviderLogo.jsx';
+import { aiShortName } from '../provider-catalog.js';
+import { AiIcon } from '../components/ProviderLogo.jsx';
 import { Icon } from '../components/ui.jsx';
-import AgentPick from '../components/AgentPick.jsx';
 import { Birgona } from '../components/Birgona.jsx';
+import Boneco from '../components/Boneco.jsx';
+import { CAST } from '../cast.mjs';
 
 const STEPS = [
   { id: 'welcome', label: 'Boas-vindas' },
-  { id: 'tools', label: 'Ferramentas' },
-  { id: 'agent', label: 'Agente' },
+  { id: 'agent', label: 'Suas IAs' }, // o que está instalado + o agente padrão, numa tela só (com a turma)
   { id: 'account', label: 'Conta' },
-  { id: 'workspace', label: 'Workspace' },
+  { id: 'workspace', label: 'Projeto' },
   { id: 'done', label: 'Pronto' },
 ];
 
-/** A cena da forja animada (pixel art própria, forge-scene.js), escalada sem suavizar. Para com "Animações reduzidas". */
-function Scene() {
-  const ref = useRef(null), reduced = usePrefersReduced();
-  useEffect(() => (ref.current ? mountScene(ref.current, { reduced }) : undefined), [reduced]);
-  return <canvas ref={ref} className="fx-setup-canvas" role="img" aria-label="Um ferreiro martela na bigorna diante da fornalha acesa; a chaminé solta fumaça." />;
+// Onde cada boneco fica em volta da Birgona (x, y em % do palco; o ponto é o pé): seis atrás, mais altos, e quatro na frente.
+const SPOTS = [[10, 40, 'back'], [26, 36, 'back'], [42, 33, 'back'], [58, 33, 'back'], [74, 36, 'back'], [90, 40, 'back'], [13, 90, 'front'], [31, 94, 'front'], [69, 94, 'front'], [87, 90, 'front']];
+
+/** Estado de cada boneco no setup: IA não instalada dorme; a escolhida comemora; todos trabalham na verificação e comemoram no fim. */
+export function castStateFor(ai, { available, stepId, agent, working }) {
+  if (available === false) return 'exited';
+  if (stepId === 'done') return 'done';
+  if (working) return 'working';
+  if (stepId === 'agent' && ai === agent) return 'done';
+  return 'idle';
 }
 
-/** Uma ferramenta no passo "Ferramentas": glifo de estado, nome, detalhe e se é obrigatória. */
-function ToolRow({ logo, name, ok, required, detail, label }) {
+/** A turma das IAs em volta da Birgona (o palco do setup). O texto ao lado diz quantas estão prontas; a cena é decorativa. */
+export function SetupCast({ providers, stepId, agent, working, mood }) {
+  const avail = new Map((providers ?? []).map((x) => [x.id, x.available === true]));
+  const ready = providers ? CAST.filter((c) => avail.get(c.ai)).length : null;
   return (
-    <li className={`fx-setup-tool${ok ? ' ok' : ''}`}>
-      <StatusGlyph state={ok ? 'done' : required ? 'failed' : 'idle'} size={15} />
-      {logo ? <ProviderLogo id={logo} size={16} /> : <Icon name="layers" size={16} />}
-      <span className="fx-setup-tool-t"><b>{name}</b><span>{detail}</span></span>
-      <span className={`fx-chip${required && !ok ? ' warn' : ''}`}>{label ?? (required ? 'obrigatório' : 'opcional')}</span>
-    </li>
+    <>
+      <div className="fx-setup-cast" aria-hidden="true">
+        <span className="fx-setup-floor" />
+        {CAST.map((c, k) => {
+          const [x, y, row] = SPOTS[k];
+          const st = castStateFor(c.ai, { available: providers ? avail.get(c.ai) === true : undefined, stepId, agent, working });
+          return <span key={c.ai} className={`fx-setup-spot ${row}`} style={{ left: `${x}%`, top: `${y}%` }}><Boneco id={c.ai} state={st} size={96} delay={k * 0.11} /></span>;
+        })}
+        <span className="fx-setup-anvil"><Birgona size={200} mood={mood} /></span>
+      </div>
+      <p className="fx-setup-tag">{ready === null ? 'Seus agentes de IA, trabalhando juntos na mesma forja.' : `${ready} de ${CAST.length} IAs prontas neste computador. As que dormem ainda não estão instaladas.`}</p>
+    </>
+  );
+}
+
+/**
+ * Passo "Suas IAs": as 10 IAs como cartões com o ícone de cada uma (a não instalada fica esmaecida); os bonecos ficam no palco da esquerda.
+ * Um clique escolhe o agente padrão (rádios: setas do teclado também funcionam); no palco, a escolhida comemora.
+ * Classes próprias (fx-setup-ai*): o seletor antigo usava ".ap", o mesmo nome da tela de preparação das IAs (position: fixed em tela cheia),
+ * e a lista cobria o botão Continuar.
+ */
+function AiGrid({ providers, value, onChange }) {
+  const name = useId(), byId = new Map((providers ?? []).map((x) => [x.id, x]));
+  return (
+    <fieldset className="fx-setup-ais"><legend className="sr">Agente padrão</legend>
+      {CAST.map((c) => {
+        const pr = byId.get(c.ai), on = value === c.ai, avail = pr ? pr.available === true : null;
+        return (
+          <label key={c.ai} className={`fx-setup-ai${on ? ' on' : ''}${avail === false ? ' off' : ''}`}>
+            <input type="radio" name={name} value={c.ai} checked={on} onChange={() => onChange(c.ai)} />
+            <span className="fx-setup-ai-ico"><AiIcon id={c.ai} size={22} /></span>
+            <span className="fx-setup-ai-t"><b>{aiShortName(c.ai, pr?.label)}</b><small>{avail === null ? 'verificando…' : avail ? 'instalada' : 'não instalada'}</small></span>
+            {on && <span className="fx-setup-ai-pick">padrão</span>}
+          </label>
+        );
+      })}
+    </fieldset>
   );
 }
 
@@ -52,13 +90,10 @@ export default function Setup({ onFinish }) {
   const [checking, setChecking] = useState(false);
   const [path, setPath] = useState(''), [wsName, setWsName] = useState(''), [check, setCheck] = useState(null), [busy, setBusy] = useState(false);
   const [agent, setAgent] = useState(() => (prefs.providerChosen ? prefs.provider : null)); // do instalador, se ele perguntou; senão nada vem marcado
-  const saveAgent = () => { if (agent) { setPref('provider', agent); setPref('providerChosen', true); } go(3); };
+  const saveAgent = () => { if (agent) { setPref('provider', agent); setPref('providerChosen', true); } go(2); };
   const step = STEPS[i];
   const p = state?.prereqs ?? {};
   const issues = useMemo(() => prereqIssues(state, terminals?.providers), [state, terminals]);
-  const claudeOk = p.claude ? p.claude.available === true : state?.executor?.available !== false;
-  const codex = (terminals?.providers ?? []).find((x) => x.id === 'codex');
-  const anyAi = claudeOk || (terminals?.providers ?? []).some((x) => x.id !== 'claude' && x.available === true); // nenhuma IA é obrigatória em si: basta uma delas (Codex, Gemini, OpenCode, Cursor…)
   const loginOk = !(p.login?.known === true && p.login.loggedIn === false); // alguma conta conectada de alguma IA (o servidor decide)
   const go = (n) => { setDir(n > i ? 1 : -1); setI(Math.max(0, Math.min(STEPS.length - 1, n))); };
   const finish = () => { setPref('setupDone', true); onFinish?.(); };
@@ -69,7 +104,7 @@ export default function Setup({ onFinish }) {
     try {
       const ws = await api.post('/api/workspaces', { path, name: wsName });
       await api.post(`/api/workspaces/${ws.id}/activate`);
-      notify(`Workspace "${ws.name}" pronto.`); await refresh(); go(5);
+      notify(`Workspace "${ws.name}" pronto.`); await refresh(); go(4);
     } catch (err) { setCheck({ ok: false, error: err.message }); } finally { setBusy(false); }
   };
   // Enter avança nos passos sem formulário; Esc não fecha (o setup só sai por "Pular" ou "Abrir o Forge")
@@ -80,8 +115,7 @@ export default function Setup({ onFinish }) {
     <div className="fx-setup" role="dialog" aria-modal="true" aria-labelledby="fx-setup-t">
       <div className="fx-setup-art">
         <div className="fx-setup-brand"><span className="fx-setup-logo" aria-hidden="true"><Birgona size={30} mood={checking || busy ? 'working' : step.id === 'done' ? 'happy' : 'idle'} /></span><b>Forge</b></div>
-        <div className="fx-setup-stage"><Scene /></div>
-        <p className="fx-setup-tag">Seus agentes de IA, trabalhando juntos na mesma forja.</p>
+        <div className="fx-setup-stage"><SetupCast providers={terminals?.providers} stepId={step.id} agent={agent} working={checking || busy} mood={checking || busy ? 'working' : step.id === 'done' ? 'happy' : 'idle'} /></div>
       </div>
       <div className="fx-setup-side">
         <ol className="fx-setup-steps" aria-label="Etapas do setup">
@@ -95,35 +129,23 @@ export default function Setup({ onFinish }) {
           {step.id === 'welcome' && <>
             <Birgona size={64} mood="happy" className="fx-setup-mascot" />
             <h1 id="fx-setup-t">Bem-vindo ao Forge</h1>
-            <p className="fx-setup-lead">Aqui cada agente (Claude Code, Codex) trabalha no próprio terminal, e você acompanha a equipe inteira ao vivo. Vamos acender a forja em poucos passos.</p>
+            <p className="fx-setup-lead">Aqui cada IA trabalha no próprio terminal e você acompanha a turma inteira ao vivo. São quatro passos rápidos: suas IAs, a conta, o primeiro projeto e pronto.</p>
             <label className="fx-setup-field">Como quer ser chamado?
               <input data-autofocus="" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Seu nome (opcional)" onKeyDown={(e) => { if (e.key === 'Enter') { setPref('name', name); go(1); } }} />
             </label>
             <div className="fx-setup-actions"><button type="button" className="btn primary" onClick={() => { setPref('name', name); go(1); }}>Começar<Icon name="arrowRight" size={14} /></button></div>
           </>}
-          {step.id === 'tools' && <>
-            <h1 id="fx-setup-t">As ferramentas da forja</h1>
-            <p className="fx-setup-lead">O Forge abre os agentes que já estão instalados neste computador. Você precisa de pelo menos uma IA, a que preferir.</p>
-            <ul className="fx-setup-tools">
-              <ToolRow logo="claude" name="Claude Code" required={!anyAi} label={anyAi ? 'opcional' : 'precisa de uma IA'} ok={claudeOk} detail={claudeOk ? (p.claude?.version || 'instalado') : 'não encontrado'} />
-              <ToolRow logo="codex" name="Codex CLI" required={!anyAi} label={anyAi ? 'opcional' : 'precisa de uma IA'} ok={!!codex?.available} detail={codex?.available ? 'instalado' : 'não encontrado (pode instalar depois)'} />
-              <ToolRow name="Git" ok={p.git?.available !== false} detail={p.git?.available === false ? 'não encontrado: worktrees e relatórios ficam desligados' : (p.git?.version || 'instalado')} />
-            </ul>
+          {step.id === 'agent' && <>
+            <h1 id="fx-setup-t">Suas IAs</h1>
+            <p className="fx-setup-lead">{prefs.providerChosen ? 'Você escolheu na instalação; pode mudar agora. ' : ''}Escolha o agente padrão: terminais e conversas abrem com ele quando você não escolher outro. As esmaecidas ainda não estão instaladas neste computador.</p>
+            <AiGrid providers={terminals?.providers} value={agent} onChange={setAgent} />
+            {agent && (terminals?.providers ?? []).find((x) => x.id === agent)?.available === false && <p className="fx-setup-note">{aiShortName(agent)} ainda não está instalada: até você instalar, o Forge abre com outra IA e avisa qual é a padrão.</p>}
             {issues.filter((x) => x.id !== 'login').map((x) => <p key={x.id} className="fx-setup-note">{x.steps[0]}</p>)}
+            <p className="fx-setup-note"><StatusGlyph state={p.git?.available === false ? 'idle' : 'done'} size={12} /> Git: {p.git?.available === false ? 'não encontrado (worktrees e relatórios ficam desligados)' : (p.git?.version || 'instalado')}</p>
             <div className="fx-setup-actions">
               <button type="button" className="btn quiet" onClick={() => go(0)}>Voltar</button>
               <span className="grow" />
               <button type="button" className="btn" onClick={recheck} disabled={checking}>{checking ? 'Verificando…' : 'Verificar de novo'}</button>
-              <button type="button" className="btn primary" data-autofocus="" onClick={() => go(2)}>{anyAi ? 'Continuar' : 'Continuar mesmo assim'}<Icon name="arrowRight" size={14} /></button>
-            </div>
-          </>}
-          {step.id === 'agent' && <>
-            <h1 id="fx-setup-t">O seu agente padrão</h1>
-            <p className="fx-setup-lead">{prefs.providerChosen ? 'Você escolheu na instalação; pode mudar agora.' : 'Terminais e conversas abrem com ele quando você não escolher outro.'}</p>
-            <AgentPick providers={terminals?.providers} value={agent} onChange={setAgent} />
-            <div className="fx-setup-actions">
-              <button type="button" className="btn quiet" onClick={() => go(1)}>Voltar</button>
-              <span className="grow" />
               <button type="button" className="btn primary" data-autofocus="" onClick={saveAgent}>{agent ? 'Continuar' : 'Decidir depois'}<Icon name="arrowRight" size={14} /></button>
             </div>
           </>}
@@ -132,9 +154,9 @@ export default function Setup({ onFinish }) {
             <p className="fx-setup-lead">{loginOk ? 'Encontramos uma conta conectada. Você pode adicionar outras agora ou depois, em Configurações > Contas.' : 'O Forge precisa de uma conta conectada de alguma IA. A do Claude Code entra pelo navegador e volta para cá sozinha; a do Codex, com codex login num terminal.'}</p>
             <div className="fx-setup-embed"><AccountsPanel /></div>
             <div className="fx-setup-actions">
-              <button type="button" className="btn quiet" onClick={() => go(2)}>Voltar</button>
+              <button type="button" className="btn quiet" onClick={() => go(1)}>Voltar</button>
               <span className="grow" />
-              <button type="button" className="btn primary" data-autofocus="" onClick={() => go(4)}>Continuar<Icon name="arrowRight" size={14} /></button>
+              <button type="button" className="btn primary" data-autofocus="" onClick={() => go(3)}>Continuar<Icon name="arrowRight" size={14} /></button>
             </div>
           </>}
           {step.id === 'workspace' && <>
@@ -150,11 +172,11 @@ export default function Setup({ onFinish }) {
               </label>
               {check && (check.ok ? <p className="fx-setup-note ok" role="status"><StatusGlyph state="done" size={12} /> Pasta válida · {check.hasGit ? 'repositório Git' : 'sem Git'}</p> : <p className="fx-setup-note err" role="alert">{check.error}</p>)}
               <div className="fx-setup-actions">
-                <button type="button" className="btn quiet" onClick={() => go(3)}>Voltar</button>
+                <button type="button" className="btn quiet" onClick={() => go(2)}>Voltar</button>
                 <span className="grow" />
                 <button type="button" className="btn" onClick={validate} disabled={!path.trim()}>Validar</button>
                 {path.trim() ? <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Adicionando…' : 'Adicionar e continuar'}</button>
-                  : <button type="button" className="btn primary" onClick={() => go(5)}>{workspaces.length ? 'Continuar' : 'Fazer depois'}<Icon name="arrowRight" size={14} /></button>}
+                  : <button type="button" className="btn primary" onClick={() => go(4)}>{workspaces.length ? 'Continuar' : 'Fazer depois'}<Icon name="arrowRight" size={14} /></button>}
               </div>
             </form>
           </>}

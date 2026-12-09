@@ -102,8 +102,8 @@ test('instaladores: NSIS com lateral, cabeçalho e ícones; .dmg com fundo e pos
 test('setup do primeiro uso: aparece só depois de ler as preferências do servidor, usa a cena animada, grava setupDone ao concluir ou pular e pode ser refeito', () => {
   const app = src('App.jsx'), setup = src('pages/Setup.jsx');
   assert.match(app, /const showSetup = prefs\.setupDone !== true && ui\.status\.state !== 'loading'/); assert.match(app, /suspended=\{!!dialog \|\| view === 'settings' \|\| showSetup\}/, 'o aviso de pré-requisitos não briga com o setup');
-  assert.match(setup, /mountScene\(ref\.current, \{ reduced \}\)/); assert.match(setup, /setPref\('setupDone', true\)/); assert.match(setup, /Pular o setup/);
-  for (const s of ['welcome', 'tools', 'account', 'workspace', 'done']) assert.match(setup, new RegExp(`id: '${s}'`));
+  assert.match(setup, /<SetupCast providers=\{terminals\?\.providers\}/, 'o palco do setup é a turma das IAs (decisão do usuário, 09/12)'); assert.match(setup, /setPref\('setupDone', true\)/); assert.match(setup, /Pular o setup/);
+  for (const s of ['welcome', 'agent', 'account', 'workspace', 'done']) assert.match(setup, new RegExp(`id: '${s}'`)); // "Ferramentas" e "Agente" viraram um passo só, "Suas IAs" (09/12)
   assert.match(setup, /<AccountsPanel \/>/, 'a conta conecta pelo fluxo real de Configurações > Contas');
   assert.match(src('components/settings/AppSections.jsx'), /setPref\('setupDone', false\)/);
   assert.match(app, /window\.addEventListener\('hashchange', on\)/, 'o menu da bandeja troca a página');
