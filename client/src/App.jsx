@@ -103,8 +103,9 @@ function ForgeApp() {
   // conveniências por navegador (o servidor não precisa saber): painel Live aberto e barra lateral recolhida
   const [liveOpen, setLiveOpen] = useState(() => { try { return localStorage.getItem('forge.live.open') !== '0'; } catch { return true; } });
   const [sideHidden, setSideHidden] = useState(() => { try { return localStorage.getItem('forge.side.hidden') === '1'; } catch { return false; } });
+  const [liveHidden, setLiveHidden] = useState(() => { try { return localStorage.getItem('forge.live.open') === '0'; } catch { return false; } }); // o usuário ocultou o painel: não abre mais sozinho até ele abrir de novo
   const [liveHint, setLiveHint] = useState(null); // 'build' = o painel abriu sozinho por causa de uma missão (abre na aba Construção); some assim que o usuário abre/fecha o painel
-  const toggleLive = useCallback(() => { setLiveHint(null); setLiveOpen((o) => { try { localStorage.setItem('forge.live.open', o ? '0' : '1'); } catch { /* local */ } return !o; }); }, []);
+  const toggleLive = useCallback(() => { setLiveHint(null); setLiveOpen((o) => { try { localStorage.setItem('forge.live.open', o ? '0' : '1'); } catch { /* local */ } return !o; }); setLiveHidden((h) => !h); }, []);
   const toggleSide = useCallback(() => { setSideHidden((h) => { try { localStorage.setItem('forge.side.hidden', h ? '0' : '1'); } catch { /* local */ } return !h; }); setTimeout(() => window.dispatchEvent(new Event('resize')), 220); }, []);
   const [focusReq, setFocusReq] = useState(null); // terminal clicado na sidebar: o Cockpit o amplia assim que ele é do workspace aberto
   const [wsMenu, setWsMenu] = useState(null), [cockpitReq, setCockpitReq] = useState(null); // menu e janelas do workspace; o que o menu pede ao Cockpit (abrir terminal ou time)
@@ -133,7 +134,7 @@ function ForgeApp() {
   useEffect(() => { setHiddenTerminals?.(flowTermIds); }, [flowTermIds, setHiddenTerminals]); // e não contam no "terminou" (!) dos workspaces da barra lateral
   // Painel Live abre sozinho quando a equipe do workspace aberto começa a trabalhar (preferência liveAutoOpen). Só setLiveOpen: NÃO grava forge.live.open, não usa focus() nem rola a página.
   const autoOpenLive = useCallback(({ mission }) => { setLiveHint(mission ? 'build' : null); setLiveOpen(true); }, []);
-  useLiveAutoOpen({ wsId: state?.activeWorkspace?.id ?? null, flows: flowsData.flows, sessions: terminals?.sessions, workingIds, liveOpen, open: autoOpenLive });
+  useLiveAutoOpen({ wsId: state?.activeWorkspace?.id ?? null, flows: flowsData.flows, sessions: terminals?.sessions, workingIds, liveOpen, open: autoOpenLive, hidden: liveHidden });
   const termStream = useMemo(() => createTerminalStream(), []); // UMA conexão SSE de terminais para o Cockpit e para o dock da página Missões (o servidor limita as conexões)
   useEffect(() => () => termStream.close(), [termStream]);
   const goView = useCallback((v) => { setView(v); setNavOpen(false); history.replaceState(null, '', v === 'missions' ? '#/missions' : v === 'settings' ? '#/settings' : v === 'cockpit' ? '#/cockpit' : location.pathname + location.search); }, []); // Início = sem hash (é o padrão)

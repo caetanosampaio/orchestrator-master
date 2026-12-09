@@ -128,7 +128,7 @@ export function useChanges(wsId, active, busy) {
  * NÃO grava `forge.live.open`, não usa focus() e não rola a página: só chama `open({ mission })` (o App faz setLiveOpen(true)).
  * O "trabalhando" só vira falso depois de BUSY_OFF_MS estável: um agente ocioso entre etapas não conta como fim do trabalho (nem reabre o painel que o usuário fechou).
  */
-export function useLiveAutoOpen({ wsId, flows, sessions, workingIds, liveOpen, open }) {
+export function useLiveAutoOpen({ wsId, flows, sessions, workingIds, liveOpen, open, hidden = false }) {
   const [enabled] = useAutoOpenPref();
   const raw = workspaceBusy(wsId, { flows, sessions, workingIds });
   const [held, setHeld] = useState(() => ({ ws: wsId, v: raw }));
@@ -145,9 +145,9 @@ export function useLiveAutoOpen({ wsId, flows, sessions, workingIds, liveOpen, o
     if (!ready) return;
     if (mem.current && mem.current.ws !== wsId) mem.current = null; // workspace novo: nova linha de base, sem disparo
     const first = !mem.current;
-    const r = autoOpenStep(mem.current?.m ?? null, { busy: first ? raw : busy, liveOpen, enabled });
+    const r = autoOpenStep(mem.current?.m ?? null, { busy: first ? raw : busy, liveOpen, enabled, hidden });
     mem.current = { ws: wsId, m: r.mem };
     if (r.open) openRef.current?.({ mission: !!missionProgress(flows, wsId) });
-  }, [busy, liveOpen, enabled, wsId, ready]); // eslint-disable-line react-hooks/exhaustive-deps -- `raw` e `flows` só servem de linha de base e de dica de aba
+  }, [busy, liveOpen, enabled, hidden, wsId, ready]); // eslint-disable-line react-hooks/exhaustive-deps -- `raw` e `flows` só servem de linha de base e de dica de aba
   return busy;
 }

@@ -59,15 +59,17 @@ export function shouldAutoOpen({ prevBusy, busy, enabled, liveOpen, dismissed })
 /**
  * Um passo da máquina de abertura automática. `mem` começa em null: a primeira leitura é só a linha de base e NUNCA abre (abrir o app com a equipe
  * já trabalhando não deve mexer na tela). `dismissed` liga quando o usuário fecha o painel durante o trabalho e só desliga quando o trabalho para.
+ * `hidden` = o usuário ocultou o painel de propósito (fica gravado entre sessões): enquanto valer, NUNCA abre sozinho; só volta a abrir depois que ele mesmo abrir o painel.
+ * (Só `dismissed` não bastava: ele se perde quando o trabalho "para" por 8 s entre etapas e nunca vê o fechamento feito com a equipe parada.)
  * Devolve { mem, open }.
  */
-export function autoOpenStep(mem, { busy, liveOpen, enabled }) {
+export function autoOpenStep(mem, { busy, liveOpen, enabled, hidden = false }) {
   const b = busy === true, o = liveOpen === true;
   if (!mem) return { mem: { prevBusy: b, prevOpen: o, dismissed: false }, open: false };
   let dismissed = mem.dismissed;
   if (!b) dismissed = false;
   else if (mem.prevOpen && !o) dismissed = true;
-  const open = shouldAutoOpen({ prevBusy: mem.prevBusy, busy: b, enabled: enabled === true, liveOpen: o, dismissed });
+  const open = shouldAutoOpen({ prevBusy: mem.prevBusy, busy: b, enabled: enabled === true && hidden !== true, liveOpen: o, dismissed });
   return { mem: { prevBusy: b, prevOpen: o || open, dismissed }, open };
 }
 

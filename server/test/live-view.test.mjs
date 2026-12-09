@@ -156,3 +156,13 @@ test('pollAction: index.html que aparece depois (disponível mas sem listener) e
   assert.equal(L.pollAction({ available: true, running: true }, false), 'relight', 'sem a resposta do POST (path/entry) ainda');
   assert.equal(L.pollAction({ available: true, running: true }, true), 'adopt');
 });
+
+test('autoOpenStep: painel oculto pelo usuário (hidden) nunca abre sozinho, nem com a equipe parada entre etapas nem em trabalho novo; volta a abrir quando ele abre de novo', () => {
+  const run = (steps) => { let mem = null; return steps.map(([busy, liveOpen, hidden]) => { const r = L.autoOpenStep(mem, { busy, liveOpen, enabled: true, hidden }); mem = r.mem; return r.open; }); };
+  // fechou com a equipe PARADA (o `dismissed` antigo nunca via isso) e um trabalho novo começa
+  assert.deepEqual(run([[false, true, false], [false, false, true], [true, false, true]]), [false, false, false]);
+  // fechou durante o trabalho, o trabalho parou (dismissed zera) e recomeçou: continua fechado
+  assert.deepEqual(run([[true, true, false], [true, false, true], [false, false, true], [true, false, true]]), [false, false, false, false]);
+  // o usuário abriu de novo (hidden desligou) e fechou por conta da equipe parada → volta a valer o comportamento normal
+  assert.deepEqual(run([[false, false, true], [false, false, false], [true, false, false]]), [false, false, true]);
+});
