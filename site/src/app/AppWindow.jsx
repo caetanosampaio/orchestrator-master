@@ -10,9 +10,9 @@ const NAV = [['inicio', 'Início', 'desktop'], ['missoes', 'Missões', 'flow'], 
  * área central, painel direito opcional e barra de status. `compact`: sem barra lateral e sem painel direito (telas estreitas).
  * Rótulos do app real (client/src/components/Sidebar.jsx, StatusBar.jsx). Tudo decorativo: o pai descreve a cena com role="img".
  */
-export default function AppWindow({ compact = false, active = 'terminais', badge = 0, sessions = [], tabs = [], top, right, rightTitle, rightIcon = 'users', status, children }) {
+export default function AppWindow({ compact = false, active = 'terminais', badge = 0, sessions = [], tabs = [], top, right, rightTitle, rightIcon = 'users', status, height, children }) {
   return (
-    <div className={`fw ${compact ? 'compact' : ''}`}>
+    <div className={`fw ${compact ? 'compact' : ''}`} style={height ? { height } : undefined}>
       <div className="fw-title"><i /><i /><i /><span className="ml-2">FORGE</span></div>
       <div className="fw-body">
         {!compact && (

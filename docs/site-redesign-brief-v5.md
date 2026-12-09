@@ -1,0 +1,18 @@
+# Site v5: Missões como canvas de terminais conectados — briefing
+
+Continua `docs/site-redesign-brief-v4.md` (tema preto, fundo de matriz, cenas por rolagem sem abas, só `site/`, mesmas regras de veracidade, acessibilidade, pausa, reduced-motion, build em pasta temporária, sem commit/push/instalação). Sincronize a worktree com o `main` antes.
+
+## Pedido do usuário
+Gravação `Gravando 2026-12-09 182632.mp4` (na raiz; o maestro extraiu 6 quadros: leia as imagens `scratchpad\vid2\f01.jpg`…`f06.jpg`, ou extraia você com ffmpeg em pasta temporária). É o app Maestri: um **canvas infinito com grade fina**; **terminais reais como janelas soltas** (barra de título pequena com ícone e nome, corpo de terminal, rodapé com a pasta); **linhas tracejadas curvas ligando um terminal ao outro** (um agente conversa com o outro, com uma setinha/pulso correndo pela linha); barra de ferramentas no alto (novo terminal, ligar, atualizar); e o diálogo **"Novo terminal"** (início rápido: Claude Code, Codex, Gemini CLI, OpenCode, Shell; abas Detalhes/Aparência; nome, comando, "Monitorar atividade"; Cancelar/Criar). O usuário quer **algo desse jeito para a parte de Missões do site**, e vai depois implementar esse workflow de terminais no próprio FORGE. **Mostre normalmente, sem selo "em breve" nem "teste"**.
+
+## O que fazer
+Troque a cena atual de Missões (etapas em lista/grafo) por uma cena **"Missão em canvas"**, em tela cheia na rolagem (como as outras, toca sozinha em vista, pausa fora, estático em reduced-motion), no **estilo FORGE escuro** (não copie o visual claro, o nome nem o texto do Maestri: só o conceito):
+1. Canvas com grade de pontos/linhas sutil, janelas de terminal flutuantes de tamanhos diferentes, posicionadas livremente, com os logos reais das IAs (`AiLogo`), papel, modelo·esforço, branch, tokens, cronômetro e saída de CLI bonita (use `app/cli.jsx`).
+2. **Conexões tracejadas** entre as janelas (SVG curvo): o pulso corre pela linha quando um agente envia a tarefa ou devolve o `report_done`; um rótulo curto no meio da linha (ex.: "send_task · escrever testes", "report_done"). A missão é o conjunto: Maestro → construtores em paralelo → revisor → entrega; **um passo de verificação** (`npm test`) e o **gate humano** (Aceitar / Pedir para continuar / Recusar) aparecem como cartão/nó no canvas.
+3. Roteiro de ~40 s em loop: o cursor abre o diálogo **"Novo terminal"** (início rápido com as IAs; escolhe uma e clica em Criar) → a janela nasce no canvas com animação → o usuário arrasta uma linha de um terminal ao outro (conexão criada) → as tarefas fluem pelas linhas, as janelas trabalham, o gate humano pede decisão, o cursor clica Aceitar → entrega integrada. Toolbar no alto com ícones (novo terminal, ligar, ajustar à tela).
+4. Texto da seção (título gigante + 1–2 linhas) coerente: monte a missão desenhando quem conversa com quem; cada terminal é uma IA de verdade na sua cópia do código; você aprova nos pontos de decisão. Use só fatos que existem (missões: etapas, dependências, paralelo, verificação, decisão humana, agenda; terminais com PTY real; cópias isoladas) e o desenho em canvas como a forma de montar; nenhuma métrica inventada, tudo marcado "Demonstração ilustrativa".
+5. Celular (≤ 640 px): variante compacta (3–4 janelas empilhadas ou numa faixa, linhas verticais), sem rolagem horizontal.
+Atualize `site/src/data.js`/Recursos/FAQ onde "Missões" descrever a forma antiga, mantendo os limites reais de plano (12 etapas, 4 em paralelo, Pro).
+
+## Entrega
+`report_done`: o que mudou, arquivos criados/alterados/removidos, origem dos rótulos, o que cortou e como conferiu (390, 768 e 1440 px, console limpo, build em pasta temporária).

@@ -4,7 +4,7 @@ import { useClock } from '../app/clock.js';
 import Terminais, * as T1 from '../app/scenes/Terminais.jsx';
 import MaestroChat, * as T2 from '../app/scenes/MaestroChat.jsx';
 import Revisao, * as T3 from '../app/scenes/Revisao.jsx';
-import Missoes, * as T4 from '../app/scenes/Missoes.jsx';
+import MissaoCanvas, * as T4 from '../app/scenes/MissaoCanvas.jsx';
 import Harness, * as T5 from '../app/scenes/Harness.jsx';
 import Contas, * as T6 from '../app/scenes/Contas.jsx';
 
@@ -22,10 +22,10 @@ const SCENES = [
     text: 'O construtor trabalha numa worktree do git, na própria branch, sem tocar na sua. Outro agente, até de outra IA, lê o diff e comenta. Você checa a integração e decide se entra.',
     foot: 'O servidor recusa apagar uma worktree com trabalho não integrado.',
     label: 'O diff da branch de um construtor com números de linha, o comentário do revisor do Codex na linha 44 e o painel de worktree checando e concluindo a integração.' },
-  { id: 'missoes', n: '04', kicker: 'Missões em etapas', title: 'Trabalho grande, em etapas.', C: Missoes, M: T4,
-    text: 'Etapas com dependências e ramos em paralelo, cada uma num terminal real. Um comando de verificação roda antes da integração. Se um agente para sem confirmar, a decisão é sua.',
-    foot: 'No Pro: até 12 etapas, 4 em paralelo, com agenda.',
-    label: 'Uma missão com quatro etapas: mapear, criar e testar em paralelo, revisar; verificação com npm test e a decisão humana antes da integração.' },
+  { id: 'missoes', n: '04', kicker: 'Missão em canvas', title: 'Desenhe quem conversa com quem.', C: MissaoCanvas, M: T4,
+    text: 'Monte a missão no canvas: cada janela é uma IA de verdade num terminal real, na sua cópia do código, e cada linha diz quem passa trabalho a quem. Etapas em paralelo, verificação antes de integrar e, nos pontos de decisão, quem aprova é você.',
+    foot: 'No Pro: até 12 etapas, 4 em paralelo, com verificação e agenda.',
+    label: 'Canvas de uma missão: o diálogo Novo terminal cria um terminal do Codex, uma linha tracejada o liga ao Maestro, as tarefas correm pelas linhas até dois construtores e um revisor, você aceita a etapa no cartão de decisão, o npm test passa e a entrega é integrada.' },
   { id: 'harness', n: '05', kicker: 'Quem faz cada tarefa', title: 'Cada tarefa, a IA certa.', C: Harness, M: T5,
     text: '16 tipos de tarefa em 5 grupos, cada um com IA, modelo, esforço e skills. O Maestro lê a tabela e manda o tipo em cada tarefa; a aprovação continua sua.',
     foot: 'No Pro você edita as rotas; no Grátis vale o padrão de fábrica.',

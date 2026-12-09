@@ -43,7 +43,7 @@ export const PLANOS = [
       { t: 'Agentes personalizados', d: 'até 20 no harness, com instrução própria' },
       { t: '17 skills prontas', d: 'e loadouts de skills e MCPs por papel' },
       { t: 'Times montados por você', d: 'cada vaga com o seu papel, IA, modelo e skills' },
-      { t: 'Missões em etapas', d: 'até 12 etapas, 4 em paralelo, com verificação e agenda' },
+      { t: 'Missões em canvas', d: 'até 12 etapas, 4 em paralelo, com verificação e agenda' },
       { t: 'Multi-conta e telemetria', d: 'tokens e custo por agente' },
       { t: 'Modo autônomo e Painel Live', d: 'opcionais, quando você quiser' },
     ],
@@ -72,7 +72,7 @@ export const FAQ = [
   { q: 'Meu código passa por algum servidor do FORGE?', a: 'Não. O FORGE roda na sua máquina e escuta só em 127.0.0.1. Quem fala com o provedor é a CLI oficial de cada IA (o Claude Code com a Anthropic, o Codex CLI com a OpenAI e assim por diante), como já acontece quando você as usa sozinhas.' },
   { q: 'Os agentes mexem na minha branch principal?', a: 'Os construtores trabalham numa cópia isolada (worktree do git) e fazem commits na própria branch: as tarefas do Maestro só chegam à sua branch quando você integra. As missões têm integração automática no fim, que você pode desligar: ela só acontece sem conflito, com a pasta limpa e depois de passar no seu comando de verificação, se houver um. O envio ao remoto é opcional.' },
   { q: 'Preciso aprovar tudo?', a: 'Na instalação nova, cada tarefa do Maestro espera o seu sinal. Existe um modo autônomo, que você liga nas Configurações, com confirmação: com ele, as tarefas são entregues na hora e os terminais novos abrem com acesso total. Nas missões, o acesso total é escolhido por missão.' },
-  { q: 'O que são as missões?', a: 'Trabalhos maiores em etapas: cada uma tem papel, IA, modelo e esforço, roda num terminal real e só começa quando as anteriores terminam. Você monta à mão ou conversa com o Planejador, que lê o projeto e propõe as etapas. Dá para agendar, e a missão interrompida espera o seu Retomar.' },
+  { q: 'O que são as missões?', a: 'Trabalhos maiores em etapas: cada uma tem papel, IA, modelo e esforço, roda num terminal real e só começa quando as anteriores terminam. Você monta no canvas, ligando um terminal ao outro, ou conversa com o Planejador, que lê o projeto e propõe as etapas. Dá para agendar, e a missão interrompida espera o seu Retomar.' },
   { q: 'Em quais sistemas roda?', a: 'Windows 10 e 11, e Macs com chip Apple (M1 ou mais novo). Os instaladores ainda não têm assinatura paga. No Windows, no aviso de editor desconhecido, clique em Mais informações e em Executar assim mesmo. No Mac, depois de tentar abrir, vá em Ajustes do Sistema > Privacidade e Segurança e clique em Abrir mesmo assim. No Mac a atualização ainda é manual: baixe a versão nova aqui.' },
   { q: 'Quanto custa?', a: 'Tem o plano Grátis para experimentar, o Pro por R$ 49 por mês (ou R$ 468 por ano) e o Equipes por R$ 89 por usuário ao mês (ou R$ 852 por usuário ao ano). A assinatura de IA é à parte e continua sua, com o provedor.', link: { href: '#planos', label: 'Ver os planos' } },
 ];

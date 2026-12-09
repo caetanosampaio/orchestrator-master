@@ -8,7 +8,7 @@ const ITEMS = [
   ['Quem faz cada tarefa', '16 tipos de tarefa por IA, modelo e esforço. No Pro, você edita as rotas.', 'Pro', 3],
   ['Cópias isoladas do código', 'Cada construtor trabalha numa cópia (worktree do git), na própria branch.', 'Grátis', 0],
   ['Revisão por outra IA', 'Outro agente, até de outra IA, revisa antes de a entrega entrar no código.', 'Grátis', 2],
-  ['Missões em etapas', 'Até 12 etapas, 4 em paralelo, com verificação e agenda.', 'Pro', 2],
+  ['Missões em canvas', 'Terminais ligados por linhas: quem passa trabalho a quem. Até 12 etapas, 4 em paralelo, com verificação e agenda.', 'Pro', 2],
   ['Chat ou terminal', 'A mesma sessão, com as mesmas permissões. O chat completo é do Claude Code hoje.', null, 1],
   ['Contas e limites', 'Janela de 5 h e semana de cada assinatura. Consumo por agente e várias contas no Pro.', 'Grátis · Pro', 4],
   ['Skills, agentes e times', 'No Pro: 17 skills prontas, até 20 agentes e times montados vaga por vaga.', 'Pro', 3],
