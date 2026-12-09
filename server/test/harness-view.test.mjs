@@ -43,7 +43,7 @@ test('o Forjador: arte própria (bigorna com chama, rosto de brasa, martelo e fa
   const cls = (list) => new Set(list.map((s) => s.cls));
   for (const k of ['steel', 'steel-hi', 'steel-lo', 'steel-dk', 'flame', 'flame-in', 'flame-hot', 'gold', 'ember', 'wood']) assert.ok(cls(FORGE_SHAPES).has(k), `falta ${k}`);
   assert.equal(SPARK_SHAPES.filter((s) => s.cls === 'eye').length, 2);
-  const px = src('pixel-mascot.js'); assert.ok(!/forge|steel|ember/i.test(px.replace(/\/\/[^\n]*/g, '')), 'o mascote das IAs não tem peças do Forjador');
+  assert.ok(!fs.existsSync(new URL('../../client/src/pixel-mascot.js', import.meta.url)), 'o mascote em pixel art das IAs foi removido');
   const css = src('harness.css'); for (const k of ['fm-steel', 'fm-ember', 'fm-gold', 'fm-flame', 'fm-wood', 'fm-eye']) assert.match(css, new RegExp(`\\.${k}\\b`));
   assert.ok(!/ForgeMascot|PixelMascot|ProviderMascot|forge-mascot|pixel-mascot/.test(src('components/settings/SmithSection.jsx') + src('components/SmithSprite.jsx')), 'o ferreiro é um visual novo, sem os mascotes antigos');
 });

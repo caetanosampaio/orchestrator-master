@@ -73,10 +73,7 @@ test('slotChoiceLabels: usa o rótulo do servidor, o id quando fora da lista e "
 test('bonequinhos: cada IA tem a sua cor (a das telas de referência); desconhecida fica em cinza; o corpo em pixel art é o mesmo para todas', () => {
   assert.notEqual(providerColor('claude'), providerColor('codex')); assert.match(providerColor('claude'), /^#[0-9a-f]{6}$/i); assert.equal(providerColor('x'), '#9aa3b2');
   assert.deepEqual(Object.keys(PROVIDER_COLORS).sort(), ['claude', 'codex']);
-  const logo = src('components/ProviderLogo.jsx'), m = logo.slice(logo.indexOf('export function ProviderMascot'));
-  assert.match(m, /providerColor\(id\)/); assert.match(m, /<PixelMascot /); assert.ok(!/CLAUDE_ORANGE|#d87756/i.test(m), 'a cor vem da IA, não fixa no desenho');
-  assert.match(m, /\{label && <span className="pm-name">\{label\}<\/span>\}/, 'o nome da IA acompanha o bonequinho');
-  assert.ok(!/Mascot3D|mascot-3d/.test(logo), 'o boneco não é mais 3D: as telas de referência são pixel art plano');
+  const logo = src('components/ProviderLogo.jsx'); assert.ok(!/ProviderMascot|PixelMascot/.test(logo), 'os bonequinhos em pixel art das IAs foram removidos: vale o ícone oficial (AiIcon)');
 });
 
 test('Configurações é uma PÁGINA (não um diálogo): a engrenagem da barra lateral abre e o "Voltar" fecha; a seção Times prontos desenha o próprio cabeçalho', () => {
@@ -111,7 +108,7 @@ test('Meus times: só os seus times, ver por dentro e editar abrem como página 
   for (const id of Object.keys(SKILLS)) for (const f of ['components/TeamsSettings.jsx', 'components/TeamComposer.jsx', 'components/TeamCards.jsx']) assert.ok(!src(f).includes(`'${id}'`), `${f}: a skill ${id} não é escrita à mão na tela`);
   assert.ok(!/onClose/.test(t), 'as páginas de dentro não escondem nem fecham a barra lateral das Configurações');
   assert.match(nav, /own: true/); assert.match(page, /!cur\.own &&/, 'a seção desenha o próprio título; a barra lateral é sempre a da página');
-  assert.match(cards, /<ProviderMascot id=\{s\.provider\} size=\{size\} hat=\{s\.role === 'maestro'\} \/>/, 'cada vaga é um mascote na cor da IA, e o Maestro usa o chapéu'); assert.match(cards, /tc-m-l/, 'com o papel embaixo');
+  assert.match(cards, /<AiIcon id=\{s\.provider\} size=\{Math\.round\(size \* 0\.7\)\} \/>/, 'cada vaga mostra o ícone da IA'); assert.match(cards, /tc-m-l/, 'com o papel embaixo');
   assert.ok(!/<ProviderMascot/.test(src('components/TerminalGrid.jsx')));
   const grid = src('components/TerminalGrid.jsx'); assert.ok(!/curatedSquads/.test(grid), 'as equipes por objetivo são opcionais: só entram no Cockpit depois de instaladas');
   const ais = src('components/settings/AisSection.jsx'); assert.match(ais, /<AiIcon id=\{r\.id\} size=\{\d+\} \/>/, 'Suas IAs mostra o ícone oficial de cada IA (não o mascote)');

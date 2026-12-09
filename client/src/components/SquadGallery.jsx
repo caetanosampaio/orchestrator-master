@@ -27,19 +27,19 @@ function Card({ squad, i, byRole, labelOf, busy, launching, fresh, tooBig, openL
   const sum = squadSummary(squad.slots, labelOf);
   const remove = () => { setLeaving(true); timer.current = setTimeout(() => onDelete(squad), 220); }; // some com uma animação curta e só então exclui
   return (
-    <article className={`sq-card${launching ? ' launching' : ''}${fresh ? ' fresh' : ''}${leaving ? ' leaving' : ''}${squad.builtin ? ' builtin' : ''}`} style={{ '--i': i }}>
+    <article className={`sq-card${launching ? ' launching' : ''}${fresh ? ' fresh' : ''}${leaving ? ' leaving' : ''}`} style={{ '--i': i }}>
       <button type="button" className="sq-main" disabled={busy || asking || tooBig} onClick={() => onOpen(squad)} aria-label={`${openLabel} ${squad.name}: ${sum}`} title={tooBig ? 'Não há vagas livres para esta equipe' : undefined}>
-        <span className="sq-head"><b>{squad.name}</b><span className="sq-tag">{squad.builtin ? 'FORGE' : 'meu'}</span></span>
+        <span className="sq-head"><b>{squad.name}</b><span className="sq-tag">meu</span></span>
         <Pips slots={squad.slots} byRole={byRole} labelOf={labelOf} />
         <span className="sq-sum">{launching ? 'Abrindo a equipe…' : (squad.tagline ?? sum)}</span>
         {squad.tagline && !launching && <span className="sq-sub dim">{sum}</span>}
         {!launching && leadSlot(squad.slots) >= 0 && <span className="sq-sub dim">Abre o Maestro; ele monta o resto.</span>}
       </button>
-      {!launching && (onEdit || onDuplicate || (onDelete && !squad.builtin)) && (
+      {!launching && (onEdit || onDuplicate || onDelete) && (
         <div className="sq-actions">
-          {onEdit && <button type="button" className="sq-act" disabled={busy} onClick={() => onEdit(squad)} aria-label={squad.builtin ? `Usar ${squad.name} como ponto de partida de um squad novo` : `Editar o squad ${squad.name}`} title={squad.builtin ? 'Usar como ponto de partida' : 'Editar'}><Icon name="pencil" size={12} /></button>}
+          {onEdit && <button type="button" className="sq-act" disabled={busy} onClick={() => onEdit(squad)} aria-label={`Editar o squad ${squad.name}`} title="Editar"><Icon name="pencil" size={12} /></button>}
           {onDuplicate && <button type="button" className="sq-act" disabled={busy} onClick={() => onDuplicate(squad)} aria-label={`Duplicar ${squad.name} como uma equipe nova`} title="Duplicar"><Icon name="copy" size={12} /></button>}
-          {onDelete && !squad.builtin && <button type="button" className="sq-act" disabled={busy} onClick={() => setAsking(true)} aria-label={`Excluir o squad ${squad.name}`} title="Excluir"><Icon name="close" size={12} /></button>}
+          {onDelete && <button type="button" className="sq-act" disabled={busy} onClick={() => setAsking(true)} aria-label={`Excluir o squad ${squad.name}`} title="Excluir"><Icon name="close" size={12} /></button>}
         </div>
       )}
       {asking && (
@@ -52,13 +52,12 @@ function Card({ squad, i, byRole, labelOf, busy, launching, fresh, tooBig, openL
   );
 }
 
-export default function SquadGallery({ builtins = [], mine = [], byRole = {}, providers = [], busy = false, launchingId = null, freshId = null, room = Infinity, openLabel = 'Abrir a equipe', mineTitle = 'Minhas equipes', mineHint = null, empty = null, onOpen, onEdit, onDuplicate, onDelete, onNew, onManage }) {
+export default function SquadGallery({ mine = [], byRole = {}, providers = [], busy = false, launchingId = null, freshId = null, room = Infinity, openLabel = 'Abrir a equipe', mineTitle = 'Minhas equipes', mineHint = null, empty = null, onOpen, onEdit, onDuplicate, onDelete, onNew, onManage }) {
   const labelOf = (id) => providers.find((p) => p.id === id)?.label ?? id;
   let n = 0;
   const card = (s) => <Card key={s.id} squad={s} i={n++} byRole={byRole} labelOf={labelOf} busy={busy || (launchingId !== null && launchingId !== s.id)} launching={launchingId === s.id} fresh={freshId === s.id} tooBig={(leadSlot(s.slots) >= 0 ? 1 : s.slots.length) > room} openLabel={openLabel} onOpen={onOpen} onEdit={onEdit} onDuplicate={onDuplicate} onDelete={onDelete} />;
   return (
     <section className="sq-gallery" aria-label="Equipes">
-      {builtins.length > 0 && <><h4 className="sq-h">Equipes do FORGE <span className="dim">com Maestro, ele abre primeiro e monta o resto</span></h4><div className="sq-grid">{builtins.map(card)}</div></>}
       {(mine.length > 0 || onNew) && <h4 className="sq-h">{mineTitle} {mineHint ? <span className="dim">{mineHint}</span> : mine.length === 0 && <span className="dim">monte a sua e abra a equipe toda com um clique</span>}</h4>}
       {(mine.length > 0 || onNew) && <div className="sq-grid">
         {mine.map(card)}

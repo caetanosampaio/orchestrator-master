@@ -1,8 +1,6 @@
 import React from 'react';
 import claudeStarUrl from '../assets/claude-star.webp';
-import { providerColor } from '../provider-view.js';
 import { catalogById } from '../provider-catalog.js';
-import PixelMascot from './PixelMascot.jsx';
 
 // Marcas dos agentes (providers).
 //  - Claude Code: a logo oficial (estrela, imagem em assets/claude-star.webp) na sidebar, no botão de "trabalhando" do terminal e nas Configurações;
@@ -129,17 +127,4 @@ export default function ProviderLogo({ id, size = 20, title, className = '', var
   if (id === 'kiro') return <KiroMark size={size} className={className} title={title} />;
   if (Object.hasOwn(MONO, id)) return <MonoMark id={id} d={MONO[id][0]} evenOdd={MONO[id][1] === true} size={size} className={className} title={title} />;
   return catalogById(id) && !catalogById(id).brand ? <AiMonogram id={id} size={size} title={title} className={className} /> : null;
-}
-
-/**
- * Bonequinho da IA, em pixel art (PixelMascot), reproduzido das telas de referência: o MESMO corpo para todas e só a cor muda, que é a da IA (provider-catalog.js). Com `label`, o nome vem junto:
- * embaixo (`layout="stack"`, padrão) ou ao lado (`layout="inline"`). `hat` = o chapéu de quem coordena.
- */
-export function ProviderMascot({ id, size = 40, label = null, layout = 'stack', className = '', hat = false }) {
-  return (
-    <span className={`pm pm-${layout}${className ? ` ${className}` : ''}`} style={{ '--pm': providerColor(id) }} data-provider={id}>
-      <PixelMascot size={size} hat={hat} label={label ? null : `Provider ${id}`} />
-      {label && <span className="pm-name">{label}</span>}
-    </span>
-  );
 }

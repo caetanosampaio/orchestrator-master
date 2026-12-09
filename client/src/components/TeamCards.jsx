@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from './ui.jsx';
-import { ProviderMascot } from './ProviderLogo.jsx';
+import { AiIcon } from './ProviderLogo.jsx';
 import { squadSummary, squadMissing, describeSquad, slotChoiceLabels, slotSkills, slotByTable } from '../squads.js';
 import { aiName } from '../provider-catalog.js';
 
@@ -18,7 +18,7 @@ export function Strip({ slots, byRole, labelOf, options, size = 30, big = false,
         const role = byRole[s.role], ch = slotChoiceLabels(s, options, slotByTable({ id: squadId, slots }, s)), sk = slotSkills(s);
         return (
           <li key={k} className="tc-m" style={{ '--role': role?.color || 'var(--brand)' }} title={`${role?.label ?? s.role} · ${labelOf(s.provider)} · ${ch.model} · ${ch.effort}${sk.length ? ` · skills: ${sk.join(', ')}` : ''}`}>
-            <ProviderMascot id={s.provider} size={size} hat={s.role === 'maestro'} />
+            <AiIcon id={s.provider} size={Math.round(size * 0.7)} />
             <span className="tc-m-l"><i aria-hidden="true" />{role?.label ?? s.role}</span>
             {sk.length > 0 && <span className="tc-m-sk">{sk.length} {sk.length === 1 ? 'skill' : 'skills'}<span className="sr">: {sk.join(', ')}</span></span>}
           </li>

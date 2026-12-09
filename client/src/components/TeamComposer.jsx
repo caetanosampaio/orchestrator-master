@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Btn, Icon } from './ui.jsx';
-import { ProviderMascot } from './ProviderLogo.jsx';
+import { AiIcon } from './ProviderLogo.jsx';
 import { PRESETS, availableMixes, defaultMix } from '../team-view.js';
 import { providerOptionLabel } from '../env-view.js';
 import { MAX_SLOTS, MAX_NAME, MAX_INSTRUCTION, MAX_SLOT_SKILLS, draftFromPreset, withSlot, withProvider, withSlotSkill, removeSlot, addSlot, applyMix, draftOpenProblem, draftSaveProblem, instructionProblem, squadSummary, slotOptions, takesSkills, leadSlot } from '../squads.js';
@@ -72,7 +72,7 @@ export default function TeamComposer({ draft, onChange, onOpen = null, onSave, o
                 <li key={k} className="ep-slot" style={{ '--c': roleOf[s.role]?.color || 'var(--brand)' }}>
                   <i className="ep-slot-dot" aria-hidden="true" />
                   <SelectBox label={`Papel da vaga ${i + 1}`} value={s.role} disabled={busy} onChange={(v) => slotChange(i, withSlot(draft, i, { role: v }))}>{slotRoles.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</SelectBox>
-                  <span className="ep-slot-ai"><ProviderMascot id={s.provider} size={12} />
+                  <span className="ep-slot-ai"><AiIcon id={s.provider} size={14} />
                     <SelectBox label={`Agente da vaga ${i + 1}`} value={s.provider} disabled={busy} onChange={(v) => slotChange(i, withProvider(draft, i, v))}>{providers.map((p) => <option key={p.id} value={p.id} disabled={!p.available}>{providerOptionLabel(p)}</option>)}</SelectBox></span>
                   {options && (opt?.models.length > 0
                     ? <SelectBox label={`Modelo da vaga ${i + 1}`} value={s.model ?? ''} disabled={busy} onChange={(v) => slotChange(i, withSlot(draft, i, { model: v || undefined }))}>

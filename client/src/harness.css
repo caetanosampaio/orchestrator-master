@@ -32,7 +32,6 @@ html:not([data-motion="reduced"]) .fm-spark.b { animation: fm-bob 1.6s steps(2, 
 .hz-pilot-line { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; padding: 16px 20px; color: var(--text); font-size: var(--fs-sm); }
 .hz-sq { width: 10px; height: 10px; flex: none; border-radius: 50%; }
 .hz-model { color: var(--strong); font-weight: 600; }
-.hz-pilot-skills { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .hz-pilot-line .tc-btn { margin-left: auto; }
 .hz-pilot-agent { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-5); padding: 16px 20px; border-top: 1px solid var(--line); }
 .hz-pilot-agent p { max-width: 62ch; margin: 6px 0 0; color: var(--dim); font-size: var(--fs-sm); line-height: 1.55; }

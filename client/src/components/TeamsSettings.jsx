@@ -7,20 +7,20 @@ import { availableMixes } from '../team-view.js';
 import { draftFromPreset, draftFromSquad, draftFromCopy, templateBody, describeSquad, slotChoiceLabels, slotSkills, takesSkills, squadMissing, slotByTable, leadSlot } from '../squads.js';
 import TeamComposer from './TeamComposer.jsx';
 import { TeamRow, TeamSection, TcBtn, labelFor } from './TeamCards.jsx';
-import { ProviderMascot } from './ProviderLogo.jsx';
+import { AiIcon } from './ProviderLogo.jsx';
 import { Icon } from './ui.jsx';
 import { Block, Head as PageHead } from './settings/SettingsUi.jsx';
 
 const QUICK = { 'all-claude': 'Todos Claude Code', 'all-codex': 'Todos Codex', 'claude-leads': 'Misto' };
-const EMPTY_STATE = ['claude', 'codex', 'claude']; // os três mascotes da ilustração de "Seus" vazio
+const EMPTY_STATE = ['claude', 'codex', 'claude']; // os três ícones da ilustração de "Seus" vazio
 
 /** "Ver por dentro": quem faz o quê, com o provider, o modelo e o esforço de cada vaga, e as ações do time. Uma página dentro das Configurações (a barra lateral continua). */
-function Detail({ squad, kind, byRole, labelOf, options, available, known, catalog, onBack, onEdit }) {
+function Detail({ squad, byRole, labelOf, options, available, known, catalog, onBack, onEdit }) {
   const { tagline, about } = describeSquad(squad), missing = known ? squadMissing(squad, available) : [];
   const descOf = (id) => (Array.isArray(catalog) ? catalog.find((x) => x.id === id)?.description : null) ?? undefined;
   return (
     <>
-      <PageHead title={squad.name} tag={squad.tag ?? (kind === 'mine' ? 'meu' : 'FORGE')} sub={tagline} back={onBack} backLabel="Meus times" />
+      <PageHead title={squad.name} tag={squad.tag ?? 'meu'} sub={tagline} back={onBack} backLabel="Meus times" />
       {about && <p className="tc-about">{about}</p>}
       {missing.length > 0 && <p className="oc-note err" role="status">Este time usa {missing.map(labelOf).join(' e ')}, que não está instalado. Ao instalar você pode trocar o agente de cada vaga.</p>}
       {squad.instruction && <Block title="Instrução do time" hint="Vai para todos os terminais do time." id="td-instr"><p className="tc-instr">{squad.instruction}</p></Block>}
@@ -30,7 +30,7 @@ function Detail({ squad, kind, byRole, labelOf, options, available, known, catal
             const role = byRole[s.role], ch = slotChoiceLabels(s, options, slotByTable(squad, s)), sk = slotSkills(s);
             return (
               <li key={k} className="td-card" style={{ '--role': role?.color || 'var(--brand)' }}>
-                <ProviderMascot id={s.provider} size={46} hat={s.role === 'maestro'} />
+                <AiIcon id={s.provider} size={32} />
                 <span className="td-role"><i aria-hidden="true" />{role?.label ?? s.role}</span>
                 <b className="td-prov">{labelOf(s.provider)}</b>
                 <span className={`tc-chip${ch.modelSet ? ' set' : ''}`}>{ch.model}</span>
@@ -44,7 +44,7 @@ function Detail({ squad, kind, byRole, labelOf, options, available, known, catal
         </ul>
       </Block>
       <div className="td-act">
-        {kind === 'mine' && <TcBtn kind="primary" icon="pencil" onClick={() => onEdit(squad)}>Editar</TcBtn>}
+        <TcBtn kind="primary" icon="pencil" onClick={() => onEdit(squad)}>Editar</TcBtn>
       </div>
     </>
   );
@@ -92,12 +92,12 @@ export default function TeamsSettings() {
     );
   }
   if (view.name === 'detail') {
-    const { squad, kind } = view, from = { name: 'detail', squad, kind };
-    return <Detail squad={squad} kind={kind} {...common} onBack={back}
+    const { squad } = view, from = { name: 'detail', squad };
+    return <Detail squad={squad} {...common} onBack={back}
       onEdit={(s) => setView({ name: 'edit', draft: draftFromSquad(s), mode: 'edit', from })} />;
   }
 
-  const see = (squad, kind) => setView({ name: 'detail', squad, kind });
+  const see = (squad) => setView({ name: 'detail', squad });
   return (
     <>
       <PageHead title="Meus times" tag="Squads" sub="Os times que você monta aparecem no Cockpit: em cada workspace você escolhe qual abrir com 1 clique."
@@ -105,11 +105,11 @@ export default function TeamsSettings() {
       <TeamSection id="mine" title="Seus times" hint="O app nunca muda nem apaga estes.">
         {sq.squads.map((s, i) => (
           <TeamRow key={s.id} squad={{ ...s, tag: 'meu' }} i={i} {...common} fresh={freshId === s.id} onDelete={remove}
-            actions={({ ask }) => <><TcBtn kind="quiet" onClick={() => see(s, 'mine')}>Ver por dentro</TcBtn><TcBtn icon="pencil" onClick={() => edit(draftFromSquad(s), 'edit')}>Editar</TcBtn><TcBtn icon="copy" onClick={() => edit(draftFromCopy(s), 'new')}>Duplicar</TcBtn><TcBtn kind="danger" icon="close" onClick={ask}>Excluir</TcBtn></>} />
+            actions={({ ask }) => <><TcBtn kind="quiet" onClick={() => see(s)}>Ver por dentro</TcBtn><TcBtn icon="pencil" onClick={() => edit(draftFromSquad(s), 'edit')}>Editar</TcBtn><TcBtn icon="copy" onClick={() => edit(draftFromCopy(s), 'new')}>Duplicar</TcBtn><TcBtn kind="danger" icon="close" onClick={ask}>Excluir</TcBtn></>} />
         ))}
         {sq.squads.length === 0 && (
           <div className="tc-empty">
-            <div className="tc-empty-art" aria-hidden="true">{EMPTY_STATE.map((id, k) => <ProviderMascot key={k} id={id} size={34} hat={k === 0} />)}</div>
+            <div className="tc-empty-art" aria-hidden="true">{EMPTY_STATE.map((id, k) => <AiIcon key={k} id={id} size={26} />)}</div>
             <div className="tc-empty-t">
               <b>{sq.ready ? 'Você ainda não montou um time' : 'Carregando os seus times…'}</b>
               <p className="dim">Quando um trabalho der certo, guarde o jeito como time: da próxima vez, é 1 clique no Cockpit.</p>

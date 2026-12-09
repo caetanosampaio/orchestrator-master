@@ -3,28 +3,6 @@
    As regras das Configurações usam `:root:root .set-page` e as do Cockpit `:root:root .fx-app` para vencer as camadas antigas (retro.css, forge.css),
    com !important só onde a camada antiga também usa. Movimento curto (transform/opacity), desligado com "Animações reduzidas" e prefers-reduced-motion. */
 
-/* ---------- bonequinho da IA em pixel art (PixelMascot): o mesmo corpo para todas, só a cor (--pm) muda. É ARTE: as cores fixas são do desenho ---------- */
-.pm { display: inline-flex; align-items: center; gap: 8px; color: var(--pm, var(--dim)); }
-.pm-stack { flex-direction: column; gap: 6px; }
-.pm-name { font: 600 var(--fs-xs) var(--sans); color: var(--strong); text-align: center; }
-.px { display: block; flex: none; overflow: visible; }
-.px-body { fill: var(--pm); }
-.px-hi { fill: color-mix(in srgb, var(--pm) 82%, #fff); }
-.px-lo, .px-leg { fill: color-mix(in srgb, var(--pm) 66%, #000); }
-.px-arm { fill: none; stroke: color-mix(in srgb, var(--pm) 70%, #000); stroke-width: .7; }
-.px-eye, .px-mouth, .px-dot { fill: #2b1810; }
-.px-glint { fill: #fff; }
-.px-eyeb { fill: #35b6dc; }
-.px-brow { fill: #2b1810; }
-.px-hat { fill: #efe9dd; stroke: #4a4a4a; stroke-width: .5; }
-.px-brim { fill: #8b7a56; stroke: #4a4a4a; stroke-width: .3; }
-.px-flame { fill: var(--pm); }
-.px-bar { fill: #f4c230; }
-.px-leg { transform-box: fill-box; }
-.tc-m:hover .px-lega, .td-card:hover .px-lega, .ai-card:hover .px-lega, .mc-tile:hover .px-lega { animation: px-step .5s steps(2, jump-none) infinite; }
-.tc-m:hover .px-legb, .td-card:hover .px-legb, .ai-card:hover .px-legb, .mc-tile:hover .px-legb { animation: px-step .5s steps(2, jump-none) infinite .25s; }
-@keyframes px-step { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.8px); } }
-
 /* ======================================================================= Times prontos: cabeçalho de página e lista */
 .set-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); }
 :root:root .set-page .set-head { gap: var(--sp-5); }
@@ -126,7 +104,7 @@
 :root:root .fx-app .sq-main { padding: 16px; }
 :root:root .fx-app .sq-main:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-card); }
 :root:root .fx-app .sq-head { color: var(--strong); font: 650 var(--fs-md) var(--sans); letter-spacing: var(--tracking-tight); }
-:root:root .fx-app :is(.sq-tag, .sq-card.builtin .sq-tag) { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--r-pill); background: rgb(var(--tint) / .06); box-shadow: none; color: var(--dim); font: 550 var(--fs-xs) var(--sans); }
+:root:root .fx-app .sq-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--r-pill); background: rgb(var(--tint) / .06); box-shadow: none; color: var(--dim); font: 550 var(--fs-xs) var(--sans); }
 :root:root .fx-app .sq-sum { color: var(--text); font: 500 var(--fs-sm)/1.45 var(--sans); }
 :root:root .fx-app .sq-sub { color: var(--faint); font: 400 var(--fs-xs)/1.4 var(--sans); }
 :root:root .fx-app .sq-actions { top: 10px; right: 10px; gap: 4px; }

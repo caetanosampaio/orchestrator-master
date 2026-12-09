@@ -210,7 +210,7 @@ textarea.ep-input { resize: vertical; line-height: 1.55; } .ep-input::placeholde
 .ep-slot-head { color: var(--faint); font: 600 var(--fs-xs) var(--sans); }
 .ep-slot { animation: set-in var(--dur-3) var(--ease-out) both; }
 .ep-slot-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
-.ep-slot-ai { display: flex; align-items: center; gap: 6px; min-width: 0; } .ep-slot-ai .pm { flex: none; }
+.ep-slot-ai { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .ep-slot .ep-select { max-width: none; }
 .ep-x { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--dim); cursor: pointer; transition: var(--t-color); }
 :root:root .set-page .ep-x { border: 0 !important; border-radius: 50% !important; background: transparent; }
