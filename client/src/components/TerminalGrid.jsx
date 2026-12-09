@@ -303,6 +303,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
   const sq = useSquads(); // equipes salvas (/api/team-templates); a gestão delas mora em Configurações > Equipes
   const [launchingId, setLaunchingId] = useState(null);
   const [layouts, layoutActions, layoutsReady] = useLayouts(); // layout por workspace (ordem, ampliado, trilhas), no servidor
+  const [stranded, setStranded] = useState([]); // sessões que a restauração automática NÃO conseguiu trazer de volta (falha ou sem vaga), com o motivo: o aviso fica na barra até voltarem
   const [restorable, setRestorable] = useState(null); // sessões deste workspace que estavam abertas e podem voltar
   const [autoRestore] = useAutoRestore(); // restaurar sozinho as sessões do último encerramento ao entrar no workspace (liga/desliga em Configurações > Histórico de sessões)
   const attempted = useRef(new Set()), autoBusy = useRef(false); // 'já tentei' por registro+instante: uma sessão não é reaberta em laço nem notificada duas vezes
@@ -389,10 +390,23 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
       } finally {
         autoBusy.current = false;
         const sum = batchSummary(results, plan.skipped.length); notify(sum.text, sum.kind); loadTerminals();
+        setStranded([...results.filter((x) => !x.ok).map((x) => ({ id: x.row.id, title: x.row.title, why: x.error || 'erro' })), ...plan.skipped.map((x) => ({ id: x.id, title: x.title, why: 'faltou vaga (limite de terminais)' }))]);
       }
     })();
     return () => { alive = false; };
   }, [ws?.id, autoRestore, layoutsReady, !!terminals, mine.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // o aviso some quando a sessão volta (ou deixa de ser restaurável) e ao trocar de workspace
+  useEffect(() => { setStranded([]); }, [ws?.id]);
+  useEffect(() => {
+    if (!stranded.length || !ws) return undefined;
+    let alive = true;
+    api.get('/api/terminals/history').then((d) => {
+      if (!alive) return;
+      const still = new Set(historyRows({ history: d?.sessions, workspaceId: ws.id }).restore.map((r) => r.id));
+      setStranded((cur) => { const next = cur.filter((x) => still.has(x.id)); return next.length === cur.length ? cur : next; });
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [mine.length, stranded.length, ws?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const gridRef = useRef(null);
 
   const opening = useRef(false); // trava síncrona: dois cliques seguidos nunca abrem duas vezes (o estado `busy` só vale depois da renderização)
@@ -565,6 +579,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
             </label>
             {total.panes > 0 && <span className="oc-total" title={total.partialCost ? 'Há panes sem custo conhecido: o total em dólares não é exibido. Crie data/pricing.json com os preços por modelo (USD por milhão de tokens) para ver o custo.' : total.cost === '—' ? 'Custo indisponível: crie data/pricing.json com os preços por modelo (USD por milhão de tokens).' : 'Soma dos terminais deste workspace'}>{total.tokens} tok · {total.cost}</span>}
             {mine.length > 1 && <Btn kind="quiet" disabled={busy} onClick={closeAll} title="Encerrar todos os terminais deste workspace (pede confirmação)" aria-label="Encerrar todos">Encerrar<span className="tbx-l"> todos</span></Btn>}
+            {stranded.length > 0 && <Btn kind="quiet" onClick={() => onOpenSessions?.()} title={`${stranded.map((x) => `${x.title}: ${x.why}`).join('\n')}\n\nAbre as Sessões para tentar de novo.`}>{stranded.length} {stranded.length === 1 ? 'sessão não voltou' : 'sessões não voltaram'}</Btn>}
             {maestro && (maestro.autonomous || maestro.tasks.length > 0 || maestro.openings?.length > 0 || mine.some((x) => (x.role === 'maestro' || x.role === 'assistant') && x.status === 'running')) && <MaestroPopover onOpenSettings={onOpenSettings} />}
         </div>
       </div>}

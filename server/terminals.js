@@ -1021,6 +1021,15 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
   return { previewAccounts, setTeamRole, defaultProvider, bypassAvailable: () => allowBypass() === true, create, resume, switchModel, switchAccount, recordInfo, chatPane, announceChat, setView, noteHook, adoptSession, history, write, resize, readOutput, peek, close, subscribe, subscribeAll, killAllSync, get: (id) => { const s = get(id); return s ? describe(s) : null; }, list: () => [...sessions.values()].map(describe), count: () => live().length, usesAccount: (accountId) => typeof accountId === 'string' && (live().some((x) => x.accountId === accountId) || [...lingering.values()].some((l) => l.accountId === accountId)), roles: () => roleIds().map((k) => ({ id: k, label: ROLES[k].label, color: ROLES[k].color, edits: ROLES[k].edits === true, team: TEAM_ROLES.includes(k) })), providers: () => providerIdsList().map((id) => { const p = provOf(id); let ok = false; try { ok = !!cmdOf(p); } catch { ok = false; } return { id: p.id, label: p.label, available: ok, capabilities: { resume: can(p, 'resume'), plugins: can(p, 'plugins'), mcp: can(p, 'mcp'), readOnly: can(p, 'readOnly'), ...(p.capabilities?.chat === true ? { chat: true } : {}), ...(p.capabilities?.modelOnResume === true ? { modelOnResume: true } : {}), ...Object.fromEntries(['mcpVerified', 'planner', 'state', 'rolePrompt'].filter((k) => p.capabilities?.[k] === false).map((k) => [k, false])) }, ...(typeof p.install === 'string' ? { install: p.install } : {}), ...(typeof p.permissionsNote === 'string' ? { note: p.permissionsNote } : {}) }; }) };
 }
 
+/** Retomada/reabertura RECUSADA fica no registro de atividade. Quem restaura sozinho ao abrir só mostra um aviso passageiro: sem isto uma sessão que não voltou ficava sem explicação, para qualquer IA. */
+function logRefusedResume(manager, b, r) {
+  try {
+    if (!r || !(r.status >= 400) || r.status === 404) return;
+    const h = manager.history().find((x) => x.id === b.recordId), what = b.reopen === true ? 'Reabertura' : b.fork === true ? 'Bifurcação' : 'Retomada';
+    store.log('terminal', `${what} recusada${h ? `: ${h.title} (${h.provider}, ${h.role})` : ''} — ${String(r.error ?? 'sem motivo').slice(0, 300)}${r.code ? ` [${r.code}]` : ''}`, h?.workspaceId ? { workspaceId: h.workspaceId } : {});
+  } catch { /* o registro é informativo */ }
+}
+
 export function setupTerminals(app, { manager }) {
   const body = (req) => (req.body && typeof req.body === 'object' ? req.body : {});
   const str = (v) => (v === undefined || v === null || typeof v === 'string' ? v : false); // não-texto vira `false`: o gerente recusa com 400 (nunca vira argumento)
@@ -1046,7 +1055,8 @@ export function setupTerminals(app, { manager }) {
   });
   app.get('/api/terminals/history', (req, res) => res.json({ sessions: manager.history() }));
   // Retomada: campos mapeados um a um e SEM o 2º parâmetro (`audited` é só do runner de missões, depois de conferir a cópia da etapa)
-  app.post('/api/terminals/resume', asyncRoute(async (req, res) => { const b = body(req); out(res, await manager.resume({ recordId: typeof b.recordId === 'string' ? b.recordId : '', fork: b.fork === true, reopen: b.reopen === true, cols: b.cols, rows: b.rows, acknowledgeProjectConfig: b.acknowledgeProjectConfig === true }), (r) => ({ session: r.session })); }));
+  app.post('/api/terminals/resume', asyncRoute(async (req, res) => { const b = body(req); const done = await manager.resume({ recordId: typeof b.recordId === 'string' ? b.recordId : '', fork: b.fork === true, reopen: b.reopen === true, cols: b.cols, rows: b.rows, acknowledgeProjectConfig: b.acknowledgeProjectConfig === true });
+    logRefusedResume(manager, b, done); out(res, done, (r) => ({ session: r.session })); }));
   app.post('/api/terminals/:id/switch-account', asyncRoute(async (req, res) => { const b = body(req); out(res, await manager.switchAccount(req.params.id, { accountId: b.accountId, acknowledgeProjectConfig: b.acknowledgeProjectConfig === true }), (r) => ({ session: r.session })); })); // troca a conta da conversa mantendo a sessão (limite estourado)
   app.post('/api/terminals/:id/team',(req, res) => out(res, manager.setTeamRole(req.params.id, body(req).role ?? null, { announce: true }), (r) => ({ session: r.session })));
   app.post('/api/terminals/:id/input', (req, res) => out(res, manager.write(req.params.id, body(req).data)));
