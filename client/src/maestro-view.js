@@ -12,6 +12,9 @@ export function maestroSummary(tasks = []) {
   return { total: list.length, pending, failed, delivered: n('delivered'), done: n('done'), attention: pending > 0 || failed > 0 };
 }
 
+/** Tarefas com falha que o usuário ainda NÃO viu (`seen`: ids já vistos). A falha continua na linha do tempo, mas deixa de acender o botão depois que o painel é aberto: senão uma falha antiga ficava no contador para sempre. */
+export const unseenFailed = (tasks = [], seen = new Set()) => (Array.isArray(tasks) ? tasks : []).filter((t) => t && t.status === 'failed' && typeof t.id === 'string' && !seen.has(t.id));
+
 /** Instante mais relevante da tarefa para ordenar a timeline (conclusão, decisão ou criação). */
 export const taskAt = (t) => t?.doneAt || t?.decidedAt || t?.createdAt || '';
 

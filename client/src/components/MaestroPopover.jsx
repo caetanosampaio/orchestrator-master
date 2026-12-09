@@ -2,7 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { Btn } from './ui.jsx';
-import { maestroSummary, timelineRows, collapsedLine, TASK_LABEL } from '../maestro-view.js';
+import { maestroSummary, timelineRows, collapsedLine, unseenFailed, TASK_LABEL } from '../maestro-view.js';
+
+const SEEN_KEY = 'forge.maestro.failedSeen', SEEN_MAX = 200;
+const readSeenFails = () => { try { const v = JSON.parse(window.localStorage.getItem(SEEN_KEY) ?? '[]'); return new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []); } catch { return new Set(); } };
+const saveSeenFails = (set) => { try { window.localStorage.setItem(SEEN_KEY, JSON.stringify([...set].slice(-SEEN_MAX))); } catch { /* sem armazenamento: só vale nesta sessão */ } };
 
 /**
  * Painel contextual do Maestro, na barra de terminais: um botão compacto (LED + contadores) que abre um painel recolhível com as decisões pendentes, a linha do tempo e o modo autônomo.
@@ -14,6 +18,7 @@ export default function MaestroPopover({ onOpenSettings }) {
   const nameOf = (id) => (terminals?.sessions ?? []).find((s) => s.id === id)?.title ?? 'um terminal'; // de qual terminal veio o pedido (vários terminais livres podem pedir)
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [tl, setTl] = useState(false);
   const box = useRef(null), seen = useRef(null);
+  const [seenFails, setSeenFails] = useState(readSeenFails); // falhas já vistas (guardadas no aparelho): abrir o painel marca; elas seguem na linha do tempo
   const tasks = maestro?.tasks ?? [];
   const asks = (maestro?.openings ?? []).filter((o) => o.status === 'pending'), pending = tasks.filter((t) => t.status === 'pending' && !t.authorized), sum = maestroSummary(tasks), rows = useMemo(() => timelineRows(tasks, 20), [tasks]);
 
@@ -25,6 +30,11 @@ export default function MaestroPopover({ onOpenSettings }) {
     if ([...ids].some((id) => !seen.current.has(id))) setOpen(true);
     seen.current = new Set([...seen.current, ...ids]);
   }, [pending.map((t) => t.id).join(','), asks.map((o) => o.id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { // painel aberto = as falhas atuais foram vistas
+    if (!open) return;
+    const fresh = unseenFailed(tasks, seenFails); if (!fresh.length) return;
+    const next = new Set([...seenFails, ...fresh.map((t) => t.id)]); setSeenFails(next); saveSeenFails(next);
+  }, [open, tasks]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return undefined;
     const away = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
@@ -34,14 +44,14 @@ export default function MaestroPopover({ onOpenSettings }) {
   }, [open]);
   if (!maestro) return null;
   const run = async (fn) => { setBusy(true); try { setMaestro(await fn()); } catch (e) { notify(e.message, 'error'); } finally { setBusy(false); } };
-  const tone = sum.failed ? 'err' : pending.length ? 'warn' : maestro.autonomous ? 'auto' : 'idle';
+  const newFails = unseenFailed(tasks, seenFails), tone = newFails.length ? 'err' : pending.length ? 'warn' : maestro.autonomous ? 'auto' : 'idle';
   return (
     <div className="mpo" ref={box}>
       <button type="button" className={`mpo-btn tone-${tone}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="true" aria-controls="mpo-panel"
         title={`Maestro: ${collapsedLine(tasks, maestro.autonomous)}${maestro.autonomous ? ' · autônomo ligado' : ''}`}>
         <i className="mpo-led" aria-hidden="true" /><span>Maestro</span>
         {pending.length + asks.length > 0 && <b className="mpo-n warn" aria-label={`${pending.length + asks.length} aguardando você`}>{pending.length + asks.length}</b>}
-        {sum.failed > 0 && <b className="mpo-n err" aria-label={`${sum.failed} com falha`}>{sum.failed}</b>}
+        {newFails.length > 0 && <b className="mpo-n err" aria-label={`${newFails.length} com falha`}>{newFails.length}</b>}
         {maestro.autonomous && <span className="mpo-auto" title="Maestro autônomo ligado: tarefas são entregues sem aprovação"><span className="tbx-l">autônomo</span><span className="tbx-s" aria-hidden="true">auto</span></span>}
       </button>
       {open && (
