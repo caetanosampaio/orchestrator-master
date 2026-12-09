@@ -14,8 +14,11 @@ export function friendlyNames(workspaces) {
 
 export const failedExit = (s) => s.status !== 'running' && Number.isInteger(s.exitCode) && s.exitCode !== 0;
 
+/** Tarefa que espera a SUA decisão: pendente e não autorizada. Já autorizada (aprovada, ou do autônomo/open_agents) só espera o terminal ficar livre e vai sozinha: não é pedido ao usuário e não entra em contador nenhum. */
+export const needsYou = (t) => !!t && t.status === 'pending' && t.authorized !== true;
+
 /** Ids dos panes de destino de tarefas do maestro que esperam a sua decisão. */
-export const pendingPanes = (tasks = []) => new Set((Array.isArray(tasks) ? tasks : []).filter((t) => t && t.status === 'pending' && typeof t.to === 'string').map((t) => t.to));
+export const pendingPanes = (tasks = []) => new Set((Array.isArray(tasks) ? tasks : []).filter((t) => needsYou(t) && typeof t.to === 'string').map((t) => t.to));
 
 /**
  * Ambientes da sidebar: TODOS os workspaces cadastrados, na ordem de cadastro dos workspaces (estável: a lista não "pula" enquanto os agentes trabalham).
@@ -28,7 +31,7 @@ export function environments({ workspaces = [], sessions = [], activeId = null, 
     .map((w) => {
       const mine = sessions.filter((s) => s.workspaceId === w.id);
       const running = mine.filter((s) => s.status === 'running');
-      const pendingTasks = maestroTasks.filter((t) => t.status === 'pending' && byPane.get(t.to)?.workspaceId === w.id).length;
+      const pendingTasks = maestroTasks.filter((t) => needsYou(t) && byPane.get(t.to)?.workspaceId === w.id).length;
       const pendingIds = pendingPanes(maestroTasks), st = running.map((s) => paneState(s, workingIds, pendingIds));
       const n = (k) => st.filter((x) => x === k).length;
       const failed = mine.filter(failedExit).length + n('failed');
@@ -110,7 +113,7 @@ export function providerSummary(sessions = [], workingIds = new Set(), live = nu
 /** Tarefas do maestro que esperam decisão, por pane de destino (`to`). Só `status === 'pending'` conta; some quando a tarefa é aprovada, recusada ou expira. Não interpreta a saída do terminal. */
 export function pendingByPane(tasks = []) {
   const m = new Map();
-  for (const t of Array.isArray(tasks) ? tasks : []) if (t && t.status === 'pending' && typeof t.to === 'string') m.set(t.to, [...(m.get(t.to) ?? []), t]);
+  for (const t of Array.isArray(tasks) ? tasks : []) if (needsYou(t) && typeof t.to === 'string') m.set(t.to, [...(m.get(t.to) ?? []), t]);
   return m;
 }
 

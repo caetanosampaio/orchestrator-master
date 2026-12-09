@@ -1,6 +1,6 @@
 // Navegação por workspaces abertos (abas) e tópicos. PURA (sem React, sem rede): só reorganiza dados REAIS do servidor
 // (/api/state: openWorkspaceIds, topics, activeTopicIds; sessões de /api/terminals; tarefas do maestro). Nada é inventado.
-import { friendlyNames, failedExit, paneState, pendingPanes } from './env-view.js';
+import { friendlyNames, failedExit, paneState, pendingPanes, needsYou } from './env-view.js';
 
 export const MAX_TOPIC_TITLE = 60;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -12,7 +12,7 @@ export const topicIdOf = (s) => (typeof s?.topicId === 'string' && s.topicId ? s
 export function tally(list = [], workingIds = new Set(), tasks = []) {
   const ids = new Set(list.map((s) => s.id));
   const running = list.filter((s) => s.status === 'running');
-  const pending = tasks.filter((t) => t && t.status === 'pending' && ids.has(t.to)).length;
+  const pending = tasks.filter((t) => needsYou(t) && ids.has(t.to)).length;
   const pend = pendingPanes(tasks), st = running.map((s) => paneState(s, workingIds, pend)), n = (k) => st.filter((x) => x === k).length;
   const failed = list.filter(failedExit).length + n('failed'), waiting = n('waiting');
   return { total: list.length, running: running.length, working: n('working'), waiting, done: n('done'), exited: list.length - running.length, failed, pending, attention: failed > 0 || waiting > 0 };

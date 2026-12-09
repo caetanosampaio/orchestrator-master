@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { providerSummary, providerOf, pendingByPane, paneName } from '../../client/src/env-view.js';
 import { GRID, BOX, PAD } from '../../client/src/brand-mark.mjs';
+import { pendingPanes } from '../../client/src/env-view.js';
+import { tally } from '../../client/src/workspace-nav.js';
 import { friendlyNames, environments, paneState, gridShape, evenTracks, dragTracks, dividerAt, MIN_TRACK } from '../../client/src/env-view.js';
 
 const ws = (id, name, p) => ({ id, name, path: p });
@@ -94,6 +96,15 @@ test('pendingByPane: só tarefas pendentes, agrupadas pelo pane de destino; some
   const after = pendingByPane(tasks.map((t) => (t?.id === 'c' ? { ...t, status: 'delivered' } : t)));
   assert.equal(after.has('t2'), false, 'aprovada: o indicador some');
   assert.equal(pendingByPane().size, 0); assert.equal(pendingByPane('x').size, 0);
+});
+
+test('tarefa já autorizada (autônomo, open_agents ou aprovada) só espera o terminal e NÃO conta como "aguardando você" em lugar nenhum', () => {
+  const tasks = [{ id: 'a', status: 'pending', to: 't1', authorized: true }, { id: 'b', status: 'pending', to: 't2' }];
+  assert.deepEqual([...pendingByPane(tasks).keys()], ['t2']); assert.deepEqual([...pendingPanes(tasks)], ['t2']);
+  const ses = [{ id: 't1', status: 'running', workspaceId: 'w' }, { id: 't2', status: 'running', workspaceId: 'w' }];
+  assert.equal(tally(ses, new Set(), tasks).pending, 1, 'só a b pede você');
+  assert.equal(tally(ses, new Set(), [tasks[0]]).pending, 0, 'só autorizada: nada para aprovar, contador zerado');
+  assert.equal(environments({ workspaces: [{ id: 'w', name: 'w' }], sessions: ses, maestroTasks: [tasks[0]] })[0].pendingTasks, 0);
 });
 
 test('paneName: não repete o papel quando o título já o contém', () => {
