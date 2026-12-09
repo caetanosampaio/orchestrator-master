@@ -16,7 +16,7 @@ test('forma: o corpo vem da logo, sem os olhos (que viram furos móveis), e as f
   assert.ok(BODY_PATH.length > 100 && d.startsWith(BODY_PATH), 'o corpo é o início do traço da logo');
   assert.ok(!BODY_PATH.includes(`M${EYE_L.cx - EYE_L.rx} ${EYE_L.cy}`) && !BODY_PATH.includes(`M${EYE_R.cx - EYE_R.rx} ${EYE_R.cy}`), 'sem os furos fixos dos olhos');
   assert.equal((BODY_PATH.match(/M/g) || []).length, 1, 'um contorno só');
-  assert.equal(SPARK_PATHS.length, 2);
+  assert.equal(SPARK_PATHS.length, 0, 'a logo não tem faíscas');
   for (const s of SPARK_PATHS) assert.ok(logoSvg().includes(s), 'faísca da logo');
 });
 

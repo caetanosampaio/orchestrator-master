@@ -10,11 +10,8 @@ const BODY = 'M17 40 C17 37.8 18.6 36.5 21 36.5 H73 C83.5 36.5 91 40.5 91 46 C91
   + ' C63 68.6 65.6 70.4 70 71.4 C75.2 72.6 77.5 75.6 77.5 79.6 V82.5 C77.5 83.6 76.6 84.5 75.5 84.5 H28.5 C27.4 84.5 26.5 83.6 26.5 82.5 V79.6'
   + ' C26.5 75.6 28.8 72.6 34 71.4 C38.4 70.4 41 68.6 41 65.5 V62.5 C41 57.8 36 54.6 28.6 52.4 C21.4 50.2 17 46 17 40 Z';
 const EYES = eye(46.5, 45, 3.6, 5.2) + eye(58.5, 45, 3.6, 5.2);
-// Faíscas (preenchidas): duas bolinhas (sem estrela).
-const SPARKS = [
-  eye(33, 26.5, 3.3, 3.3),
-  eye(42.5, 17.5, 2.3, 2.3),
-];
+// Sem faíscas: a bigorna é só o corpo e os olhos. A lista fica (vazia) porque a interface e a bandeja ainda a percorrem.
+const SPARKS = [];
 
 /** Trechos das faíscas, para a interface animar (cada um sobe e some em sequência). Nome antigo mantido por compatibilidade. */
 export const STEAM_PATHS = SPARKS;
