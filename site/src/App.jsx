@@ -6,8 +6,7 @@ import Hero from './sections/Hero.jsx';
 import FuncionaCom from './sections/FuncionaCom.jsx';
 import Problema from './sections/Problema.jsx';
 import Como from './sections/Como.jsx';
-import Panes from './sections/Panes.jsx';
-import Maestro from './sections/Maestro.jsx';
+import Tour from './sections/Tour.jsx';
 import Recursos from './sections/Recursos.jsx';
 import Local from './sections/Local.jsx';
 import Pricing from './sections/Pricing.jsx';
@@ -28,8 +27,7 @@ export default function App() {
         <FuncionaCom />
         <Problema />
         <Como />
-        <Panes />
-        <Maestro />
+        <Tour />
         <Recursos />
         <Local />
         {PLANOS.length > 0 && <Pricing />}
