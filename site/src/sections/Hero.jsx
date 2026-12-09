@@ -28,7 +28,7 @@ function Pet({ id, i }) {
 /** Hero: título gigante, a turma cai do alto e quica até o chão da dobra, os olhos seguem o cursor e cada clique troca o humor. */
 export default function Hero() {
   return (
-    <section id="topo" className="relative flex min-h-[100svh] flex-col overflow-clip pt-24 md:pt-28">
+    <section id="topo" className="relative flex min-h-[100svh] flex-col overflow-clip pt-32 sm:pt-24 md:pt-28">
       <div className="wrap relative z-10">
         <p className="kicker">{VERSION_TAG}</p>
         <h1 className="mt-5 max-w-[15ch] text-[clamp(3rem,min(11.4vw,13.5vh),9rem)] leading-[.9] tracking-[-.06em] md:max-w-[14ch]">Seus agentes de IA, finalmente trabalhando juntos.</h1>
