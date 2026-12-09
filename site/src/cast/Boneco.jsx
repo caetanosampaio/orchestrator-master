@@ -36,7 +36,6 @@ export default function Boneco({ id, state = 'idle', size = 44, delay = 0, look 
         <clipPath id={clip}><path d={c.d} /></clipPath>
         {rich && <filter id={grain} x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch" /><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.1 .95" /></filter>}
       </defs>
-      <ellipse className="bnc-shadow" cx="50" cy="93" rx="27" ry="3.6" />
       <g transform={`rotate(${c.tilt} 50 90)`}>
         <g className="bnc-body">
           <path d={c.d} fill={`url(#${g})`} />

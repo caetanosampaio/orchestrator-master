@@ -58,7 +58,6 @@
 
 /* Grok tem o corpo quase preto: um contorno claro para não sumir no fundo. Sombra do boneco clara no escuro. */
 .bnc[data-ai=grok] .bnc-body { filter: drop-shadow(0 0 1px rgb(255 255 255 / .6)) drop-shadow(0 0 5px rgb(255 255 255 / .14)); }
-.bnc .bnc-shadow { fill: #fff; opacity: .08; }
 
 @keyframes blink { 50% { opacity: 0; } }
 
