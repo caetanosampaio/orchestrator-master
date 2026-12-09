@@ -103,6 +103,44 @@ html[data-motion="reduced"] .lg-btn:active { transform: none !important; }
   .lg-btn:active { transform: none !important; }
 }
 
+/* ---------- bonequinhos das IAs (components/Boneco.jsx): a turma no login, no "aguardando o navegador" e na falha ----------
+   Tudo gira em torno do pé do boneco (50,90 na caixa de 100). --bnc-d desloca cada um para a turma se mexer em onda. */
+.bnc { display: inline-block; flex: none; overflow: visible; vertical-align: bottom; --bnc-d: 0s; }
+.bnc .bnc-shadow { fill: #000; opacity: .09; }
+.bnc .bnc-body { transform-box: view-box; transform-origin: 50px 90px; animation: bnc-breathe 2.8s ease-in-out calc(var(--bnc-d) * -3) infinite; }
+.bnc .bnc-eyes { animation: bnc-look 7.5s ease-in-out calc(var(--bnc-d) * -9) infinite; }
+.bnc .bnc-eye { transform-box: fill-box; transform-origin: center; animation: bnc-blink 4.4s calc(var(--bnc-d) * -11) infinite; }
+.bnc.m-work .bnc-body { animation: bnc-hop .72s cubic-bezier(.3, .6, .4, 1) var(--bnc-d) infinite; }
+.bnc.m-work .bnc-eyes { animation: none; transform: translate(2px, 2px); }
+.bnc.m-boot .bnc-body { animation: bnc-wave 1.4s ease-in-out var(--bnc-d) infinite; }
+.bnc.m-boot .bnc-eyes { animation: none; transform: translate(0, -2px); }
+.bnc.m-done .bnc-body { animation: bnc-cheer 1.8s cubic-bezier(.3, .6, .4, 1) var(--bnc-d) infinite; }
+.bnc.m-done .bnc-eyes, .bnc.m-err .bnc-eyes, .bnc.m-off .bnc-eyes { animation: none; }
+.bnc.m-err .bnc-body { animation: bnc-shake .7s ease-out var(--bnc-d) 1 both; }
+.bnc.m-off { filter: saturate(.25); opacity: .8; }
+.bnc.m-off .bnc-body { animation: bnc-sleep 4s ease-in-out var(--bnc-d) infinite; }
+.bnc-row { display: inline-flex; align-items: flex-end; gap: 2px; }
+
+/* herói do login: cinco de cada lado da Birgona */
+.lg-hero-cast { display: flex; align-items: flex-end; gap: clamp(0px, .4vw, 6px); animation: lg-rise var(--dur-4) var(--ease-spring) both; }
+.lg-hero-cast .bnc { width: clamp(30px, 3.6vw, 56px); height: clamp(30px, 3.6vw, 56px); }
+.lg-hero-cast .lg-hero-mark { margin: 0 clamp(4px, 1vw, 14px); }
+.lg-card-cast { display: none; justify-content: center; width: 100%; margin: 0 0 var(--sp-4); }
+@media (max-width: 899px) { .lg-card-cast { display: flex; } }
+.lg-panel-ico:has(> .bnc-row) { width: auto; height: auto; padding-top: 14px; background: none; box-shadow: none; } /* a turma no lugar do ícone */
+
+@keyframes bnc-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.035, .965); } }
+@keyframes bnc-look { 0%, 38%, 100% { transform: translate(0, 0); } 44%, 58% { transform: translate(-3px, .5px); } 64%, 80% { transform: translate(3px, -1px); } 86% { transform: translate(0, 0); } }
+@keyframes bnc-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.12); } }
+@keyframes bnc-hop { 0%, 100% { transform: translateY(0) scale(1.07, .91); } 18% { transform: translateY(-5px) scale(.95, 1.06); } 45% { transform: translateY(-10px) scale(.98, 1.02); } 78% { transform: translateY(0) scale(1, 1); } }
+@keyframes bnc-wave { 0%, 60%, 100% { transform: translateY(0) scale(1, 1); } 10% { transform: translateY(0) scale(1.06, .93); } 25% { transform: translateY(-12px) scale(.96, 1.05); } 42% { transform: translateY(0) scale(1.04, .96); } }
+@keyframes bnc-cheer { 0%, 55%, 100% { transform: translateY(0) rotate(0) scale(1, 1); } 8% { transform: translateY(0) scale(1.1, .88); } 22% { transform: translateY(-16px) rotate(-6deg) scale(.94, 1.08); } 36% { transform: translateY(0) rotate(4deg) scale(1.08, .92); } 46% { transform: translateY(0) rotate(0) scale(1, 1); } }
+@keyframes bnc-shake { 0%, 100% { transform: none; } 15%, 55% { transform: translateX(-4px) rotate(-4deg); } 35%, 75% { transform: translateX(4px) rotate(4deg); } }
+@keyframes bnc-sleep { 0%, 100% { transform: rotate(8deg) scale(1, 1); } 50% { transform: rotate(8deg) scale(1.05, .95); } }
+
+html[data-motion="reduced"] .bnc :is(.bnc-body, .bnc-eyes, .bnc-eye) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .bnc :is(.bnc-body, .bnc-eyes, .bnc-eye) { animation: none !important; } }
+
 /* ---------- arte em glifos (components/AsciiScene.jsx), usada pelo tema ASCII dentro do app ---------- */
 .ascii, .ascii-spin { margin: 0; font-family: var(--mono); font-weight: 400; white-space: pre; letter-spacing: 0; color: var(--dim); }
 .ascii { font-size: 12.5px; line-height: 1.12; }

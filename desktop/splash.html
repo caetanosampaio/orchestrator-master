@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<!-- Tela de abertura do FORGE: os bonequinhos das 10 IAs (uma forma e uma cor por IA, olhos em pílula) caem e quicam em fila; por último chega a bigorna da logo,
+     a turma pula com o baque, todos olham para ela, comemoram e aparece o nome. Cena roteirizada de ~6 s, toda calculada a partir do tempo (render(t)):
+     sem estado, então qualquer instante pode ser desenhado (#t=3.8) e o quadro final é estático em #still.
+     Página 100% local e autônoma: sem rede, sem recursos externos, sem preload. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>FORGE</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #fcfcfa; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<script>
+'use strict';
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const still = location.hash === '#still';                    // quadro final, para conferir o visual
+const hashT = /^#t=([\d.]+)$/.exec(location.hash);           // um instante qualquer da cena (depuração)
+
+// ---------- geometria da logo (a mesma de client/src/forge-logo.mjs, viewBox 100x100) ----------
+const BODY = new Path2D('M17 40 C17 37.8 18.6 36.5 21 36.5 H73 C83.5 36.5 91 40.5 91 46 C91 50.5 85 52.6 75.5 53.6 C67.5 54.4 63 57.5 63 62.5 V65.5'
+  + ' C63 68.6 65.6 70.4 70 71.4 C75.2 72.6 77.5 75.6 77.5 79.6 V82.5 C77.5 83.6 76.6 84.5 75.5 84.5 H28.5 C27.4 84.5 26.5 83.6 26.5 82.5 V79.6'
+  + ' C26.5 75.6 28.8 72.6 34 71.4 C38.4 70.4 41 68.6 41 65.5 V62.5 C41 57.8 36 54.6 28.6 52.4 C21.4 50.2 17 46 17 40 Z');
+const STAR = new Path2D('M25 9.5 L26.6 13.4 L30.5 15 L26.6 16.6 L25 20.5 L23.4 16.6 L19.5 15 L23.4 13.4 Z');
+const ANVIL_EYES = [[46.5, 45, 3.6, 5.2], [58.5, 45, 3.6, 5.2]]; // cx, cy, rx, ry
+
+// ---------- os bonequinhos: uma forma por IA, numa caixa de 100x100 com o chão em y=90 (os mesmos de client/src/cast.mjs; o teste confere) ----------
+function toward(p, q, r) { const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy), k = Math.min(r, l / 2) / l; return [p[0] + dx * k, p[1] + dy * k]; }
+function roundPoly(pts, r) { // polígono de cantos arredondados
+  let d = '';
+  pts.forEach((p, i) => { const a = toward(p, pts[(i - 1 + pts.length) % pts.length], r), b = toward(p, pts[(i + 1) % pts.length], r); d += (i ? 'L' : 'M') + a.join(' ') + ' Q' + p.join(' ') + ' ' + b.join(' '); });
+  return d + 'Z';
+}
+const ngon = (n, R, rot, cx, cy) => Array.from({ length: n }, (_, i) => { const a = rot + (i * 2 * Math.PI) / n; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; });
+const CAST = [ // ordem da fila, da esquerda para a direita (a bigorna fica no meio)
+  { ai: 'claude', color: '#e8743b', d: roundPoly([[18, 26], [82, 26], [82, 90], [18, 90]], 18), eyes: [[42, 52], [60, 52]], tilt: -6 },
+  { ai: 'codex', color: '#14c46e', d: roundPoly(ngon(6, 36, Math.PI / 6, 50, 56), 9), eyes: [[42, 56], [60, 56]], tilt: 8 },
+  { ai: 'gemini', color: '#8b5cf6', d: 'M46 20 C58 30 84 44 84 66 A26 26 0 0 1 20 66 C20 46 34 30 46 20Z', eyes: [[56, 60], [69, 62]], tilt: -12 },
+  { ai: 'cursor', color: '#e5484d', d: 'M50 16 A25 25 0 0 1 75 41 V66 A24 24 0 0 1 25 66 V41 A25 25 0 0 1 50 16Z', eyes: [[42, 46], [58, 46]], tilt: 7 },
+  { ai: 'copilot', color: '#f2b51f', d: roundPoly([[50, 18], [90, 90], [10, 90]], 13), eyes: [[42, 64], [58, 64]], tilt: -3, eye: '#5b3d00' },
+  { ai: 'antigravity', color: '#2f6fed', d: 'M50 22 A34 34 0 1 1 49.9 22Z', eyes: [[40, 50], [56, 50]], tilt: 0 },
+  { ai: 'grok', color: '#2a2a2e', d: roundPoly([[50, 12], [86, 51], [50, 90], [14, 51]], 13), eyes: [[42, 49], [58, 49]], tilt: 0, eye: '#ffffff' },
+  { ai: 'kimi', color: '#14b8cf', d: 'M30 36 C30 22 52 18 58 30 C70 22 88 32 82 48 C94 58 86 84 66 86 C58 96 32 94 30 84 C14 80 10 56 22 50 C18 44 22 38 30 36Z', eyes: [[44, 58], [60, 58]], tilt: 5 },
+  { ai: 'kiro', color: '#86c232', d: roundPoly(ngon(5, 37, -Math.PI / 2, 50, 58), 11), eyes: [[42, 60], [58, 60]], tilt: -7, eye: '#24410a' },
+  { ai: 'opencode', color: '#f07fae', d: 'M18 90 V54 A32 32 0 0 1 82 54 V90 Z', eyes: [[42, 58], [58, 58]], tilt: 5, eye: '#7a1f47' },
+].map((c, i) => ({ ...c, path: new Path2D(c.d), seed: i * 1.7 + 0.3 }));
+
+// ---------- utilidades ----------
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const mix = (h, w, k) => { const a = parseInt(h.slice(1), 16), b = parseInt(w.slice(1), 16); const c = (s) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k); return '#' + [c(16), c(8), c(0)].map((v) => v.toString(16).padStart(2, '0')).join(''); };
+for (const c of CAST) { c.light = mix(c.color, '#ffffff', 0.22); c.dark = mix(c.color, '#000000', 0.28); c.eyeCol = c.eye || mix(c.color, '#ffffff', 0.86); c.blush = mix(c.color, '#ff5a7a', 0.5); }
+// textura granulada (fixa, gerada uma vez): dá "matéria" ao corpo sem pesar
+const GRAIN = (() => { const n = document.createElement('canvas'); n.width = n.height = 96; const g = n.getContext('2d'), img = g.createImageData(96, 96);
+  let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < img.data.length; i += 4) { const v = rnd() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+  g.putImageData(img, 0, 0); return ctx.createPattern(n, 'repeat'); })();
+const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+
+// Queda com quique: cai de `h` em `fall` segundos, toca o chão, achata e assenta. Devolve altura (para cima) e achatamento.
+function drop(u, h, fall = 0.42) {
+  if (u < 0) return { y: h * 3, sq: 0, air: true };
+  if (u < fall) { const k = u / fall; return { y: h * (1 - k * k), sq: -0.12, air: true }; }
+  const v = u - fall, k = Math.exp(-v * 7);
+  return { y: Math.abs(Math.sin(v * 13)) * h * 0.14 * k, sq: 0.24 * k * Math.cos(v * 20), air: false };
+}
+const hop = (u, dur, h) => (u > 0 && u < dur ? Math.sin((Math.PI * u) / dur) * h : 0); // pulinho simples
+
+// ---------- tempos da cena (s) ----------
+const T_CAST = (i) => 0.25 + [4, 5, 3, 6, 2, 7, 1, 8, 0, 9].indexOf(i) * 0.19; // caem de dentro para fora, alternando os lados
+const T_ANVIL = 2.45, LAND_ANVIL = T_ANVIL + 0.5;  // a bigorna chega por último
+const T_LOOK = LAND_ANVIL + 0.15;                   // todos viram os olhos para ela
+const T_CHEER = 3.75;                               // comemoram juntos
+const T_STAR = 4.15, T_NAME = 4.35;                 // faísca da logo e o nome
+
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
+
+function blinkK(t, seed) { const p = (t + seed * 1.3) % 3.4; return p > 3.25 ? 0.1 : 1; }
+
+function drawShadow(x, gy, w, lift) { const k = clamp(1 - lift / 300, 0.25, 1); ctx.fillStyle = `rgba(40,30,20,${0.08 * k})`; ctx.beginPath(); ctx.ellipse(x, gy + 2, w * 0.3 * k, w * 0.035, 0, 0, Math.PI * 2); ctx.fill(); }
+
+function drawCast(c, x, gy, size, t, i) {
+  const u = t - T_CAST(i), d = drop(u, H * 0.75);
+  if (u < 0) return;
+  // reação ao baque da bigorna, comemoração e respiração
+  const bump = hop(t - LAND_ANVIL, 0.32, size * 0.16);
+  const cheerU = t - T_CHEER - Math.abs(i - 4.5) * 0.04, cheer = hop(cheerU, 0.5, size * 0.34);
+  const breathe = d.air ? 0 : 0.022 * Math.sin((t + c.seed) * 2.4) * clamp(u - 1);
+  const sq = d.sq + breathe + (cheerU > 0 && cheerU < 0.08 ? 0.18 : 0) - (cheer > 0 ? 0.06 : 0);
+  const lift = d.y + bump + cheer;
+  drawShadow(x, gy, size, lift);
+  const rot = (c.tilt + (cheer > 0 ? Math.sin(cheerU * 12) * 8 : 0)) * Math.PI / 180;
+  ctx.save();
+  ctx.translate(x, gy - lift); ctx.rotate(rot); ctx.scale((size / 100) * (1 + sq), (size / 100) * (1 - sq)); ctx.translate(-50, -90);
+  // volume: degradê (luz no alto, sombra na base), borda interna escura, reflexo e grão
+  const g = ctx.createLinearGradient(15, 0, 50, 100); g.addColorStop(0, c.light); g.addColorStop(0.55, c.color); g.addColorStop(1, c.dark);
+  ctx.fillStyle = g; ctx.fill(c.path);
+  ctx.save(); ctx.clip(c.path);
+  ctx.save(); ctx.translate(-2, -3); ctx.globalAlpha = 0.35; ctx.strokeStyle = c.dark; ctx.lineWidth = 9; ctx.stroke(c.path); ctx.restore();
+  const hl = ctx.createRadialGradient(34, 30, 0, 34, 30, 34); hl.addColorStop(0, 'rgba(255,255,255,.55)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = hl; ctx.fillRect(0, 0, 100, 100);
+  ctx.globalAlpha = 0.09; ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = GRAIN; ctx.fillRect(0, 0, 100, 100);
+  ctx.restore();
+  // olhos: em pílula; olham para a frente, depois para a bigorna; em "^^" na comemoração
+  const side = i < 5 ? 1 : -1, lookK = easeOut(clamp((t - T_LOOK) / 0.25));
+  const lx = side * 3 * lookK, ly = d.air ? 2 : -0.6 * lookK;
+  const happy = cheerU > 0 && cheerU < 0.9;
+  const open = d.air ? 0.6 : happy ? 1 : blinkK(t, c.seed);
+  ctx.fillStyle = c.blush; ctx.globalAlpha = happy ? 0.55 : 0.3;
+  c.eyes.forEach(([ex, ey], k) => { ctx.beginPath(); ctx.ellipse(ex + (k ? 5 : -5) + lx * 0.5, ey + 12, 5, 2.6, 0, 0, Math.PI * 2); ctx.fill(); });
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = c.eyeCol; ctx.strokeStyle = c.eyeCol; ctx.lineCap = 'round';
+  for (const [ex, ey] of c.eyes) {
+    const w = 7.5, h = 17 * open, cx = ex + lx, cy = ey + ly;
+    if (happy) { ctx.lineWidth = 4.6; ctx.beginPath(); ctx.moveTo(cx - 5.5, cy + 2); ctx.quadraticCurveTo(cx, cy - 8, cx + 5.5, cy + 2); ctx.stroke(); continue; }
+    ctx.fillStyle = c.eyeCol; ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - Math.max(h, 1.6) / 2, w, Math.max(h, 1.6), w / 2); ctx.fill();
+    if (h > 8) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(cx + 1.1, cy - h / 2 + 3.4, 1.5, 0, Math.PI * 2); ctx.fill(); } // brilho do olho
+  }
+  if (happy) { // sorriso
+    const mx = (c.eyes[0][0] + c.eyes[1][0]) / 2 + lx, my = (c.eyes[0][1] + c.eyes[1][1]) / 2 + ly;
+    ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(mx - 5, my + 12); ctx.quadraticCurveTo(mx, my + 18, mx + 5, my + 12); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawAnvil(x, gy, size, t) {
+  const u = t - T_ANVIL, d = drop(u, H * 0.8, 0.5);
+  if (u < 0) return;
+  const cheer = hop(t - T_CHEER - 0.1, 0.45, size * 0.12), lift = d.y + cheer;
+  const sq = d.sq * 0.8 + (d.air ? 0 : 0.012 * Math.sin(t * 2.2) * clamp(u - 1.2));
+  drawShadow(x, gy, size * 1.25, lift);
+  ctx.save();
+  ctx.translate(x, gy - lift); ctx.scale((size / 100) * (1 + sq), (size / 100) * (1 - sq)); ctx.translate(-54, -84.5);
+  const g = ctx.createRadialGradient(36, 34, 2, 46, 50, 60); g.addColorStop(0, '#3a3633'); g.addColorStop(1, '#1d1b19');
+  ctx.fillStyle = g; ctx.fill(BODY);
+  ctx.save(); ctx.clip(BODY); // mesmo acabamento dos bonecos: reflexo no tampo e grão
+  const hl = ctx.createRadialGradient(36, 38, 0, 36, 38, 26); hl.addColorStop(0, 'rgba(255,255,255,.22)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = hl; ctx.fillRect(0, 0, 100, 100);
+  ctx.globalAlpha = 0.045; ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = GRAIN; ctx.fillRect(0, 0, 100, 100);
+  ctx.restore();
+  // olhos da logo: fechados na queda, abrem ao pousar e piscam
+  const open = d.air ? 0.15 : Math.max(0.1, easeOut(clamp((u - 0.62) / 0.2))) * blinkK(t + 1.1, 0.8);
+  ctx.fillStyle = '#fcfcfa';
+  for (const [ex, ey, rx, ry] of ANVIL_EYES) { ctx.beginPath(); ctx.ellipse(ex, ey, rx, Math.max(ry * open, 0.7), 0, 0, Math.PI * 2); ctx.fill(); }
+  // a faísca da logo acende sobre a bigorna
+  const s = easeOut(clamp((t - T_STAR) / 0.3));
+  if (s > 0) {
+    ctx.save(); ctx.translate(25, 15); ctx.scale(s * (1 + 0.25 * Math.max(0, 1 - (t - T_STAR) / 0.5)), s); ctx.rotate((1 - s) * 1.2); ctx.translate(-25, -15);
+    ctx.fillStyle = '#e8743b'; ctx.fill(STAR); ctx.restore();
+  }
+  ctx.restore();
+}
+
+function render(t) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = '#fcfcfa'; ctx.fillRect(0, 0, W, H);
+  const slot = Math.min((W * 0.92) / 12.2, H * 0.14), size = slot * 0.95, aSize = slot * 2.2;
+  const gy = H * 0.58, cx = W / 2;
+  // tremor do chão no baque da bigorna
+  const shake = t > LAND_ANVIL && t < LAND_ANVIL + 0.25 ? Math.sin((t - LAND_ANVIL) * 90) * 3 * (1 - (t - LAND_ANVIL) / 0.25) : 0;
+  ctx.save(); ctx.translate(0, shake);
+  // cinco de cada lado da bigorna, com espaçamento igual
+  CAST.forEach((c, i) => { const side = i < 5 ? -1 : 1, n = i < 5 ? 5 - i : i - 4; drawCast(c, cx + side * (aSize * 0.42 + (n - 0.5) * slot), gy, size, t, i); });
+  drawAnvil(cx, gy, aSize, t);
+  ctx.restore();
+  // o nome
+  const n = easeOut(clamp((t - T_NAME) / 0.5));
+  if (n > 0) {
+    ctx.globalAlpha = n; ctx.fillStyle = '#1d1b19'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.font = `800 ${Math.round(slot * 0.42)}px Inter, 'Segoe UI', system-ui, sans-serif`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(slot * 0.08)}px`;
+    ctx.fillText('FORGE', cx, gy + slot * 0.75 + (1 - n) * 10);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ---------- laço ----------
+const FINAL = 5.4;
+resize();
+addEventListener('resize', () => { resize(); if (reduced || still || hashT) render(hashT ? +hashT[1] : FINAL); });
+if (hashT) render(+hashT[1]);
+else if (reduced || still) render(FINAL); // sem movimento: só a turma pronta
+else {
+  let t0 = null;
+  const loop = (ts) => { if (t0 === null) t0 = ts; render((ts - t0) / 1000); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

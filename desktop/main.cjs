@@ -20,6 +20,7 @@ const { createUpdater, isDistBuild } = require('./updater.cjs');
 const { createForgeTray } = require('./tray.cjs');
 const { createSampler } = require('./metrics.cjs');
 const { captureArea, captureScreen, showCaptureCard, prune } = require('./capture.cjs');
+const { createSplash } = require('./splash.cjs');
 
 // Três identidades do mesmo app, cada uma com nome, pasta de dados, logs e trava de instância única próprios:
 //   FORGE        pacote instalado, o "normal" (recebe as mudanças quando o usuário manda)
@@ -28,6 +29,8 @@ const { captureArea, captureScreen, showCaptureCard, prune } = require('./captur
 //   FORGE TESTE  rodando do código (não empacotado): banco descartável, para experimentar código ainda não enviado
 const FORGE_DEV = app.isPackaged && (process.argv.includes('--forge-dev') || /^FORGE DEV/i.test(path.basename(process.execPath)));
 const MODE = !app.isPackaged ? 'teste' : FORGE_DEV ? 'dev' : 'normal';
+// Tamanho único da janela principal e da tela de abertura: a abertura tem de ocupar exatamente o lugar do app
+const WIN_BOX = { width: 1440, height: 900, minWidth: 900, minHeight: 600 };
 const APP_NAME = { normal: 'FORGE', dev: 'FORGE DEV', teste: 'FORGE TESTE' }[MODE];
 const SMOKE = process.env.ORCH_DESKTOP_SMOKE || null; // só para verificação do pacote: sobe, confere as rotas e sai com um código
 app.setName(APP_NAME);
@@ -48,7 +51,7 @@ const LOG_FILE = path.join(app.getPath('userData'), 'logs', 'server.log');
 
 const logWriter = createLogWriter({ file: LOG_FILE }); // rotaciona em 5 MB (server.log.1, .2)
 const restartPolicy = createRestartPolicy({ max: 3, windowMs: 120000 }); // no máximo 3 reinícios em 2 min
-let child = null, port = 0, win = null, quitting = false, tail = [], lastPid = 0;
+let child = null, port = 0, win = null, splash = null, quitting = false, tail = [], lastPid = 0;
 let updater = null; // só no FORGE instalado por quem baixou o instalador (updater.cjs)
 // M2: token de sessão por boot. Vai ao servidor por ORCH_API_TOKEN (que o remove do ambiente dos filhos) e é injetado SÓ nas requisições da janela à própria origem;
 // o agente de um pane não o recebe, então não consegue aprovar as próprias tarefas nem escrever na entrada de outro pane com um curl.
@@ -170,6 +173,7 @@ function runMigration() {
 
 function fail(message) {
   if (quitting) return; quitting = true;
+  try { splash?.destroy(); } catch { /* sem abertura */ } splash = null;
   if (SMOKE) { fs.writeFileSync(SMOKE, JSON.stringify({ ok: false, error: message, tail })); app.exit(1); return; }
   dialog.showErrorBox('FORGE',`${message}\n\nÚltimas linhas do servidor:\n${tail.slice(-8).join('\n')}\n\nLog completo: ${LOG_FILE}`);
   stopServer(); app.exit(1);
@@ -214,7 +218,7 @@ function createWindow() {
   const origin = `http://127.0.0.1:${port}`;
   // Título da janela: "FORGE <versão>". No macOS a faixa da janela é desenhada pela própria interface (titleBarStyle hidden): os botões de fechar, minimizar e ampliar ficam à esquerda e o texto da faixa vem logo depois deles.
   const title = `${APP_NAME} ${app.getVersion()}`;
-  win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#fcfcfa', title, autoHideMenuBar: true, show: false,
+  win = new BrowserWindow({ ...WIN_BOX, backgroundColor: '#fcfcfa', title, autoHideMenuBar: true, show: false,
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 9 } } : {}),
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !app.isPackaged, preload: path.join(__dirname, 'preload.cjs'), additionalArguments: [`--forge-version=${app.getVersion()}`] } });
   if (VARIANT) {
@@ -226,7 +230,7 @@ function createWindow() {
   }
   win.on('page-title-updated', (e) => e.preventDefault()); // o título da página ("FORGE") não substitui o da janela, que leva a versão
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [`${origin}/*`] }, (details, cb) => { details.requestHeaders['x-orch-token'] = API_TOKEN; cb({ requestHeaders: details.requestHeaders }); });
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => { const show = () => { if (win && !win.isDestroyed()) win.show(); }; if (splash) splash.finish(show); else show(); splash = null; }); // a tela de abertura só sai depois de a janela principal aparecer
   // a janela só navega dentro do próprio servidor local; qualquer link externo abre no navegador padrão
   // compara a origem por URL, não por prefixo de texto (`http://127.0.0.1:5000` não pode "conter" `http://127.0.0.1:50001`)
   const isInternal = (url) => { try { return new URL(url).origin === origin; } catch { return false; } };
@@ -275,6 +279,7 @@ if (!lock) { app.quit(); } else {
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate({ app, shell, dialog, clipboard, logsDir: path.dirname(LOG_FILE), dataDir: DATA_DIR, osRelease: require('node:os').release(), getWindow: () => win || undefined, checkUpdates: DIST ? () => updater?.check(true) : undefined }))); // macOS sem menu = sem Cmd+C/V/Q; no Windows o menu fica oculto (Alt o mostra)
     logWriter.check(); setInterval(() => logWriter.check(), 60000).unref(); // rotação no boot e a cada minuto
+    if (!SMOKE) { try { splash = createSplash({ BrowserWindow, box: WIN_BOX, title: `${APP_NAME} ${app.getVersion()}`, log }); } catch (e) { log(`--- tela de abertura indisponível: ${e?.message || e}`); } } // bonequinhos das IAs enquanto o servidor sobe (também depois de uma atualização, que reabre o app)
     try {
       runMigration(); // antes de subir o servidor: ele abre o banco assim que inicia
       port = await freePort(); startServer(); await waitReady();

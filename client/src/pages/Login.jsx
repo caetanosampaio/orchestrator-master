@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useId, useReducer, useRef, useState } fr
 import { auth } from '../api.js';
 import { mountEmbers } from '../login-embers.js';
 import { Birgona } from '../components/Birgona.jsx';
+import Boneco, { CastRow } from '../components/Boneco.jsx';
+import { CAST } from '../cast.mjs';
 import { desktopInfo } from '../components/DesktopTitleBar.jsx';
 import {
   FIELDS, LEGAL_LINKS, MODE_TEXT, OAUTH_LABEL, OAUTH_POLL_MS, RESET_SENT_TEXT,
@@ -49,6 +51,10 @@ const moodOf = (st, unavailable, retrying) => {
   if (st.phase === 'confirm' || st.phase === 'resetSent' || st.phase === 'signedIn') return 'happy';
   return 'idle';
 };
+
+/** Humor da tela -> estado dos bonequinhos das IAs (pensando = a turma pulando em onda enquanto espera). */
+const CAST_STATE = { idle: 'idle', working: 'working', thinking: 'boot', error: 'failed', happy: 'done', sleepy: 'exited' };
+const LEFT = CAST.slice(0, 5).map((c) => c.ai), RIGHT = CAST.slice(5).map((c) => c.ai);
 
 /** Painel de mensagem (confirmação, aguardando o navegador, falha): o título recebe o foco para o leitor de tela anunciar a mudança. */
 function Panel({ icon, title, children, actions, busy }) {
@@ -196,7 +202,7 @@ export default function Login({ unavailable = null, onRetry, retrying = false, o
     );
   } else if (st.phase === 'oauthStarting' || st.phase === 'oauth') {
     body = (
-      <Panel busy icon={<Birgona size={56} mood="thinking" lookAt="center" />} title={st.phase === 'oauth' ? 'Aguardando o navegador...' : 'Abrindo o navegador...'}
+      <Panel busy icon={<CastRow state="boot" size={48} ids={['claude', 'codex', 'gemini', 'cursor', 'antigravity']} step={0.14} />} title={st.phase === 'oauth' ? 'Aguardando o navegador...' : 'Abrindo o navegador...'}
         actions={<button type="button" className="lg-btn" onClick={cancelOAuth}>Cancelar</button>}>
         <p className="lg-lead">Conclua o login com {provider} na página que abriu no seu navegador. Esta tela continua sozinha quando você terminar.</p>
         {st.url && <p className="lg-note">A página não abriu? <a href={st.url} target="_blank" rel="noopener noreferrer">Abrir de novo</a></p>}
@@ -204,7 +210,7 @@ export default function Login({ unavailable = null, onRetry, retrying = false, o
     );
   } else if (st.phase === 'oauthFailed') {
     body = (
-      <Panel icon={<Birgona size={40} mood="error" lookAt="center" />} title={`Não foi possível entrar com ${provider}`}
+      <Panel icon={<CastRow state="failed" size={48} ids={['claude', 'codex', 'gemini', 'cursor', 'antigravity']} step={0.05} />} title={`Não foi possível entrar com ${provider}`}
         actions={<><button type="button" className="lg-btn primary" onClick={() => startOAuth(st.provider)}>Tentar de novo</button><button type="button" className="lg-btn" onClick={() => dispatch({ type: 'back' })}>Voltar</button></>}>
         <ErrorBox>{st.error}</ErrorBox>
       </Panel>
@@ -279,7 +285,12 @@ export default function Login({ unavailable = null, onRetry, retrying = false, o
       {mac && <div className="lg-drag" aria-hidden="true" />}
       <div className="lg-shell">
         <aside className="lg-hero" aria-label="Sobre o FORGE">
-          <Birgona size={148} mood={mood} className="lg-hero-mark" />
+          {/* a turma das IAs em volta da Birgona: reage ao que acontece na tela (digitando, entrando, erro, sucesso) */}
+          <div className="lg-hero-cast" aria-hidden="true">
+            {LEFT.map((ai, i) => <Boneco key={ai} id={ai} state={CAST_STATE[mood] ?? 'idle'} size={46} delay={i * 0.09} />)}
+            <Birgona size={128} mood={mood} className="lg-hero-mark" />
+            {RIGHT.map((ai, i) => <Boneco key={ai} id={ai} state={CAST_STATE[mood] ?? 'idle'} size={46} delay={(i + 5) * 0.09} />)}
+          </div>
           <p className="lg-hero-word">FORGE</p>
           <div className="lg-hero-copy">
             <p className="lg-hero-title">Uma forja para o seu time de IAs.</p>
@@ -288,6 +299,8 @@ export default function Login({ unavailable = null, onRetry, retrying = false, o
         <div className="lg-wrap">
           <main className="lg-card">
             <div className="lg-brand"><Birgona size={32} mood={mood} /><span className="lg-word">FORGE</span></div>
+            {/* tela estreita (sem a coluna da esquerda): a turma fica no topo do cartão */}
+            <CastRow state={CAST_STATE[mood] ?? 'idle'} size={34} step={0.07} className="lg-card-cast" />
             {body}
             <p className="lg-sr" role="status" aria-live="polite">{live}</p>
             {!unavailable && <Legal />}

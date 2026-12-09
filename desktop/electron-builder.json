@@ -21,7 +21,9 @@
     "metrics.cjs",
     "capture.cjs",
     "capture-preload.cjs",
-    "updater.cjs"
+    "updater.cjs",
+    "splash.cjs",
+    "splash.html"
   ],
   "publish": {
     "provider": "github",
