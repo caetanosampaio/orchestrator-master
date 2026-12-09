@@ -9,7 +9,7 @@ import path from 'node:path';
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'orch-rows-')));
 process.env.ORCH_DATA_DIR = path.join(tmp, 'data');
 process.on('exit', () => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* temporário */ } });
-const { uniqueName, draftForInstall, isInstalled, readyTeams, squadMissing, squadProviders, describeSquad, slotChoiceLabels, launchPlan, draftFromSquad, templateBody, takesSkills } = await import('../../client/src/squads.js');
+const { uniqueName, squadMissing, squadProviders, describeSquad, slotChoiceLabels, launchPlan, draftFromSquad, templateBody, takesSkills } = await import('../../client/src/squads.js');
 const { providerColor, PROVIDER_COLORS } = await import('../../client/src/provider-view.js');
 const { validateTemplateBody } = await import('../team-templates.js');
 const { providerOptions } = await import('../providers/index.js');
@@ -17,18 +17,18 @@ const { ROLES } = await import('../terminals.js');
 const { SKILLS } = await import('../loadouts.js');
 
 const src = (f) => fs.readFileSync(new URL(`../../client/src/${f}`, import.meta.url), 'utf8');
-// Os times prontos agora vêm do servidor (server/team-presets.js, contrato da Fase 1) e o cliente só os normaliza (readyTeams). Importado dentro de cada teste: até o
-// backend entregar o módulo, só estes testes falham (o resto do arquivo continua valendo).
-const ready = async () => readyTeams((await import('../team-presets.js')).TEAM_PRESETS);
+// Times de exemplo já no formato do cliente (fixture): os presets do servidor foram removidos, mas a lógica de squads.js segue valendo para times salvos.
+import { READY } from './fixtures/ready-teams.mjs';
+const ready = async () => structuredClone(READY);
 
-test('times prontos do servidor: nome, o que fazem, quando usar, e CADA um, do jeito que o cliente instala, passa na validação estrita da API (papel, agente, modelo, esforço, skills e instrução)', async () => {
+test('times de exemplo (fixture): nome, o que fazem, quando usar, e CADA um, como time salvo, passa na validação estrita da API (papel, agente, modelo, esforço, skills e instrução)', async () => {
   const list = await ready();
   assert.equal(list.length, 7, 'os sete times prontos da Fase 1 chegam inteiros ao cliente');
   assert.equal(new Set(list.map((s) => s.id)).size, list.length, 'ids únicos');
   for (const s of list) {
     assert.ok(s.id.startsWith('preset:') && s.builtin === true && s.curated === true, s.name);
     assert.ok(s.name && s.tagline && s.about && s.instruction, `${s.name}: precisa de nome, resumo, quando usar e instrução`);
-    const v = validateTemplateBody(templateBody(draftForInstall(s, [])));
+    const v = validateTemplateBody(templateBody({ ...draftFromSquad(s), name: s.name }));
     assert.equal(v.error, undefined, `${s.name}: ${v.error}`);
     assert.ok(s.slots.every((x) => x.effort && (x.model || x.provider === 'codex')), `${s.name}: toda vaga traz esforço, e modelo (a do Codex não fixa: usa o padrão do Codex do usuário)`);
     assert.ok(s.slots.every((x) => Object.hasOwn(ROLES, x.role)), `${s.name}: papel válido`);
@@ -46,7 +46,7 @@ test('times prontos: os dois mistos portados continuam com as mesmas vagas; só 
   const plan = launchPlan(byName['Construção de código']);
   assert.deepEqual(plan.roles, ['maestro', 'builder', 'builder', 'reviewer']); assert.deepEqual(plan.providers, ['claude', 'codex', 'codex', 'claude']); assert.equal(plan.teamId, 'squad');
   assert.deepEqual(plan.models, ['opus', null, null, 'opus']); assert.deepEqual(plan.efforts, ['high', 'medium', 'medium', 'high']);
-  assert.equal(plan.templateId, 'preset:code-build'); assert.deepEqual(plan.slotIndexes, [0, 1, 2, 3]);
+  assert.equal(plan.templateId, null, 'id preset: não vai mais ao servidor'); assert.deepEqual(plan.slotIndexes, [0, 1, 2, 3]);
   const audit = byName['Revisão e segurança']; assert.deepEqual(audit.slots.map((v) => `${v.role}:${v.provider}`), ['maestro:claude', 'scout:codex', 'reviewer:claude', 'reviewer:codex']);
   assert.ok(!audit.slots.some((v) => v.role === 'builder'), 'a revisão não tem quem edite');
 });
@@ -94,10 +94,9 @@ test('instalar: nome livre entre os seus times, vagas com modelo e esforço, tim
   const mine = [{ id: 'tpl_aaaaaaaa', name: 'Construção de código' }, { id: 'tpl_bbbbbbbb', name: 'construção de código (2)' }];
   assert.equal(uniqueName('Time novo', mine), 'Time novo'); assert.equal(uniqueName('Construção de código', mine), 'Construção de código (3)', 'sem diferenciar maiúsculas');
   assert.equal(uniqueName('x'.repeat(40), [{ name: 'x'.repeat(40) }]).length <= 40, true, 'respeita o limite de 40 caracteres'); assert.equal(uniqueName('', []), '');
-  const list = await ready(), t = list.find((s) => s.name === 'Construção de código'), other = list.find((s) => s.name === 'Revisão e segurança'), d = draftForInstall(t, mine);
+  const list = await ready(), t = list.find((s) => s.name === 'Construção de código'), d = { ...draftFromSquad(t), name: uniqueName(t.name, mine) };
   assert.equal(d.id, null); assert.equal(d.name, 'Construção de código (3)'); assert.deepEqual(templateBody(d).slots, templateBody(t).slots); assert.ok(d.slots.every((s) => s.effort && (s.model || s.provider === 'codex'))); assert.equal(d.instruction, t.instruction);
   const v = validateTemplateBody(templateBody(d)); assert.equal(v.error, undefined, 'o rascunho de instalação passa na validação estrita da API');
-  assert.equal(isInstalled(t, mine), true); assert.equal(isInstalled(other, mine), false); assert.equal(isInstalled(null, null), false);
 });
 
 test('Meus times: só os seus times, ver por dentro e editar abrem como página dentro das Configurações; os presets não são mais oferecidos', () => {
@@ -106,7 +105,7 @@ test('Meus times: só os seus times, ver por dentro e editar abrem como página 
   assert.match(t, /view\.name === 'edit'/); assert.match(t, /view\.name === 'detail'/); assert.ok(!/draftForInstall|mode: 'install'/.test(t), 'sem o fluxo de instalar');
   assert.match(t, /sq\.create\(body\)/, 'só salvar cria o time (via /api/team-templates)');
   assert.ok(!/readyTeams/.test(t), 'a tela não lê os presets do servidor'); assert.ok(!/curatedSquads|CURATED/.test(t + src('squads.js')), 'sem a lista fixa no cliente');
-  assert.match(src('use-squads.js'), /setPresets\(Array\.isArray\(d\?\.presets\) \? d\.presets : \[\]\)/, 'presets ausente = lista vazia (servidor antigo)');
+  assert.ok(!/presets/i.test(src('use-squads.js')), 'o hook não lê mais presets do servidor');
   assert.match(t, /\{squad\.instruction && <Block title="Instrução do time"/, '"Ver por dentro" mostra a instrução'); assert.match(t, /aria-label=\{`Skills da vaga \$\{k \+ 1\}`\}/, 'e as skills de cada vaga');
   assert.match(cards, /slotSkills\(s\)/, 'o cartão mostra as skills de cada vaga');
   for (const id of Object.keys(SKILLS)) for (const f of ['components/TeamsSettings.jsx', 'components/TeamComposer.jsx', 'components/TeamCards.jsx']) assert.ok(!src(f).includes(`'${id}'`), `${f}: a skill ${id} não é escrita à mão na tela`);
@@ -139,7 +138,7 @@ test('AiIcon: ícone oficial das IAs integradas; as demais levam um selo provis�
 test('time com Maestro abre só o Maestro (o resto ele monta pela tabela); sem Maestro abre tudo; no time pronto o modelo do Maestro é o da tabela', async () => {
   const { startPlan, slotByTable } = await import('../../client/src/squads.js');
   const preset = (await ready()).find((t) => t.name === 'Construção de código');
-  assert.deepEqual(startPlan(preset), { roles: ['maestro'], providers: ['claude'], teamId: null, templateId: 'preset:code-build', slotIndexes: [0], lead: true });
+  assert.deepEqual(startPlan(preset), { roles: ['maestro'], providers: ['claude'], teamId: null, templateId: null, slotIndexes: [0], lead: true });
   const mine = { id: 'tpl_aaaaaaaa', slots: [{ role: 'builder', provider: 'codex' }, { role: 'maestro', provider: 'claude', model: 'sonnet', effort: 'low' }] };
   assert.deepEqual(startPlan(mine), { roles: ['maestro'], providers: ['claude'], teamId: null, templateId: 'tpl_aaaaaaaa', slotIndexes: [1], models: ['sonnet'], efforts: ['low'], lead: true });
   assert.equal(slotByTable(mine, mine.slots[0]), true); assert.equal(slotByTable(mine, mine.slots[1]), false); assert.equal(slotByTable(preset, preset.slots[0]), true);

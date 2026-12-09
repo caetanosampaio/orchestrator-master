@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
+// Windows sem modo desenvolvedor/administrador não cria link simbólico (EPERM): o que depende disso é pulado, com o motivo, em vez de falhar.
+const CAN_LINK = (() => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-lnk-')); try { fs.writeFileSync(path.join(d, 'a'), ''); fs.symlinkSync(path.join(d, 'a'), path.join(d, 'b')); return true; } catch (e) { if (e.code === 'EPERM') return false; throw e; } finally { fs.rmSync(d, { recursive: true, force: true }); } })();
 
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'orch-newprov-')));
 process.env.ORCH_DATA_DIR = path.join(tmp, 'data');
@@ -41,9 +43,9 @@ test('resolveCursor: `cursor-agent` primeiro; `agent` (nome genérico) só vale 
   assert.equal(resolveCursor({ env: { PATH: named }, platform: 'linux' }).file, path.join(named, 'cursor-agent'));
   const other = bin('outro-bin', ['agent']); // um "agent" qualquer, de outra ferramenta
   assert.equal(resolveCursor({ env: { PATH: other }, platform: 'linux' }), null, 'agent de outra ferramenta não é o Cursor');
-  const real = bin(path.join('share', 'cursor-agent', 'versions', '1'), ['cursor-agent']), link = path.join(tmp, 'local-bin'); fs.mkdirSync(link);
-  fs.symlinkSync(path.join(real, 'cursor-agent'), path.join(link, 'agent'));
-  assert.equal(resolveCursor({ env: { PATH: link }, platform: 'linux' }).file, path.join(link, 'agent'), 'o link do instalador (~/.local/bin/agent -> …/cursor-agent/…) vale');
+  if (CAN_LINK) { const real = bin(path.join('share', 'cursor-agent', 'versions', '1'), ['cursor-agent']), link = path.join(tmp, 'local-bin'); fs.mkdirSync(link);
+    fs.symlinkSync(path.join(real, 'cursor-agent'), path.join(link, 'agent'));
+    assert.equal(resolveCursor({ env: { PATH: link }, platform: 'linux' }).file, path.join(link, 'agent'), 'o link do instalador (~/.local/bin/agent -> …/cursor-agent/…) vale'); }
   assert.equal(resolveCursor({ env: { PATH: path.join(tmp, 'vazio') }, platform: 'linux' }), null);
   // a palavra "cursor" solta no caminho não basta: o trecho tem de ser a pasta/executável do Cursor
   for (const dir of [path.join('cursor-projects', 'bin'), path.join('meu-cursorzinho', 'bin'), 'precursor']) {

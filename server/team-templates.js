@@ -2,14 +2,12 @@
 // ({ role, provider, model?, effort?, skills? }; omitido = padrão), e uma instrução do time (opcional) que vai para todos os terminais dele. Abrir um squad abre todos os terminais de uma vez.
 // Guardados em db.teamTemplates (globais, valem para qualquer workspace). Tudo que chega pela API é validado de forma ESTRITA (papel, provedor, modelo, esforço e skills vêm de listas fechadas do servidor);
 // leitura do banco é tolerante (banco antigo, editado à mão ou corrompido nunca derruba nada). Falha ao gravar desfaz o estado parcial e responde 500.
-// Os times prontos do FORGE (team-presets.js) vão junto no GET, só para leitura.
 import * as store from './store.js';
 import { now, uid } from './store.js';
 import { TEAM_ROLES } from './terminals.js';
 import { isProvider, getProvider, providerOptions, validateChoice, tolerantChoice, coordinates, coordinationBlock } from './providers/index.js';
 import { isSkillId } from './loadouts.js';
 import { cleanLine } from './harness.js';
-import { TEAM_PRESETS, presetById } from './team-presets.js';
 
 export const MAX_TEMPLATES = 24, MAX_SLOTS = 12, MAX_NAME = 40, MAX_INSTRUCTION = 1500, MAX_SLOT_SKILLS = 8;
 const ID_RE = /^tpl_[0-9a-f]{8}$/;
@@ -88,10 +86,9 @@ export function readTemplates(db) {
   return out;
 }
 
-/** Time por id: um salvo (tpl_xxxxxxxx, lido do banco de forma tolerante) ou um pronto (preset:<slug>). null se não existe. Usado ao abrir terminais (terminals.js). */
+/** Time por id: um salvo (tpl_xxxxxxxx, lido do banco de forma tolerante). null se não existe. Usado ao abrir terminais (terminals.js). */
 export function findTeam(db, id) {
   if (typeof id !== 'string') return null;
-  if (id.startsWith('preset:')) return presetById(id);
   return ID_RE.test(id) ? readTemplates(db).find((t) => t.id === id) ?? null : null;
 }
 
@@ -139,7 +136,7 @@ export function setupTeamTemplates(app, { db }) {
     }
   };
 
-  app.get('/api/team-templates', (req, res) => res.json({ templates: list(), presets: TEAM_PRESETS, options: Object.fromEntries(Object.entries(providerOptions()).filter(([id]) => coordinates(id))), /* times: só IAs com o Maestro */ limits: { maxTemplates: MAX_TEMPLATES, maxSlots: MAX_SLOTS, maxName: MAX_NAME, maxInstruction: MAX_INSTRUCTION, maxSlotSkills: MAX_SLOT_SKILLS } }));
+  app.get('/api/team-templates', (req, res) => res.json({ templates: list(), options: Object.fromEntries(Object.entries(providerOptions()).filter(([id]) => coordinates(id))), /* times: só IAs com o Maestro */ limits: { maxTemplates: MAX_TEMPLATES, maxSlots: MAX_SLOTS, maxName: MAX_NAME, maxInstruction: MAX_INSTRUCTION, maxSlotSkills: MAX_SLOT_SKILLS } }));
 
   app.post('/api/team-templates', (req, res) => {
     const v = validateTemplateBody(req.body); if (v.error) return fail(res, 400, v.error);

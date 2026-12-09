@@ -110,7 +110,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     if (none(templateId) && none(slotIndex)) return { ok: true, team: null };
     const bad = (code, m) => fail(400, m, { code });
     if (none(templateId) || none(slotIndex)) return bad('template_invalid', 'templateId e slotIndex vêm juntos (ou nenhum dos dois).');
-    if (typeof templateId !== 'string' || !templateId || templateId.length > 80) return bad('template_invalid', 'templateId deve ser o id de um time (tpl_… ou preset:…).');
+    if (typeof templateId !== 'string' || !templateId || templateId.length > 80) return bad('template_invalid', 'templateId deve ser o id de um time salvo (tpl_…).');
     if (!Number.isInteger(slotIndex) || slotIndex < 0) return bad('template_invalid', 'slotIndex deve ser um inteiro maior ou igual a zero.');
     let t = null; try { t = findTemplate?.(templateId) ?? null; } catch { t = null; }
     if (!t || !Array.isArray(t.slots)) return bad('template_not_found', 'Time não encontrado: ele pode ter sido excluído.');

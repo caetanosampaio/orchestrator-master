@@ -1,5 +1,5 @@
 // Menu do workspace (botão direito), modo Chat/Terminal e permissões da IA: tudo o que a tela decide sem React nem DOM. PURO, testado em server/test/workspace-menu.test.mjs.
-import { readyTeams, squadMissing, squadSummary, leadSlot } from './squads.js';
+import { squadMissing, squadSummary, leadSlot } from './squads.js';
 
 const list = (v) => (Array.isArray(v) ? v : []);
 
@@ -50,14 +50,14 @@ export function defaultAi(ws, providers, preferred = 'claude') {
 /** Terminais que trocar o modo do workspace também troca: os vivos dele que sabem conversar (chat completo) e ainda não estão na visão pedida. */
 export const toSwitch = (sessions, wsId, view) => list(sessions).filter((s) => s.workspaceId === wsId && s.status === 'running' && s.view !== view && (view === 'terminal' || s.chat === 'full'));
 
-/** Times do menu: os seus primeiro, depois os prontos do FORGE. `problem` = por que não dá para abrir agora ('' = dá). */
-export function menuTeams({ squads, presets, providers, room = Infinity } = {}) {
+/** Times do menu: os que o usuário montou. `problem` = por que não dá para abrir agora ('' = dá). */
+export function menuTeams({ squads, providers, room = Infinity } = {}) {
   const on = list(providers).filter((p) => p.available).map((p) => p.id), labelOf = (id) => list(providers).find((p) => p.id === id)?.label ?? id;
   const row = (squad) => {
     const missing = squadMissing(squad, on), lead = leadSlot(squad.slots) >= 0, n = lead ? 1 : list(squad.slots).length;
     return { squad, summary: `${lead ? 'Abre o Maestro · ' : ''}${squadSummary(squad.slots, labelOf)}`, problem: missing.length ? `Falta instalar: ${missing.map(labelOf).join(', ')}` : n > room ? (room <= 0 ? 'Sem vagas para terminais' : `Precisa de ${n} vagas; há ${room}`) : '' };
   };
-  return { mine: list(squads).map(row), ready: readyTeams(presets).map(row) };
+  return { mine: list(squads).map(row) };
 }
 
 /** Onde o menu abre: perto do clique e sempre inteiro na janela. */

@@ -67,11 +67,11 @@ test('trocar o modo troca só os terminais vivos daquele workspace que sabem con
   assert.deepEqual(M.toSwitch(l, 'w', 'chat').map((x) => x.id), ['a']); assert.deepEqual(M.toSwitch(l, 'w', 'terminal').map((x) => x.id), ['e']); assert.deepEqual(M.toSwitch(null, 'w', 'chat'), []);
 });
 
-test('times do menu: os seus e os prontos, com o motivo quando não dá para abrir', () => {
+test('times do menu: só os seus, com o motivo quando não dá para abrir', () => {
   const slot = (provider) => ({ role: 'builder', provider }), t = (id, ...ps) => ({ id, name: id, slots: ps.map(slot) });
-  const r = M.menuTeams({ squads: [t('tpl_aaaaaaaa', 'claude'), t('tpl_bbbbbbbb', 'gemini'), t('tpl_cccccccc', 'claude', 'claude', 'claude')], presets: [t('preset:web', 'claude', 'codex')], providers: [prov('claude'), prov('codex'), prov('gemini', false)], room: 2 });
-  assert.deepEqual(r.mine.map((x) => x.problem), ['', 'Falta instalar: gemini', 'Precisa de 3 vagas; há 2']); assert.equal(r.ready.length, 1); assert.equal(r.ready[0].problem, ''); assert.match(r.ready[0].summary, /2 terminais/);
-  assert.equal(M.menuTeams({ squads: [t('tpl_aaaaaaaa', 'claude')], providers: [prov('claude')], room: 0 }).mine[0].problem, 'Sem vagas para terminais'); assert.deepEqual(M.menuTeams(), { mine: [], ready: [] });
+  const r = M.menuTeams({ squads: [t('tpl_aaaaaaaa', 'claude'), t('tpl_bbbbbbbb', 'gemini'), t('tpl_cccccccc', 'claude', 'claude', 'claude')], providers: [prov('claude'), prov('codex'), prov('gemini', false)], room: 2 });
+  assert.deepEqual(r.mine.map((x) => x.problem), ['', 'Falta instalar: gemini', 'Precisa de 3 vagas; há 2']); assert.equal(r.ready, undefined, 'sem a lista de prontos'); assert.match(r.mine[0].summary, /1 terminal/);
+  assert.equal(M.menuTeams({ squads: [t('tpl_aaaaaaaa', 'claude')], providers: [prov('claude')], room: 0 }).mine[0].problem, 'Sem vagas para terminais'); assert.deepEqual(M.menuTeams(), { mine: [] });
 });
 
 test('posição: perto do clique e sempre inteiro na janela; setas dão a volta', () => {

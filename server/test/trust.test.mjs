@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
+// Windows sem modo desenvolvedor/administrador não cria link simbólico (EPERM): o que depende disso é pulado, com o motivo, em vez de falhar.
+const CAN_LINK = (() => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-lnk-')); try { fs.writeFileSync(path.join(d, 'a'), ''); fs.symlinkSync(path.join(d, 'a'), path.join(d, 'b')); return true; } catch (e) { if (e.code === 'EPERM') return false; throw e; } finally { fs.rmSync(d, { recursive: true, force: true }); } })();
 
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'orch-trust-')));
 process.env.ORCH_DATA_DIR = path.join(tmp, 'data');
@@ -51,12 +53,12 @@ test('trust: arquivo ausente, ilegível, link, sem objeto ou com entrada estranh
   for (const c of ['[]', '"texto"', 'null', '{"projects":[]}', '{"projects":"x"}', JSON.stringify({ projects: { [dir]: null } }), JSON.stringify({ projects: { [dir]: [1] } })]) {
     const f = stateFile(c); const b = fs.readFileSync(f, 'utf8'); assert.equal(trustClaudeFolder(dir, { file: f }).ok, false, c); assert.equal(fs.readFileSync(f, 'utf8'), b, c);
   }
-  const real = stateFile({ projects: {} }), link = path.join(tmp, `link-${++n}.json`); fs.symlinkSync(real, link);
-  assert.equal(trustClaudeFolder(dir, { file: link }).ok, false); assert.deepEqual(read(real), { projects: {} }, 'link simbólico não é seguido');
+  if (CAN_LINK) { const real = stateFile({ projects: {} }), link = path.join(tmp, `link-${++n}.json`); fs.symlinkSync(real, link);
+    assert.equal(trustClaudeFolder(dir, { file: link }).ok, false); assert.deepEqual(read(real), { projects: {} }, 'link simbólico não é seguido'); }
   const nop = stateFile({ numStartups: 1 }); assert.equal(trustClaudeFolder(dir, { file: nop }).changed, true); assert.equal(read(nop).projects[dir].hasTrustDialogAccepted, true, 'sem o campo projects, ele é criado');
 });
 
-test('trust: pasta alcançada por link simbólico é registrada pelo caminho real E pelo dado', () => {
+test('trust: pasta alcançada por link simbólico é registrada pelo caminho real E pelo dado', { skip: !CAN_LINK && 'sem permissão para criar links simbólicos neste Windows' }, () => {
   const real = folder(), link = path.join(tmp, `ln-${++n}`); fs.symlinkSync(real, link);
   const f = stateFile({ projects: {} });
   assert.equal(trustClaudeFolder(link, { file: f }).changed, true);

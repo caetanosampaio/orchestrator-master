@@ -1,5 +1,5 @@
 // Squads: equipes nomeadas e reutilizáveis (papel + agente de cada vaga, com skills e uma instrução do time). PURO (sem React, sem rede): os times prontos do servidor, o rascunho do editor e validações.
-// Times novos entram só por Configurações > Times prontos (nada vem fixo no Cockpit). Os salvos e os prontos (`presets`) vêm de GET /api/team-templates.
+// Times novos entram só por Configurações > Times prontos (nada vem fixo no Cockpit). Os salvos vêm de GET /api/team-templates.
 import { presetById, mixAgents, LEAD_ROLES, inferTeam, mixSummary } from './team-view.js';
 
 export const MAX_SLOTS = 12, MAX_NAME = 40, MAX_SQUADS = 24, MAX_INSTRUCTION = 1500, MAX_SLOT_SKILLS = 8;
@@ -7,7 +7,7 @@ const norm = (s) => String(s ?? '').toLocaleLowerCase('pt-BR');
 const cleanName = (s) => String(s ?? '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/ {2,}/g, ' ').trim();
 /** A mesma limpeza que o servidor faz na instrução do time (cleanLine de harness.js): ela vira uma linha só, sem os caracteres que o shell interpretaria. */
 export const cleanInstruction = (s) => String(s ?? '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}&|<>^%"`]+/gu, ' ').replace(/ {2,}/g, ' ').trim();
-const TEMPLATE_ID_RE = /^tpl_[0-9a-f]{8}$/, PRESET_ID_RE = /^preset:[a-z0-9-]{1,40}$/;
+const TEMPLATE_ID_RE = /^tpl_[0-9a-f]{8}$/;
 const text = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 
 /**
@@ -23,22 +23,6 @@ const skillList = (list) => [...new Set((Array.isArray(list) ? list : []).filter
 /** Skills que a vaga leva de fato (para mostrar): vaga Codex nunca tem. */
 export const slotSkills = (slot) => (takesSkills(slot?.provider) ? skillList(slot?.skills) : []);
 
-/**
- * Times prontos do FORGE (`presets` do GET /api/team-templates, só leitura): normaliza o que o servidor mandou e devolve cópias novas (quem recebe pode mexer sem afetar as outras telas).
- * Entrada estranha some em silêncio (servidor antigo sem `presets` = lista vazia). Não são excluíveis; "instalar" cria um time seu a partir deles.
- */
-export function readyTeams(presets) {
-  const out = [], ids = new Set();
-  for (const p of Array.isArray(presets) ? presets : []) {
-    if (!p || typeof p.id !== 'string' || !PRESET_ID_RE.test(p.id) || ids.has(p.id) || !text(p.name, MAX_NAME) || !Array.isArray(p.slots) || !p.slots.length) continue;
-    const slots = p.slots.filter((s) => s && typeof s.role === 'string' && typeof s.provider === 'string').map(slotOf);
-    if (slots.length !== p.slots.length) continue; // vaga quebrada: o time inteiro fica de fora (abrir só parte dele confundiria)
-    ids.add(p.id);
-    const instruction = cleanInstruction(p.instruction).slice(0, MAX_INSTRUCTION);
-    out.push({ id: p.id, name: text(p.name, MAX_NAME), tagline: text(p.tagline, 300), about: text(p.about, 1200), ...(instruction ? { instruction } : {}), builtin: true, curated: true, slots });
-  }
-  return out;
-}
 /** Agentes que a equipe usa, sem repetir. */
 export const squadProviders = (squad) => [...new Set((Array.isArray(squad?.slots) ? squad.slots : []).map((s) => s.provider))];
 /** Agentes da equipe que NÃO estão instalados (`available` = ids dos instalados): vazio = pode ser aberta. */
@@ -63,12 +47,6 @@ export function uniqueName(name, squads = []) {
   for (let n = 2; n < 100; n++) { const suf = ` (${n})`, cand = `${base.slice(0, MAX_NAME - suf.length).trim()}${suf}`; if (!taken.has(norm(cand))) return cand; }
   return base;
 }
-/** Rascunho para INSTALAR um time pronto: as vagas dele (com modelo e esforço) e um nome livre; salva como time NOVO e seu, e dá para mudar tudo antes. */
-export function draftForInstall(squad, squads = []) {
-  return { ...draftFromSquad(squad), name: uniqueName(squad?.name, squads) };
-}
-/** Já existe um time seu com o nome desse time pronto (só informativo: instalar de novo é possível, com outro nome). */
-export const isInstalled = (squad, squads = []) => (Array.isArray(squads) ? squads : []).some((s) => norm(s.name) === norm(squad?.name));
 
 /** Vaga limpa para enviar ao servidor ou editar: `model`, `effort` e `skills` só existem quando escolhidos ("Padrão" e lista vazia = ausente). Vaga Codex nunca leva skills (o servidor recusaria). */
 export const slotOf = (s) => {
@@ -93,7 +71,7 @@ export function templateBody(draft, { previous = null, catalogIds = null } = {})
 }
 
 /** Id do time para o servidor achar as skills e a instrução de cada vaga: time salvo (tpl_…) ou pronto (preset:…). Qualquer outra coisa = sem time (o terminal abre só com o papel). */
-export const templateIdOf = (squad) => (typeof squad?.id === 'string' && (TEMPLATE_ID_RE.test(squad.id) || PRESET_ID_RE.test(squad.id)) ? squad.id : null);
+export const templateIdOf = (squad) => (typeof squad?.id === 'string' && TEMPLATE_ID_RE.test(squad.id) ? squad.id : null);
 
 /**
  * O que o cockpit precisa para abrir um squad: papéis e agentes na ordem das vagas, e o preset gravado como equipe do workspace quando bate exatamente com um (`teamId`, o layout).

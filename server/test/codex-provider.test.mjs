@@ -298,10 +298,9 @@ test('Codex: o provedor serve o catálogo configurado pelo servidor e a reserva 
   assert.equal(codexProvider.options, CODEX_OPTIONS);
 });
 
-test('Codex: times prontos e tabela de tarefas não fixam modelo no Codex (ele muda por conta e por versão), e passam na validação com um catálogo e sem ele', async () => {
-  const { TEAM_PRESETS } = await import('../team-presets.js');
+test('Codex: vagas de time e tabela de tarefas não fixam modelo no Codex (ele muda por conta e por versão), e passam na validação com um catálogo e sem ele', async () => {
   const { TASK_TYPES } = await import('../harness.js');
-  const codexSlots = TEAM_PRESETS.flatMap((p) => p.slots.filter((s) => s.provider === 'codex')); assert.ok(codexSlots.length >= 3);
+  const codexSlots = [{ role: 'builder', provider: 'codex', effort: 'medium' }, { role: 'builder', provider: 'codex', effort: 'medium' }, { role: 'scout', provider: 'codex', effort: 'medium' }, { role: 'reviewer', provider: 'codex', effort: 'high' }]; // vagas Codex como nos times salvos: sem modelo fixo
   assert.ok(codexSlots.every((s) => !('model' in s)), 'vaga Codex sem modelo fixo');
   assert.ok(TASK_TYPES.filter((t) => t.provider === 'codex').every((t) => t.model === null));
   const home = catalog(path.join(tmp, 'codex-home-presets'), [entry('gpt-6.2-sol', { priority: 1 }), entry('gpt-6-luna', { priority: 8 })]);
