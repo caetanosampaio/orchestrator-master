@@ -135,7 +135,7 @@ export const ENTER_RETRIES = 2, CONFIRM_MS = 2000, REPORT_RETRY_MS = 3000, QUIET
 export const BACKGROUND_MAX_MS = 30 * 60_000;
 const BACKGROUND_RE = /waiting for (d+ )?background|↓ to manage/i;
 const BACKGROUND_TAIL = 600;
-export const STATELESS_AFTER_DONE_MS = 10_000; // IA sem estado: saída além disto depois do report_done = houve atividade nova (o pane não está mais "terminado")
+export const STATELESS_AFTER_DONE_MS = 40_000; // IA sem estado: saída além disto depois do report_done = houve atividade nova (o pane não está mais "terminado"). Folga grande de propósito: o Copilot chama report_done e SÓ ENTÃO imprime o relatório inteiro (algumas dezenas de segundos); com 10 s ele nunca mais era reaproveitado e o Maestro abria outro
 export const STATELESS_QUIET_MS = 4000; // IA sem estado do agente (Copilot, Cursor): silêncio exigido antes da 1ª tarefa de um terminal recém-aberto
 export const REPORT_RETRIES = Math.ceil(REPORT_MAX_WAIT_MS / REPORT_RETRY_MS);
 const READY_STATES = new Set(['idle', 'completed', 'error']);

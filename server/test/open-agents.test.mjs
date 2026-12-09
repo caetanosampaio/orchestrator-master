@@ -484,6 +484,9 @@ test('IA sem estado (Copilot): só é reaproveitada com prova de que terminou (t
   const id = w.m.snapshot().tasks[0].id; assert.equal(w.call('report_done', { task_id: id, summary: 'ok' }, { terminalId: p.id, role: 'builder' }).err, false);
   p.lastOutputAt = new Date().toISOString(); assert.equal(await want(), undefined, 'concluída, mas ainda imprimindo: espera o silêncio');
   quiet(); assert.equal(await want(), p.id, 'concluída e quieta: reaproveita');
+  // o Copilot imprime o relatório DEPOIS do report_done: saída até STATELESS_AFTER_DONE_MS depois dele ainda é o fim da mesma vez, não trabalho novo
+  const doneAt = Date.parse(w.m.snapshot().tasks.find((x) => x.id === id).doneAt); p.lastOutputAt = new Date(doneAt + 30_000).toISOString(); const realNow = Date.now; Date.now = () => doneAt + 30_000 + M.STATELESS_QUIET_MS + 50;
+  try { assert.equal(await want(), p.id, 'relatório impresso 30 s depois do report_done: continua parado'); p.lastOutputAt = new Date(doneAt + M.STATELESS_AFTER_DONE_MS + 5_000).toISOString(); Date.now = () => doneAt + M.STATELESS_AFTER_DONE_MS + 5_000 + M.STATELESS_QUIET_MS + 50; assert.equal(await want(), undefined, 'saída muito depois do report_done (usuário digitou ou voltou ao trabalho): não reaproveita'); } finally { Date.now = realNow; }
   // aberto à mão e nunca usado por nós: sem prova de que está livre
   p.lastOutputAt = new Date().toISOString(); /* p ocupado: só o aberto à mão seria candidato */ const h = w.pane(ID('f'), { role: 'builder', provider: 'copilot', title: 'À mão' }); delete h.agent; h.lastOutputAt = new Date(Date.now() - 60_000).toISOString();
   const { token: t2 } = w.m.issue({ terminalId: h.id, role: 'builder', file: false }); w.m.authenticate(`Bearer ${t2}`);
