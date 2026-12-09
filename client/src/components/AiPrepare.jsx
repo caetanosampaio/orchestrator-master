@@ -141,7 +141,7 @@ export default function AiPrepare({ mode = 'first', onDone }) {
               <span className="ap-grow" />
               <button type="button" className="ap-btn ap-main" onClick={onDone}>{mode === 'added' ? 'Concluir' : 'Entrar no FORGE'}</button>
             </div>
-            {more && <div className="ap-more"><AccountsPanel noPrepare /></div>}
+            {more && <div className="ap-more"><AccountsPanel /></div>}
           </>
         )}
       </div>

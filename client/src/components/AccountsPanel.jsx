@@ -4,12 +4,11 @@ import { useStore } from '../store.jsx';
 import { Btn as BaseBtn } from './ui.jsx';
 import ProviderLogo from './ProviderLogo.jsx';
 import { BirgonaLoader, BirgonaEmpty } from './Birgona.jsx';
-import AiPrepare from './AiPrepare.jsx'; // import circular de propósito: cada um só é usado na hora de renderizar
 import {
   LOGIN_METHODS, DEFAULT_METHOD, LOGIN_INTRO, LOGIN_POLL_MS, NAME_MAX, MAX_ACCOUNTS,
   safeLoginUrl, accountState, loginButtonLabel, accountActions, canAddAccount, providerSelectable, validateName,
   canSendCode, tailLines, normalizeAccounts, isLoginRunning, apiErrorText, shouldRestoreCode, removalMessage, removalPrompt, loginInterrupted, LOGIN_INTERRUPTED,
-  groupByProvider, machineCandidates,
+  machineCandidates,
 } from '../accounts-view.js';
 
 /** Btn do projeto usa `kind` (classes); aqui `variant`/`size` ficam legíveis. */
@@ -100,7 +99,7 @@ function LoginPanel({ account, resume, onFinished, onClose, onRunning }) {
           <Btn type="submit" variant="primary" disabled={!canSendCode(code, login) || sending}>{sending ? 'Enviando…' : 'Enviar código'}</Btn>
         </form>
       )}
-      {lines.length > 0 && <pre className="acc-log mono" role="log" aria-label="Saída do login" tabIndex={0}>{lines.join('\n')}</pre>}
+      {lines.length > 0 && <details className="acc-logbox" open={failed}><summary>Detalhes do login</summary><pre className="acc-log mono" role="log" aria-label="Saída do login">{lines.join('\n')}</pre></details>}
       {failed && <p className="oc-note err" role="alert">{login.error || 'O login não foi concluído.'}</p>}
       {cancelled && <p className="oc-note" role="status">Login cancelado.</p>}
       {err && <p className="oc-note err" role="alert">{err}</p>}
@@ -144,8 +143,7 @@ function RenameForm({ account, onDone, onCancel }) {
  * Aba "Contas" das Configurações: as contas de TODAS as IAs, agrupadas por provider. Não existe conta "Sistema" nem "padrão": a conta deste computador é uma conta comum
  * (o login que você já usa fora do FORGE), que pode ser desvinculada e vinculada de novo; as outras são isoladas, com o login guardado pelo FORGE (só onde o FORGE sabe logar).
  */
-export default function AccountsPanel({ noPrepare = false }) {
-  const [prepare, setPrepare] = useState(false); // conta nova conectada: a mesma tela de preparação das IAs (não dentro dela mesma: noPrepare)
+export default function AccountsPanel() {
   const { refresh, loadAccounts } = useStore();
   const [data, setData] = useState({ accounts: [], providers: [] });
   const [loaded, setLoaded] = useState(false);
@@ -210,8 +208,8 @@ export default function AccountsPanel({ noPrepare = false }) {
   };
   const onFinished = useCallback(() => {
     setMsg({ kind: 'ok', text: 'Conta conectada.' }); setLoginFor(null); setRunningId(null);
-    load(); refresh?.(); if (!noPrepare) setPrepare(true);
-  }, [load, refresh, noPrepare]);
+    load(); refresh?.();
+  }, [load, refresh]);
   const closeLogin = useCallback(() => { setLoginFor(null); setRunningId(null); load(); }, [load]);
 
   const add = async (e) => {
@@ -229,7 +227,6 @@ export default function AccountsPanel({ noPrepare = false }) {
     finally { setSaving(false); }
   };
   const addState = canAddAccount({ count: data.accounts.length, name, provider: selected });
-  const groups = groupByProvider(data.accounts, data.providers);
   const machines = machineCandidates(data.providers, data.accounts);
   const recheck = async () => { setChecking(true); try { await load(true); } finally { if (alive.current) setChecking(false); } };
   const linkMachine = (p) => run(`machine:${p.id}`, async () => { await api.post('/api/accounts', { provider: p.id, home: 'machine' }); refresh?.(); }, `Conta deste computador vinculada ao ${p.label}.`);
@@ -242,11 +239,10 @@ export default function AccountsPanel({ noPrepare = false }) {
       <li key={a.id} className="acc-card">
         <div className="acc-head">
           <ProviderLogo id={a.provider} size={18} title={a.providerLabel} />
-          <b className="acc-name">{a.label}</b>
-          {a.home === 'machine' && <span className="oc-pill" title="O login que este computador já usa fora do FORGE. Desvincular não faz logout.">deste computador</span>}
-        </div>
-        <div className={`oc-state ${st.kind === 'ok' ? 'ok' : st.kind === 'bad' ? 'bad' : ''}`} role="status">
-          <i aria-hidden="true" /><span>{st.text}</span>
+          <span className="acc-id"><b className="acc-name">{a.label}</b><span className="acc-prov">{a.providerLabel || provider?.label}{a.home === 'machine' ? ' · deste computador' : ''}</span></span>
+          <div className={`oc-state acc-st ${st.kind === 'ok' ? 'ok' : st.kind === 'bad' ? 'bad' : ''}`} role="status">
+            <i aria-hidden="true" /><span>{st.text}</span>
+          </div>
         </div>
         {st.detail && <p className="dim small acc-sum">{st.detail}</p>}
         {!act.canLogin && st.kind !== 'ok' && <p className="dim small">{provider?.note || 'O login desta IA é feito no próprio CLI, num terminal.'}</p>}
@@ -277,23 +273,15 @@ export default function AccountsPanel({ noPrepare = false }) {
 
   return (
     <div className="acc">
-      {prepare && <AiPrepare mode="added" onDone={() => setPrepare(false)} />}
-      <p className="dim small oc-lead">O FORGE usa as contas que você conectar aqui, de qualquer IA (Claude Code, Codex CLI). A conta “deste computador” é o login que você já usa fora do FORGE; as outras ficam isoladas, com o login guardado só pelo FORGE. Basta uma conta conectada de alguma IA.</p>
+      <p className="dim small oc-lead">As contas que o FORGE usa. Basta uma conectada. “Deste computador” é o login que você já tem fora do FORGE.</p>
       {msg && <p className={`oc-note ${msg.kind === 'err' ? 'err' : 'ok'}`} role={msg.kind === 'err' ? 'alert' : 'status'}>{msg.text}</p>}
       {loadErr && <p className="oc-note err" role="alert">{loadErr}</p>}
       {!loaded && <div className="set-loading"><BirgonaLoader text="Carregando contas…" /></div>}
-      {groups.map((g) => (
-        <section key={g.id} className="acc-group" aria-label={`Contas do ${g.label}`}>
-          <h3 className="acc-gh"><ProviderLogo id={g.id} size={18} />{g.label}</h3>
-          {g.accounts.length > 0
-            ? <ul className="acc-list" aria-label={`Contas do ${g.label}`}>{g.accounts.map((a) => card(a, g.provider))}</ul>
-            : <p className="dim small">Nenhuma conta do {g.label} ainda.</p>}
-        </section>
-      ))}
-      {loaded && !loadErr && !data.accounts.length && !groups.length && <BirgonaEmpty className="set-blank" mood="sleepy" size={56} title="Nenhuma conta ainda" description="Instale o Claude Code ou o Codex CLI e verifique de novo." />}
+      {data.accounts.length > 0 && <ul className="acc-list" aria-label="Contas conectadas">{data.accounts.map((a) => card(a, providers.find((p) => p.id === a.provider)))}</ul>}
+      {loaded && !loadErr && !data.accounts.length && !adding && <BirgonaEmpty className="set-blank" mood="sleepy" size={56} title="Nenhuma conta conectada" description="Adicione uma conta abaixo para o FORGE poder usar a sua IA." />}
       {loaded && !loadErr && machines.length > 0 && (
         <div className="acc-actions">
-          {machines.map((p) => <Btn key={p.id} onClick={() => linkMachine(p)} disabled={busyId === `machine:${p.id}`} title={`Usar no FORGE o login do ${p.label} que este computador já tem (não faz login nem logout).`}><ProviderLogo id={p.id} size={14} />{busyId === `machine:${p.id}` ? 'Vinculando…' : `Adicionar conta deste computador (${p.label})`}</Btn>)}
+          {machines.map((p) => <Btn key={p.id} onClick={() => linkMachine(p)} disabled={busyId === `machine:${p.id}`} title={`Usar no FORGE o login do ${p.label} que este computador já tem (não faz login nem logout).`}><ProviderLogo id={p.id} size={14} />{busyId === `machine:${p.id}` ? 'Vinculando…' : `Usar o login deste computador (${p.label})`}</Btn>)}
         </div>
       )}
 
@@ -301,28 +289,23 @@ export default function AccountsPanel({ noPrepare = false }) {
         <form className="acc-add" onSubmit={add} aria-labelledby="acc-add-t">
           <div className="acc-add-h">
             <h3 id="acc-add-t">Adicionar conta</h3>
-            <p className="dim small">Uma conta isolada, com o login guardado só pelo FORGE (por exemplo, a do trabalho ao lado da pessoal).</p>
+            <p className="dim small">O login fica guardado só pelo FORGE, separado do que você usa fora dele (por exemplo, a do trabalho ao lado da pessoal).</p>
           </div>
-          <fieldset className="acc-pick">
-            <legend className="acc-step"><b>1</b>Escolha a IA</legend>
-            <div className="acc-pick-grid">
-              {providers.map((p) => {
-                const ok = providerSelectable(p), on = prov === p.id;
-                const sub = p.available === false ? 'Não instalado' : p.canLogin === false ? 'Login no próprio CLI' : 'Login pelo navegador';
-                const why = p.available === false ? 'Esta IA não está instalada neste computador.' : p.canLogin === false ? (p.note || 'O login desta IA é feito no próprio CLI: use a conta deste computador.') : 'O FORGE abre o navegador para o login, e ele fica guardado só no FORGE.';
-                return (
-                  <label key={p.id} className={`acc-tile${on ? ' on' : ''}${ok ? '' : ' off'}`} title={why}>
-                    <input className="sr" type="radio" name="acc-prov" value={p.id} checked={on} disabled={!ok} onChange={() => setProv(p.id)} />
-                    <ProviderLogo id={p.id} size={18} />
-                    <span className="acc-tile-t"><b>{p.label}</b><span>{sub}</span></span>
-                    <i className="acc-tile-dot" aria-hidden="true" />
+          {providers.filter(providerSelectable).length > 1 && (
+            <fieldset className="acc-pick">
+              <legend className="acc-step">IA</legend>
+              <div className="acc-seg">
+                {providers.filter(providerSelectable).map((p) => (
+                  <label key={p.id} className={`acc-chip${prov === p.id ? ' on' : ''}`}>
+                    <input className="sr" type="radio" name="acc-prov" value={p.id} checked={prov === p.id} onChange={() => setProv(p.id)} />
+                    <ProviderLogo id={p.id} size={16} />{p.label}
                   </label>
-                );
-              })}
-            </div>
-          </fieldset>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <label className="acc-field">
-            <span className="acc-step"><b>2</b>Dê um nome à conta</span>
+            <span className="acc-step">Nome da conta</span>
             <input type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX} placeholder="Ex.: Trabalho" data-autofocus="" autoComplete="off" disabled={!providerSelectable(selected)} />
           </label>
           {addState.reason && name && <p className="dim small" role="status">{addState.reason}</p>}

@@ -44,7 +44,6 @@ export default function HarnessSection() {
             <AiCell provider={pilot.provider} label={labelOf(pilot.provider)} />
             <span className="hz-model">{modelLabel(d.options, pilot.provider, pilot.model)}</span>
             <span className="hz-eff"><EffortBars effort={pilot.effort} /><span>{effortLabel(d.options, pilot.provider, pilot.effort)}</span></span>
-            <span className="dim hz-pilot-skills">Skills da base do Maestro: {d.pilot.skills.map((s) => <code key={s}>{s}</code>)}</span>
             <TcBtn kind="quiet" onClick={() => setEditPilot((v) => !v)} aria-expanded={editPilot}>{editPilot ? 'Fechar' : 'Mudar'}</TcBtn>
           </div>
           {editPilot && (
@@ -72,14 +71,14 @@ export default function HarnessSection() {
         </div>
         <Card className="hz-table-card">
           <div className="hz-table-head">
-            <div><b>Agente de cada ajudante</b>
-              <p>O Maestro escolhe entre os seus agentes, ou nenhum, em todas as linhas. A tabela vai com ele pela ferramenta <code>list_routes</code>, e a tarefa enviada leva o tipo, as skills e o agente da linha. Para fixar um agente numa linha, abra a linha.</p></div>
+            <div><b>Clique numa linha para ajustar</b>
+              <p>IA, modelo, esforço, agente e skills de cada tipo de tarefa. O Maestro consulta esta tabela ao delegar.</p></div>
             <TcBtn onClick={() => setAgentsOpen((v) => !v)} aria-expanded={agentsOpen}>{agentsOpen ? 'Fechar os agentes' : 'Ver os seus agentes'}</TcBtn>
           </div>
           {agentsOpen && <AgentsPanel agents={d.agents} limits={d.limits} busy={h.busy} defaultText={MAESTRO_TEXT}
             onCreate={(n, i) => act(() => h.createAgent(n, i), 'Agente criado.')} onUpdate={(id, p) => act(() => h.updateAgent(id, p), 'Agente salvo.')} onRemove={(id) => act(() => h.removeAgent(id), 'Agente excluído.')} />}
           <div className="hz-table" role="table" aria-label="Tipos de tarefa">
-            <div className="hz-tr hz-th" role="row"><span role="columnheader">Tipo de tarefa</span><span role="columnheader">IA</span><span role="columnheader">Modelo</span><span role="columnheader">Quanto pensa</span><span role="columnheader">Skills</span></div>
+            <div className="hz-tr hz-th" role="row"><span role="columnheader">Tipo de tarefa</span><span role="columnheader">IA</span><span role="columnheader">Modelo</span><span role="columnheader">Quanto pensa</span></div>
             {groups.length === 0 && <p className="dim small hz-none" role="status">Nenhum tipo de tarefa usa esta IA agora.</p>}
             {groups.map(({ group, rows }) => (
               <div key={group} className="hz-group" role="rowgroup">
@@ -93,7 +92,6 @@ export default function HarnessSection() {
                         <AiCell provider={e.provider} label={labelOf(e.provider)} />
                         <span>{modelLabel(d.options, e.provider, e.model)}</span>
                         <span className="hz-eff"><EffortBars effort={e.effort} /><span>{effortLabel(d.options, e.provider, e.effort)}</span></span>
-                        <span className="hz-skill-list">{e.skills.length ? e.skills.map((s) => <code key={s}>{s}</code>) : <span className="dim">nenhuma</span>}</span>
                       </button>
                       {open && <RowEditor row={r} data={d} labelOf={labelOf} busy={h.busy} onPatch={(p) => act(() => h.setRow(r.id, p))} onReset={() => act(() => h.resetRow(r.id), 'Linha no padrão.')} />}
                     </div>

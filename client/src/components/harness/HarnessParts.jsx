@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../ui.jsx';
-import { ProviderMascot } from '../ProviderLogo.jsx';
-import PixelMascot from '../PixelMascot.jsx';
-import { ForgeScene } from '../ForgeMascot.jsx';
+import { AiIcon } from '../ProviderLogo.jsx';
 import { TcBtn } from '../TeamCards.jsx';
 import { providerColor } from '../../provider-view.js';
 import { aiName } from '../../provider-catalog.js';
@@ -17,7 +15,7 @@ export const EffortBars = ({ effort }) => (
 
 /** A IA de uma linha: o mascote pequeno na cor dela e o nome. */
 export const AiCell = ({ provider, label }) => (
-  <span className="hz-ai" style={{ '--pm': providerColor(provider) }}><PixelMascot size={12} /><span>{label}</span></span>
+  <span className="hz-ai" style={{ '--pm': providerColor(provider) }}><AiIcon id={provider} size={14} /><span>{label}</span></span>
 );
 
 export function Intro() {
@@ -28,14 +26,13 @@ export function Intro() {
   ];
   return (
     <div className="hz-intro">
-      <ForgeScene size={116} />
       <ol className="hz-steps">{steps.map(([t, d], i) => <li key={i}><i aria-hidden="true" /><b>{t}</b><span>{d}</span></li>)}</ol>
     </div>
   );
 }
 
 /** As opções de IA como botões com o mascote na cor de cada uma. */
-export const aiOptions = (data, labelOf) => data.providers.map((id) => ({ id, label: labelOf(id), icon: <span className="hz-pill-mascot" style={{ '--pm': providerColor(id) }}><PixelMascot size={12} /></span> }));
+export const aiOptions = (data, labelOf) => data.providers.map((id) => ({ id, label: labelOf(id), icon: <span className="hz-pill-mascot"><AiIcon id={id} size={14} /></span> }));
 const listOf = (opt, kind) => (opt?.[kind] ?? []).map((m) => ({ id: m.id, label: m.label ?? m.id }));
 // Modelo 'Padrão da CLI' (id null): para as IAs cuja linha não fixa modelo (o Codex: os modelos mudam por conta), a opção que volta a usar o padrão da própria CLI.
 const withCliDefault = (list, show) => (show ? [{ id: null, label: 'Padrão da CLI' }, ...list] : list);
@@ -99,4 +96,4 @@ export function SharePanel({ getCode, onImport, busy, onClose }) {
   );
 }
 
-export { aiName, effortLabel, modelLabel, ProviderMascot, Icon };
+export { aiName, effortLabel, modelLabel, Icon };

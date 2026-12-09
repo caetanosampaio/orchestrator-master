@@ -56,7 +56,7 @@ test('página: seção Quem faz cada tarefa na navegação (com o próprio cabe�
   for (const t of ['Quem faz cada tarefa', 'O Maestro', 'Os ajudantes, por tipo de tarefa', 'Ver os seus agentes', 'Compartilhar', 'Restaurar a tabela']) assert.ok(sec.includes(t), `falta "${t}"`);
   for (const t of ['Tipo de tarefa', 'Quanto pensa', 'Skills', 'Modelo']) assert.ok(sec.includes(t) || parts.includes(t), `falta a coluna "${t}"`);
   assert.match(sec, /h\.setPilot\(\{ provider: v \}\)/); assert.match(sec, /h\.setRow\(r\.id, p\)/); assert.match(sec, /h\.createAgent\(n, i\)/); assert.match(sec, /h\.importCode\(code\)/);
-  assert.match(parts, /<ForgeScene size=\{116\} \/>/); assert.match(parts, /window\.confirm\('Importar substitui/, 'importar pede confirmação'); assert.match(parts, /navigator\.clipboard\.writeText\(code\)/);
+  assert.doesNotMatch(parts, /ForgeScene|PixelMascot/, "sem os bonecos antigos"); assert.match(parts, /window\.confirm\('Importar substitui/, 'importar pede confirmação'); assert.match(parts, /navigator\.clipboard\.writeText\(code\)/);
   assert.ok(!/dangerouslySetInnerHTML/.test(sec + parts), 'texto de agente nunca vira HTML');
 });
 
