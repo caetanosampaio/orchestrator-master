@@ -1,7 +1,7 @@
 // Restauração automática das sessões do ÚLTIMO encerramento (client/src/session-history.js). PURO.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { historyRows, lastShutdownRestore, attemptKey, readAutoRestore, writeAutoRestore, AUTO_RESTORE_WINDOW_MS } from '../../client/src/session-history.js';
+import { historyRows, lastShutdownRestore, lostFromShutdown, attemptKey, readAutoRestore, writeAutoRestore, AUTO_RESTORE_WINDOW_MS } from '../../client/src/session-history.js';
 
 const rec = (id, endedAt, over = {}) => ({ id, workspaceId: 'w', title: id, role: 'builder', state: 'interrupted', resumable: true, closedReason: 'shutdown', endedAt, ...over });
 const rows = (list) => historyRows({ history: list, workspaceId: 'w' });
@@ -45,4 +45,18 @@ test('encerramento forçado: sem endedAt, interruptedAt vale como instante de t�
   assert.deepEqual(lastShutdownRestore(r.restore).map((x) => x.id).sort(), ['a', 'b', 'c']);
   assert.equal(attemptKey(r.restore.find((x) => x.id === 'a')), `a:${at(0)}`);
   assert.deepEqual(lastShutdownRestore(rows([rec('z', null)]).restore), []); // sem nenhuma data continua de fora
+});
+
+test('sessão que estava aberta no último encerramento mas ficou BLOQUEADA aparece com o motivo (antes sumia sem aviso)', () => {
+  const T = '2026-11-07T01:00:00.000Z';
+  const r = rows([
+    rec('ok', T),
+    rec('copilot', T, { resumable: false, blockedReason: 'session_active', blockedMessage: 'O processo desta sessão ainda parece estar vivo.' }),
+    rec('plan', T, { resumable: false, blockedReason: 'planner_session' }),
+    rec('etapa', T, { resumable: false, blockedReason: 'flow_copy_resume' }),
+    rec('velha', '2026-11-06T10:00:00.000Z', { resumable: false, blockedReason: 'worktree_missing' }),
+    rec('user', T, { state: 'exited', resumable: false, blockedReason: 'session_active' }),
+  ]);
+  assert.deepEqual(lostFromShutdown(r), [{ id: 'copilot', title: 'copilot', why: 'já está aberta' }]);
+  assert.deepEqual(lostFromShutdown({ restore: [], others: [] }), []);
 });

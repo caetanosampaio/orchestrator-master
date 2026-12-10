@@ -6,7 +6,7 @@ import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { usePrefs, useLayouts, useLayoutMode, useAutoRestore } from '../hooks.js';
 import { orderSessions, mergeOrder, sameList, EMPTY as EMPTY_LAYOUT } from '../layout-state.js';
-import { historyRows, resumeBody, needsConfigAck, restorePlan, batchSummary, lastShutdownRestore, attemptKey } from '../session-history.js';
+import { historyRows, resumeBody, needsConfigAck, restorePlan, batchSummary, lastShutdownRestore, lostFromShutdown, attemptKey } from '../session-history.js';
 import { paneAccountTag, pickAccount } from '../accounts-view.js';
 import { useLimits } from '../use-limits.js';
 import { useChosenAccounts } from '../account-choice.js';
@@ -371,6 +371,9 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
       if (!alive) return;
       const rows = historyRows({ history: d?.sessions, workspaceId: wsId });
       const fresh = lastShutdownRestore(rows.restore).filter((r) => !attempted.current.has(attemptKey(r)));
+      // estava aberta e o servidor bloqueou: antes sumia sem aviso; agora a barra diz o motivo
+      const lost = lostFromShutdown(rows).filter((x) => !attempted.current.has(`lost:${x.id}`)); for (const x of lost) attempted.current.add(`lost:${x.id}`);
+      if (lost.length) setStranded((cur) => [...cur, ...lost.filter((x) => !cur.some((c) => c.id === x.id))]);
       if (!fresh.length || autoBusy.current) return;
       const live = (terminals?.sessions ?? []).filter((x) => x.status === 'running').length;
       const plan = restorePlan(orderSessions(fresh, L.order, (r) => r.id), (terminals?.maxSessions ?? 10) - live);
@@ -390,7 +393,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
       } finally {
         autoBusy.current = false;
         const sum = batchSummary(results, plan.skipped.length); notify(sum.text, sum.kind); loadTerminals();
-        setStranded([...results.filter((x) => !x.ok).map((x) => ({ id: x.row.id, title: x.row.title, why: x.error || 'erro' })), ...plan.skipped.map((x) => ({ id: x.id, title: x.title, why: 'faltou vaga (limite de terminais)' }))]);
+        setStranded((cur) => [...cur.filter((c) => !results.some((x) => x.row.id === c.id) && !plan.skipped.some((x) => x.id === c.id)), ...results.filter((x) => !x.ok).map((x) => ({ id: x.row.id, title: x.row.title, why: x.error || 'erro' })), ...plan.skipped.map((x) => ({ id: x.id, title: x.title, why: 'faltou vaga (limite de terminais)' }))]);
       }
     })();
     return () => { alive = false; };
@@ -402,7 +405,7 @@ export default function TerminalGrid({ onOpenWorkspaces, onOpenSettings, onOpenS
     let alive = true;
     api.get('/api/terminals/history').then((d) => {
       if (!alive) return;
-      const still = new Set(historyRows({ history: d?.sessions, workspaceId: ws.id }).restore.map((r) => r.id));
+      const hr = historyRows({ history: d?.sessions, workspaceId: ws.id }), still = new Set([...hr.restore, ...hr.others.filter((r) => r.state === 'interrupted')].map((r) => r.id)); // bloqueada continua avisando até voltar
       setStranded((cur) => { const next = cur.filter((x) => still.has(x.id)); return next.length === cur.length ? cur : next; });
     }).catch(() => {});
     return () => { alive = false; };

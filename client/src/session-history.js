@@ -82,3 +82,16 @@ export const attemptKey = (r) => `${r.id}:${r.endedAt}`;
 export const AUTO_RESTORE_KEY = 'forge.autoRestore';
 export function readAutoRestore(storage = (typeof localStorage !== 'undefined' ? localStorage : null)) { try { return storage?.getItem(AUTO_RESTORE_KEY) !== '0'; } catch { return true; } }
 export function writeAutoRestore(on, storage = (typeof localStorage !== 'undefined' ? localStorage : null)) { try { storage?.setItem(AUTO_RESTORE_KEY, on ? '1' : '0'); } catch { /* sem armazenamento: vale só nesta sessão */ } }
+
+/**
+ * Sessões que ESTAVAM abertas no último encerramento mas o servidor bloqueou (processo antigo ainda vivo, worktree indisponível, conta removida...): saem da lista de restauração
+ * sem aviso. Devolve { id, title, why } para a barra mostrar o motivo. Não inclui as que nunca voltam sozinhas (planejador, etapa de missão, já reaberta).
+ */
+const NEVER_AUTO = new Set(['planner_session', 'flow_copy_resume', 'superseded']);
+export function lostFromShutdown(rows, windowMs = AUTO_RESTORE_WINDOW_MS) {
+  const all = [...arr(rows?.restore), ...arr(rows?.others)].filter((r) => r && r.state === 'interrupted' && endOf(r) !== null);
+  if (!all.length) return [];
+  const latest = Math.max(...all.map(endOf));
+  return arr(rows?.others).filter((r) => r && r.state === 'interrupted' && endOf(r) !== null && latest - endOf(r) <= windowMs && !NEVER_AUTO.has(r.blockedCode))
+    .map((r) => ({ id: r.id, title: r.title, why: r.blockedShort || r.blockedMessage || 'bloqueada pelo servidor' }));
+}
