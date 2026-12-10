@@ -254,3 +254,29 @@ test('resumos das seções e rótulos do botão Salvar', () => {
   assert.deepEqual([V.saveLabel({ busy: true }), V.saveLabel({ justSaved: true }), V.saveLabel()], ['Salvando…', 'Salvo ✓', 'Salvar']);
   assert.deepEqual([V.showSaveBar({}), V.showSaveBar({ dirty: true }), V.showSaveBar({ justSaved: true }), V.showSaveBar({ busy: true })], [false, true, true, true]);
 });
+
+// ---- Painel v2 ----
+test('painel v2: grupos, subtelas e resumos das linhas', () => {
+  assert.deepEqual(V.PANEL_GROUPS.map((g) => g.title), ['Cérebro', 'Sabe', 'Faz', 'Regras']);
+  for (const g of V.PANEL_GROUPS) for (const r of g.rows) assert.ok(V.SCREENS[r].title && V.SCREENS[r].text, r);
+  assert.deepEqual(V.PANEL_GROUPS.flatMap((g) => g.rows), ['instructions', 'routines', 'usage', 'permissions', 'folders']);
+  assert.equal(V.instructionsSummary(''), 'Nenhuma'); assert.equal(V.instructionsSummary('  Seja\n  breve '), 'Seja breve');
+  assert.ok(V.instructionsSummary('x'.repeat(100)).length <= 26 && V.instructionsSummary('x'.repeat(100)).endsWith('…'));
+  assert.equal(V.usageSummary({ inputTokens: 0, outputTokens: 0, runs: 0 }), 'Ainda sem uso'); assert.equal(V.usageSummary({ inputTokens: 12000, outputTokens: 400, runs: 1 }), '12,4 mil tokens');
+});
+test('filterWorkspaces e usageBars', () => {
+  const ws = [{ id: 1, name: 'Site Zé', path: 'C:\\dev\\site' }, { id: 2, name: 'API', path: '/p/servico' }];
+  assert.deepEqual(V.filterWorkspaces(ws, 'ze').map((w) => w.id), [1]); assert.deepEqual(V.filterWorkspaces(ws, 'SERVICO').map((w) => w.id), [2]); assert.equal(V.filterWorkspaces(ws, ' ').length, 2); assert.deepEqual(V.filterWorkspaces(null, 'a'), []);
+  assert.deepEqual(V.usageBars([{ total: 10 }, { total: 5 }, { total: 0 }]).map((r) => r.share), [1, 0.5, 0]); assert.deepEqual(V.usageBars([{ total: 0 }]).map((r) => r.share), [0]); assert.deepEqual(V.usageBars([]), []);
+});
+test('popoverPlacement: sempre dentro da janela; estreito vira folha inferior', () => {
+  const inside = (p, vw, vh) => p.left >= 0 && p.left + p.width <= vw && (p.top === undefined || p.top >= 0) && p.maxHeight <= vh;
+  const r = (left, top, w = 330, h = 44) => ({ left, top, right: left + w, bottom: top + h });
+  for (const [vw, vh, rect] of [[1440, 900, r(1100, 700)], [1440, 900, r(1100, 100)], [1100, 700, r(760, 600)], [800, 600, r(450, 500)], [1440, 900, r(8, 8, 200)]]) { const p = V.popoverPlacement({ rect, vw, vh }); assert.ok(inside(p, vw, vh), JSON.stringify(p)); assert.equal(p.sheet, false); }
+  assert.equal(V.popoverPlacement({ rect: r(1100, 700), vw: 1440, vh: 900 }).up, true); assert.equal(V.popoverPlacement({ rect: r(1100, 100), vw: 1440, vh: 900 }).up, false);
+  const s = V.popoverPlacement({ rect: r(20, 600, 350), vw: 390, vh: 844 }); assert.equal(s.sheet, true); assert.deepEqual([s.left, s.width, s.bottom], [8, 374, 8]); assert.ok(s.maxHeight <= 844);
+});
+
+test('routinesRowValue: contagem curta para a linha do painel', () => {
+  assert.equal(V.routinesRowValue([]), 'Nenhuma'); assert.equal(V.routinesRowValue(undefined), 'Nenhuma'); assert.equal(V.routinesRowValue([{}]), '1 configurada'); assert.equal(V.routinesRowValue([{}, {}]), '2 configuradas');
+});

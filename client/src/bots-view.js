@@ -278,3 +278,46 @@ export function routinesSummary(routines, now = Date.now()) {
 export const saveLabel = ({ busy = false, justSaved = false } = {}) => (busy ? 'Salvando…' : justSaved ? 'Salvo ✓' : 'Salvar');
 /** A barra Salvar/Descartar aparece com mudança (ou por um instante, mostrando "Salvo ✓"). */
 export const showSaveBar = ({ dirty = false, busy = false, justSaved = false } = {}) => dirty || busy || justSaved;
+
+/* ---------------- Painel v2: linhas agrupadas e subtelas ---------------- */
+/** Subtelas do painel, na ordem dos grupos (Cérebro abre o seletor; o resto abre uma subtela com Voltar). */
+export const PANEL_GROUPS = Object.freeze([
+  { id: 'brain', title: 'Cérebro', rows: [] },
+  { id: 'knows', title: 'Sabe', rows: ['instructions'] },
+  { id: 'does', title: 'Faz', rows: ['routines', 'usage'] },
+  { id: 'rules', title: 'Regras', rows: ['permissions', 'folders'] },
+]);
+export const SCREENS = Object.freeze({
+  instructions: { title: 'Instruções', text: 'Regras, tom de voz e o que o agente nunca deve fazer.' },
+  routines: { title: 'Rotinas', text: 'Tarefas que o agente faz sozinho, em horários fixos.' },
+  usage: { title: 'Uso', text: 'Quanto este agente já gastou, por IA e modelo.' },
+  permissions: { title: 'Permissões', text: 'O que o agente pode fazer sem pedir a sua aprovação.' },
+  folders: { title: 'Pastas', text: 'Projetos em que o agente pode ler e alterar arquivos.' },
+});
+/** Valor curto da linha "Instruções": o começo do texto, numa linha. */
+export function instructionsSummary(text, max = 26) {
+  const t = str(text).replace(/\s+/g, ' ').trim();
+  return !t ? 'Nenhuma' : t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+}
+export const usageSummary = (usage) => (usageEmpty(usage) ? 'Ainda sem uso' : `${formatTokens((usage.inputTokens || 0) + (usage.outputTokens || 0))} tokens`);
+/** Filtra os workspaces da busca "adicionar pasta" (nome ou caminho, sem acento). */
+export function filterWorkspaces(list, query) {
+  const l = Array.isArray(list) ? list : [], q = fold(query).trim();
+  return q ? l.filter((w) => fold(w.name).includes(q) || fold(w.path).includes(q)) : l;
+}
+/** Barra por linha do uso: parte (0–1) do que mais gastou. */
+export function usageBars(rows) {
+  const max = Math.max(0, ...rows.map((r) => r.total));
+  return rows.map((r) => ({ ...r, share: max > 0 ? r.total / max : 0 }));
+}
+/** Posição do popover do cérebro: dentro da janela SEMPRE. Estreito (≤ 520 px) vira folha inferior; senão abaixo do botão (ou acima se faltar espaço). */
+export function popoverPlacement({ rect, vw, vh, maxW = 500, margin = 8 }) {
+  if (vw <= 520) return { sheet: true, left: margin, width: Math.max(0, vw - margin * 2), bottom: margin, maxHeight: Math.max(220, Math.round(vh * 0.72)) };
+  const width = Math.min(maxW, vw - margin * 2), below = vh - rect.bottom - 12, above = rect.top - 12, up = below < 320 && above > below;
+  const left = Math.max(margin, Math.min(rect.right - width, vw - width - margin));
+  const maxHeight = Math.max(220, Math.min(up ? above : below, 460));
+  return { sheet: false, left, width, maxHeight, ...(up ? { bottom: Math.round(vh - rect.top + 6) } : { top: Math.round(rect.bottom + 6) }), up };
+}
+
+/** Valor curto da linha "Rotinas": "2 configuradas" ou "Nenhuma". */
+export const routinesRowValue = (routines) => { const n = Array.isArray(routines) ? routines.length : 0; return n ? `${n} ${n === 1 ? 'configurada' : 'configuradas'}` : 'Nenhuma'; };

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { api } from '../../api.js';
-import { describeSchedule, nextRunLabel, sortRoutines, routinesSummary, MAX_ROUTINES } from '../../bots-view.js';
+import { describeSchedule, nextRunLabel, sortRoutines, MAX_ROUTINES } from '../../bots-view.js';
 import Dialog from '../Dialog.jsx';
 import { Icon } from '../ui.jsx';
 import Section from './Section.jsx';
@@ -13,11 +13,11 @@ export default function RoutinesSection({ bot, onReload }) {
   const run = async (fn) => { setBusy(true); setErr(''); try { await fn(); await onReload(); return true; } catch (e) { setErr(e?.message || 'Não foi possível concluir.'); return false; } finally { setBusy(false); } };
   const full = routines.length >= MAX_ROUTINES;
   return (
-    <Section id="bt-rout" title="Rotinas" summary={routinesSummary(routines)}
+    <Section id="bt-rout"
       action={<button type="button" className="fx-ibtn" onClick={() => setDlg({})} disabled={busy || full} aria-label="Nova rotina" title={full ? `No máximo ${MAX_ROUTINES} rotinas` : 'Nova rotina'}><Icon name="plus" size={18} /></button>}>
-      {routines.length === 0 && <p className="bt-note-s">Nenhuma rotina. Uma rotina pede ao agente uma tarefa em um horário fixo.</p>}
+      {routines.length === 0 && <div className="bt-empty-s"><p>Nenhuma rotina ainda. Uma rotina pede ao agente uma tarefa em um horário fixo.</p><button type="button" className="btn" onClick={() => setDlg({})} disabled={busy}>Criar rotina</button></div>}
       {routines.length > 0 && (
-        <ul className="bt-lines bt-routs">
+        <ul className="bt-cards bt-routs">
           {routines.map((r) => (
             <li key={r.id} className={r.enabled ? '' : 'is-off'}>
               <button type="button" role="switch" aria-checked={r.enabled === true} className="bt-switch" disabled={busy} aria-label={`${r.title}: ${r.enabled ? 'ligada' : 'desligada'}`} onClick={() => run(() => api.patch(`${base}/${r.id}`, { enabled: !r.enabled }))}><i /></button>

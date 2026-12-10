@@ -108,7 +108,7 @@ export default function Automations({ narrow = false }) {
               </div>
             )}
       </section>
-      {panelOn && <BotPanel key={selected.id} bot={selected} providers={providers} options={sq.options} workspaces={workspaces ?? []} onSave={save} onReload={load} onMenu={(at) => openMenu(selected.id, at)} onClose={() => guarded(null, () => setSelectedId(null))} onDirty={onDirty} apiRef={apiRef} hop={hopId === selected.id} />}
+      {panelOn && <BotPanel key={selected.id} bot={selected} providers={providers} options={sq.options} workspaces={workspaces ?? []} onSave={save} onReload={load} onClose={() => guarded(null, () => setSelectedId(null))} onDirty={onDirty} apiRef={apiRef} hop={hopId === selected.id} />}
       {menu && menuBot && <BotMenu bot={menuBot} at={menu} opener={menu.opener} onPick={(it) => pick(menuBot, it)} onClose={() => setMenu(null)} />}
       {pending && (
         <Dialog title="Alterações não salvas" size="sm" id="bt-unsaved" onClose={() => { if (!pbusy) setPending(null); }}>

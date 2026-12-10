@@ -1,8 +1,9 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { effortName, modelName } from '../../chat-view.js';
 import { aiShortName } from '../../provider-catalog.js';
 import { slotOptions } from '../../squads.js';
-import { filterModels } from '../../bots-view.js';
+import { filterModels, popoverPlacement } from '../../bots-view.js';
 import { nextIndex } from '../../workspace-menu.js';
 import ProviderLogo from '../ProviderLogo.jsx';
 import { BIcon } from './parts.jsx';
@@ -24,10 +25,11 @@ export default function BrainSelect({ draft, providers, options, onProvider, onP
   const isOn = (m) => m.id === draft.model;
   const close = (focus = true) => { setOpen(false); setQ(''); if (focus) btn.current?.focus(); };
 
-  useLayoutEffect(() => { // fixo na tela, abaixo do botão (ou acima se faltar espaço), sempre dentro da janela
+  const host = () => btn.current?.closest('.fx-app') ?? document.body; // o popover vai para o topo do app: um ancestral com transform/animação não o desloca
+  useLayoutEffect(() => { // fixo na tela, dentro da janela (puro: popoverPlacement); estreito vira folha inferior
     if (!open) return;
-    const r = btn.current.getBoundingClientRect(), w = Math.min(500, window.innerWidth - 16), below = window.innerHeight - r.bottom - 12, above = r.top - 12, up = below < 320 && above > below;
-    setPos({ left: Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)), width: w, ...(up ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 }), maxHeight: Math.max(220, Math.min(up ? above : below, 460)), transformOrigin: up ? 'bottom right' : 'top right' });
+    const p = popoverPlacement({ rect: btn.current.getBoundingClientRect(), vw: document.documentElement.clientWidth, vh: window.innerHeight });
+    setPos({ left: p.left, width: p.width, ...(p.bottom !== undefined ? { bottom: p.bottom } : { top: p.top }), maxHeight: p.maxHeight, transformOrigin: p.sheet ? 'bottom center' : p.up ? 'bottom right' : 'top right' });
   }, [open]);
   useEffect(() => {
     if (!open) return undefined;
@@ -54,14 +56,14 @@ export default function BrainSelect({ draft, providers, options, onProvider, onP
     if (t.closest('[data-models]')) { if (e.key === 'ArrowUp' && t === group('[data-m]')[0]) { e.preventDefault(); search.current?.focus(); } else move('[data-m]', e); return; }
     if (t.closest('[data-eff]') && ['ArrowRight', 'ArrowLeft'].includes(e.key)) move('[data-eff] button', { ...e, key: e.key === 'ArrowRight' ? 'ArrowDown' : 'ArrowUp', preventDefault: () => e.preventDefault() });
   };
-  const label = [ai, model].filter(Boolean).join(' ');
+  const label = model || ai;
   return (
     <div className="bt-brain" ref={box}>
-      <button type="button" ref={btn} className="bt-row bt-brain-btn" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? uid : undefined} onClick={() => (open ? close(false) : setOpen(true))}>
-        <span>IA e modelo</span>
-        <span className="bt-brain-val"><ProviderLogo id={cur.id} size={16} /><b>{label}</b>{effort && <i>· {effort}</i>}<BIcon name="chevronDown" size={14} /></span>
+      <button type="button" ref={btn} className="bt-lrow bt-brain-btn" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? uid : undefined} onClick={() => (open ? close(false) : setOpen(true))}>
+        <BIcon name="cpu" size={18} /><span className="bt-lrow-n">Modelo</span>
+        <span className="bt-brain-val"><ProviderLogo id={cur.id} size={16} /><b>{label}</b>{effort && <i>· {effort}</i>}</span><BIcon name="chevronDown" size={14} />
       </button>
-      {open && (
+      {open && createPortal(
         <div className="bt-pop" id={uid} ref={pop} role="dialog" aria-label="IA, modelo e esforço" style={pos ?? { visibility: 'hidden' }} onKeyDown={onKey}>
           <div className="bt-pop-col" data-col role="radiogroup" aria-label="IA">
             {list.map((p) => <button key={p.id} type="button" role="radio" aria-checked={p.id === cur.id} className={p.id === cur.id ? 'on' : ''} title={aiShortName(p.id, p.label)} aria-label={aiShortName(p.id, p.label)} onClick={() => onProvider(p.id)}><ProviderLogo id={p.id} size={18} /></button>)}
@@ -82,8 +84,7 @@ export default function BrainSelect({ draft, providers, options, onProvider, onP
               </div>
             )}
           </div>
-        </div>
-      )}
+        </div>, host())}
     </div>
   );
 }

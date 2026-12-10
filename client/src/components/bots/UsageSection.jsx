@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api.js';
-import { formatTokens, usageRows, usageEmpty } from '../../bots-view.js';
+import { formatTokens, usageRows, usageBars, usageEmpty } from '../../bots-view.js';
 import { effortName, modelName } from '../../chat-view.js';
 import { aiShortName } from '../../provider-catalog.js';
 import Section from './Section.jsx';
@@ -14,9 +14,9 @@ export default function UsageSection({ bot }) {
     api.get(`/api/bots/${bot.id}/usage`).then((d) => { if (!off) { setFull(d?.usage ?? null); setErr(''); } }).catch((e) => { if (!off) setErr(e?.message || 'Não foi possível carregar o uso.'); });
     return () => { off = true; };
   }, [bot.id, key]);
-  const u = full ?? sum, rows = usageRows(full);
+  const u = full ?? sum, rows = usageBars(usageRows(full));
   return (
-    <Section id="bt-use" title="Uso" summary={usageEmpty(u) ? null : `${formatTokens((u.inputTokens || 0) + (u.outputTokens || 0))} tokens`}>
+    <Section id="bt-use">
       {usageEmpty(u) ? <p className="bt-note-s">Ainda sem uso.</p> : (
         <>
           <dl className="bt-stats">
@@ -25,13 +25,15 @@ export default function UsageSection({ bot }) {
             <div><dt>Execuções</dt><dd>{u.runs || 0}</dd></div>
           </dl>
           {rows.length > 0 && (
-            <table className="bt-table">
-              <caption className="sr">Uso por IA, modelo e esforço</caption>
-              <thead><tr><th scope="col">IA e modelo</th><th scope="col">Entrada</th><th scope="col">Saída</th><th scope="col">Exec.</th></tr></thead>
-              <tbody>{rows.map((r, i) => (
-                <tr key={i}><th scope="row"><b>{[aiShortName(r.provider), r.model ? modelName(r.model) : 'Padrão'].join(' ')}</b>{r.effort && <small>{effortName(r.effort)}</small>}</th><td>{formatTokens(r.input)}</td><td>{formatTokens(r.output)}</td><td>{r.runs}</td></tr>
-              ))}</tbody>
-            </table>
+            <ul className="bt-bars" aria-label="Uso por IA, modelo e esforço">
+              {rows.map((r, i) => (
+                <li key={i}>
+                  <span className="bt-bars-h"><b>{[aiShortName(r.provider), r.model ? modelName(r.model) : 'Padrão'].join(' ')}{r.effort ? ` · ${effortName(r.effort)}` : ''}</b><small>{formatTokens(r.total)} · {r.runs} {r.runs === 1 ? 'execução' : 'execuções'}</small></span>
+                  <span className="bt-bar-track" aria-hidden="true"><i style={{ transform: `scaleX(${Math.max(r.share, 0.02)})` }} /></span>
+                  <small className="bt-bars-n">Entrada {formatTokens(r.input)} · Saída {formatTokens(r.output)}</small>
+                </li>
+              ))}
+            </ul>
           )}
         </>
       )}

@@ -8,6 +8,11 @@ const PATHS = {
   pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7',
   bell: 'M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',
+  gauge: 'M4 18a8 8 0 1 1 16 0M12 18l4-5',
+  chevR: 'M9 6l6 6-6 6',
+  doc: 'M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   dot: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
 };
 /** Ícone do menu do bot: os poucos que o `Icon` do app não tem (fixar, sino, olho, ponto) e os demais dele. */
