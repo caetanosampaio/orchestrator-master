@@ -65,7 +65,7 @@ function EnvCard({ env, terms, now, menuOpen, onPick, onMenu, onOpenTerm }) {
   const full = `${env.name}: ${TONE_LABEL[tone]}; ${describe(env)}${env.active ? ' (aberto)' : ''}`;
   const shown = terms.slice(0, MAX_TERMS), more = terms.length - shown.length;
   return (
-    <li className={`fx-ws${env.active ? ' on' : ''}${terms.length ? ' has-terms' : ''}${menuOpen ? ' menu' : ''}`} onContextMenu={(e) => { if (!onMenu) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); onMenu(env.id, { x: e.clientX || r.left + 24, y: e.clientY || r.top + 28, opener: e.currentTarget.querySelector('.fx-ws-head') }); }}>
+    <li className={`fx-ws plain${env.active ? ' on' : ''}${terms.length ? ' has-terms' : ''}${menuOpen ? ' menu' : ''}`} onContextMenu={(e) => { if (!onMenu) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); onMenu(env.id, { x: e.clientX || r.left + 24, y: e.clientY || r.top + 28, opener: e.currentTarget.querySelector('.fx-ws-head') }); }}>
       <div className="fx-ws-row">
           <button type="button" className={`fx-ws-head tone-${tone}`} onClick={() => onPick(env)} aria-current={env.active ? 'true' : undefined} aria-label={full} title={env.renamed ? `${env.path}\nNome original: ${env.original}` : env.path}>
             <span className="fx-ws-name">{env.name}</span>

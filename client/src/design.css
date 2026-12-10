@@ -60,6 +60,9 @@ code, kbd, pre, samp, .mono { font-family: var(--mono); letter-spacing: 0; }
 .fx-app .fx-ws-head { height: 30px; padding: 0 6px 0 11px; border-radius: 10px; font: 560 13.5px var(--sans); letter-spacing: var(--tracking-tight); }
 .fx-app .fx-ws-input { height: 26px; border-radius: 8px; border-color: var(--line-control); background: var(--field); font: 500 13px var(--sans); }
 .fx-app .fx-ws-input:focus { border-color: var(--focus); box-shadow: var(--glow-sm); }
+/* cartão de workspace da barra lateral: sem ícone ao lado do nome, o nome e a pasta alinham a 16px (a lista de Missões ainda tem o ícone) */
+.fx-app .fx-ws.plain .fx-ws-head { padding-left: 16px; }
+.fx-app .fx-ws.plain .fx-ws-sub { padding-left: 16px; }
 .fx-app .fx-ws-sub { padding-left: 32px; font: 400 11.5px var(--mono); color: var(--faint); }
 .fx-app .fx-terms { padding: 0 6px 0 20px; gap: 2px; }
 .fx-app .fx-term { height: 26px; padding: 0 8px; border-radius: var(--r-pill); font: 450 12.5px var(--sans); }
