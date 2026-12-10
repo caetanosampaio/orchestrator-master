@@ -1,7 +1,7 @@
 // Provedor OpenCode (`opencode`): o que é específico dele num terminal interativo (pane). Mesma interface do claude.js/codex.js.
 //
-// NÍVEL 1 (só terminal). Conferido contra a documentação oficial (opencode.ai/docs, V2, jun/2026), NÃO contra a CLI instalada (sem ela nesta máquina):
-//   - `--standalone` = servidor privado do próprio processo. Sem ele o TUI usa o serviço COMPARTILHADO em segundo plano, que vive fora do pane: fechar o terminal não pararia o agente.
+// NÍVEL 1 (só terminal). Conferido contra a documentação oficial (opencode.ai/docs, V2, jun/2026), e CONFERIDO contra a CLI 1.19.6 instalada (dez/2026):
+//   - sem argumentos: a CLI 1.19.6 NÃO aceita mais `--standalone` (recusa a opção e mostra a ajuda, e o terminal fechava na hora); o TUI abre o próprio servidor local sozinho.
 //   - modelo: `--model` só está documentado no `opencode run` (não no TUI), então o FORGE não escolhe modelo: vale o do próprio OpenCode (lista vazia = "padrão da CLI").
 //   - PERMISSÕES: seguem a configuração do usuário no próprio OpenCode, e a política base documentada é PERMITIR tudo. Não há flag de somente leitura nem de acesso total, então
 //     o FORGE não abre o planejador (readOnly: false; terminals.js recusa) e o "acesso total" não muda nada aqui. A interface avisa isso (permissionsNote).
@@ -31,6 +31,6 @@ export const opencodeProvider = Object.freeze({
   paneArgs({ mode = 'new', readOnly = false } = {}) {
     if (mode !== 'new') throw new Error('O OpenCode não oferece retomada nem bifurcação neste adaptador.');
     if (readOnly === true) throw new Error('O OpenCode não garante somente leitura.');
-    return ['--standalone'];
+    return [];
   },
 });

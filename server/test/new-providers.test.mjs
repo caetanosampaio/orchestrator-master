@@ -56,12 +56,12 @@ test('resolveCursor: `cursor-agent` primeiro; `agent` (nome genérico) só vale 
   }
 });
 
-test('paneArgs: Gemini (aprovação e modelo), OpenCode (--standalone; somente leitura recusado) e Cursor (ask, --force, --model); nenhum aceita retomada', () => {
+test('paneArgs: Gemini (aprovação e modelo), OpenCode (sem argumentos: a CLI 1.19 recusa --standalone; somente leitura recusado) e Cursor (ask, --force, --model); nenhum aceita retomada', () => {
   assert.deepEqual(geminiProvider.paneArgs({}), ['--approval-mode', 'default']);
   assert.deepEqual(geminiProvider.paneArgs({ model: 'flash', fullAccess: true }), ['--approval-mode', 'yolo', '-m', 'flash']);
   assert.deepEqual(geminiProvider.paneArgs({ readOnly: true, fullAccess: true }), ['--approval-mode', 'plan'], 'somente leitura vence o acesso total');
   for (const v of ['true', 1, undefined]) assert.deepEqual(geminiProvider.paneArgs({ fullAccess: v }), ['--approval-mode', 'default'], `só o true estrito liga o yolo (${v})`);
-  assert.deepEqual(opencodeProvider.paneArgs({ fullAccess: true, model: 'x' }), ['--standalone'], 'o OpenCode segue as permissões dele; o FORGE não escolhe modelo');
+  assert.deepEqual(opencodeProvider.paneArgs({ fullAccess: true, model: 'x' }), [], 'o OpenCode segue as permissões dele; o FORGE não escolhe modelo');
   assert.throws(() => opencodeProvider.paneArgs({ readOnly: true }), /somente leitura/);
   assert.deepEqual(cursorProvider.paneArgs({}), []);
   assert.deepEqual(cursorProvider.paneArgs({ fullAccess: true, model: 'auto' }), ['--force', '--model', 'auto']);
