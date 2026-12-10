@@ -147,7 +147,9 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
       if (!can(provOf(s.provider), 'hooks')) {
         // IA sem hooks (Copilot, Cursor...): o Maestro marca "em execução" ao entregar a tarefa e "concluído" no report_done (noteHook). O "concluído" vale só enquanto o terminal fica quieto:
         // saída nova depois da marca (a pessoa voltou a conversar) a invalida, senão o ícone ficaria verde com o agente trabalhando.
-        const h = s.hookState ?? null, o = s.osc ?? null, newer = h && (!o || Date.parse(h.at) >= Date.parse(o.at)) ? h : o;
+        const h = s.hookState ?? null, o = s.osc ?? null;
+        let newer = h && (!o || Date.parse(h.at) > Date.parse(o.at)) ? h : o; // empate no mesmo milissegundo: vale o terminal
+        if (h?.state === 'completed' && o?.state === 'idle') newer = h; // o terminal volta a "idle" depois do fim da resposta: não apaga o concluído do report_done (running/waiting novos sim)
         if (newer === h && h?.state === 'completed' && s.lastOutputAt && Date.parse(s.lastOutputAt) - Date.parse(h.at) > DONE_QUIET_GRACE_MS) return o;
         return newer;
       }

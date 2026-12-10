@@ -25,12 +25,26 @@ export function copilotPaneFiles({ dir, prompt = '', mcp = null }) {
   return { files, env, args };
 }
 
+// O Copilot CLI avisa o estado do agente no próprio terminal, como o Codex: sequência OSC 7501 ("state=idle:app=copilot", visto na 1.0.124). Só "idle" foi observado ao vivo; os demais
+// nomes seguem a convenção do Codex (working, blocked, done, error) e estados novos ou desconhecidos são ignorados, nunca derrubam nada. Com isso o ícone vira "concluído" ao fim de
+// QUALQUER resposta (tarefa do Maestro ou conversa direta), igual ao Claude e ao Codex.
+const OSC_STATE = Object.freeze({ idle: 'idle', working: 'running', running: 'running', blocked: 'waiting', waiting: 'waiting', done: 'completed', completed: 'completed', error: 'error' });
+const OSC_RE = /\x1b\]7501;state=([a-z]{1,12}):app=copilot(?::[A-Za-z0-9=_-]{0,40})*(?:\x07|\x1b\\)/g;
+/** Estado mais recente anunciado nos dados do terminal (ou null). `carry` = resto da leitura anterior, para sequência cortada entre dois pedaços. */
+export function copilotOscState(data, carry = '') {
+  const text = carry + String(data);
+  let state = null;
+  for (const m of text.matchAll(OSC_RE)) state = OSC_STATE[m[1]] ?? state;
+  const open = text.lastIndexOf('\x1b]7501;');
+  return { state, carry: open >= 0 && text.length - open < 120 && !/(?:\x07|\x1b\\)/.test(text.slice(open)) ? text.slice(open) : '' };
+}
+
 export const copilotProvider = cliProvider({
   id: 'copilot', label: 'Copilot CLI', names: ['copilot'],
   install: 'npm install -g @github/copilot',
   models: [['auto', 'Automático']],
   capabilities: { mcp: true, mcpVerified: false, state: false },
   projectDirs: ['.github/hooks'], projectFiles: ['.mcp.json', '.github/mcp.json'],
-  extra: { mcpTransport: 'env', mcpTokenEnv: 'FORGE_MCP_TOKEN', paneFiles: copilotPaneFiles }, // credencial emitida sem arquivo do Maestro; o arquivo do pane é escrito aqui
+  extra: { mcpTransport: 'env', mcpTokenEnv: 'FORGE_MCP_TOKEN', paneFiles: copilotPaneFiles, oscState: copilotOscState }, // credencial emitida sem arquivo do Maestro; o arquivo do pane é escrito aqui
   paneArgs: ({ model, fullAccess }) => [...(fullAccess ? ['--allow-all'] : []), ...(model ? ['--model', model] : [])],
 });
