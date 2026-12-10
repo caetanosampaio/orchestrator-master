@@ -68,7 +68,6 @@ function EnvCard({ env, terms, now, menuOpen, onPick, onMenu, onOpenTerm }) {
     <li className={`fx-ws${env.active ? ' on' : ''}${terms.length ? ' has-terms' : ''}${menuOpen ? ' menu' : ''}`} onContextMenu={(e) => { if (!onMenu) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); onMenu(env.id, { x: e.clientX || r.left + 24, y: e.clientY || r.top + 28, opener: e.currentTarget.querySelector('.fx-ws-head') }); }}>
       <div className="fx-ws-row">
           <button type="button" className={`fx-ws-head tone-${tone}`} onClick={() => onPick(env)} aria-current={env.active ? 'true' : undefined} aria-label={full} title={env.renamed ? `${env.path}\nNome original: ${env.original}` : env.path}>
-            <StatusGlyph state={tone} size={13} />
             <span className="fx-ws-name">{env.name}</span>
             {env.waiting + env.pendingTasks > 0 && <span className="fx-chip warn" title={describe(env)}>{env.waiting + env.pendingTasks} aguardando</span>}
             {alert && <span className={`fx-new${tone === 'err' ? ' err' : ''}`} title={tone === 'err' ? TONE_LABEL.err : 'A equipe terminou tudo: o aviso some quando você entrar neste workspace'} />}

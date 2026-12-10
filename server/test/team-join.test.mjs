@@ -56,9 +56,11 @@ test('pedido do Maestro: nada muda antes de o usuário permitir, nem no autônom
   assert.notEqual(w.call({ terminalId: free, role: 'reviewer' }, 'report_done', { task_id: task.id, summary: 'ok' }).isError, true);
 });
 
-test('recusar não coloca no time; um terminal livre não puxa outro', async () => {
+test('recusar não coloca no time; um terminal livre que coordena só PEDE (nada muda sem aprovação)', async () => {
   const w = world(); const ma = await w.open('maestro'), a = await w.open('assistant'), b = await w.open('assistant');
-  assert.equal(w.call({ terminalId: a, role: 'assistant' }, 'send_task', { pane_id: b, task: 'x' }).isError, true);
+  // regra de 2026-12-10: quem coordena (inclusive um terminal livre) pode pedir; sem prova de que o usuário pediu, o pedido fica PENDENTE e o alvo segue livre
+  assert.notEqual(w.call({ terminalId: a, role: 'assistant' }, 'send_task', { pane_id: b, task: 'x' }).isError, true);
+  assert.equal(w.mgr.get(b).role, 'assistant', 'nada muda sem aprovação'); assert.equal(w.m.snapshot().tasks[0].status, 'pending'); assert.equal(w.written.length, 0, 'nada digitado no alvo');
   w.call(lead(ma), 'send_task', { pane_id: b, task: 'x' });
   w.m.decide(w.m.snapshot().tasks[0].id, false);
   assert.equal(w.mgr.get(b).role, 'assistant');

@@ -56,3 +56,17 @@ test('Copilot: o próprio terminal anuncia o estado (OSC) e o ícone segue: exec
   say('working'); m.noteHook(id, 'Stop'); say('idle'); assert.equal(paneState(m.get(id)), 'done', 'concluído pelo report_done não é apagado pelo idle seguinte');
   say('working'); assert.equal(paneState(m.get(id)), 'working', 'nova resposta volta a executando');
 });
+
+test('o verde de "concluído" some da tela depois de um tempo (vira ocioso); o Maestro continua vendo o estado cru', async () => {
+  const m = world(); const a = await m.create({ role: 'assistant', provider: 'copilot', title: 'Copilot' });
+  const id = a.session.id; m.noteHook(id, 'UserPromptSubmit'); m.noteHook(id, 'Stop');
+  assert.equal(paneState(m.get(id)), 'done', 'recém concluído: verde');
+  const real = Date.now; Date.now = () => real() + 119_000;
+  try { assert.equal(paneState(m.get(id)), 'done', 'ainda dentro da janela'); } finally { Date.now = real; }
+  Date.now = () => real() + 121_000;
+  try {
+    assert.equal(m.get(id).agent.state, 'idle'); assert.equal(paneState(m.get(id)), 'idle', 'passou da janela: ocioso');
+    assert.equal(m.peek(id).agent.state, 'completed', 'o Maestro usa o estado cru (a confirmação de entrega não vê o "tempo" como reação do agente)');
+  } finally { Date.now = real; }
+  m.noteHook(id, 'UserPromptSubmit'); assert.equal(paneState(m.get(id)), 'working', 'voltar a trabalhar continua funcionando');
+});

@@ -72,6 +72,7 @@ const ROLES_TERSE = Object.freeze(Object.fromEntries(Object.entries(ROLES_BASE).
 export const ROLES = Object.freeze(Object.fromEntries(Object.entries(ROLES_TERSE).map(([k, r]) => [k, Object.freeze(DELEGATING_ROLES.includes(k) ? { ...r, prompt: `${r.prompt} ${HARNESS_PRECEDENCE}` } : { ...r })])));
 export const roleIds = () => Object.keys(ROLES);
 /** Funções que um terminal livre pode assumir ao entrar num time (setTeamRole). */
+const DONE_SHOW_MS = 120_000; // quanto tempo o terminal mostra o verde de "concluído" na tela; depois vira ocioso (o Maestro continua vendo o estado cru)
 const DONE_QUIET_GRACE_MS = 8000; // eco do report_done e redesenho da tela logo depois da marca "concluído"
 export const JOIN_ROLES = Object.freeze(['builder', 'reviewer', 'scout']);
 /** Papéis que entram em vagas de time (team-templates.js) e no seletor de papel do Cockpit (`team` em GET /api/terminals > roles). O planejador fica de fora: só abre por POST /api/flows/briefing. */
@@ -93,6 +94,66 @@ export const MAX_TEAM_INSTRUCTION = 1500;
  * `ptyLib`, `resolveCommand(s)`, `track` e `worktrees` só são injetados nos testes/boot; o padrão é o node-pty real e a CLI do provedor no PATH. `provider` é o PADRÃO (panes e registros sem o campo).
  * `findTemplate(id)`: o time (salvo ou pronto) com esse id, ou null (o boot liga team-templates.js findTeam). Sem ele, nenhum `templateId` é aceito.
  */
+// ---- Pedido do usuário digitado no terminal (docs/maestro-terminal-livre.md) ----
+// Só o que chega pela rota POST /api/terminals/:id/input (o teclado/colagem do usuário) entra aqui: o que o servidor digita sozinho (tarefas, avisos) vai por write() direto e nunca conta.
+// Fica SÓ em memória, por terminal (nada em disco nem em log), e serve apenas para o Maestro conferir que o usuário citou um terminal livre ("usa o Livre 2").
+export const USER_LINES_MAX = 20, USER_LINES_TTL_MS = 10 * 60_000, USER_LINE_CHARS = 500, USER_BUF_CHARS = 2000;
+const ESC_PART_MAX = 64, OSC_MAX = 4096;
+/**
+ * Monta as linhas digitadas a partir dos pedaços: Enter (\r ou \n) fecha a linha; backspace (\x7f, \b) apaga; a colagem entre colchetes (\x1b[200~ … \x1b[201~) entra como texto, e
+ * quebras dentro dela viram espaço; outras sequências de escape (setas, F-keys) e controles são ignorados. Um ESC que chega cortado entre dois POSTs é guardado e completado no próximo;
+ * respostas OSC do terminal (\x1b] … BEL ou ST) são consumidas inteiras, mesmo partidas. Devolve { state, lines } (lines = linhas fechadas, já aparadas, sem vazias).
+ */
+export function feedUserKeys(data, state = null) {
+  let buf = state?.buf ?? '', paste = state?.paste === true, osc = state?.osc === true, oscLen = state?.oscLen ?? 0;
+  const lines = [], text = String(state?.esc ?? '') + String(data ?? '');
+  let i = 0, esc = '';
+  for (; i < text.length; i++) {
+    const ch = text[i];
+    if (osc) { // dentro de uma resposta OSC: só BEL ou ST (ESC \) encerram; tamanho limitado
+      if (ch === '\x07') { osc = false; oscLen = 0; continue; }
+      if (ch === '\x1b') { if (i + 1 >= text.length) { esc = '\x1b'; break; } if (text[i + 1] === '\\') { osc = false; oscLen = 0; i++; continue; } }
+      if (++oscLen > OSC_MAX) { osc = false; oscLen = 0; }
+      continue;
+    }
+    if (ch === '\x1b') {
+      const rest = text.slice(i);
+      if (rest.startsWith('\x1b[200~')) { paste = true; i += 5; continue; }
+      if (rest.startsWith('\x1b[201~')) { paste = false; i += 5; continue; }
+      if (rest.startsWith('\x1b]')) { osc = true; oscLen = 0; i += 1; continue; }
+      const m = /^\x1b(?:\[[0-9;?]*[ -/]*[@-~]|O.|[^[O])/.exec(rest);
+      if (!m) { if (rest.length < ESC_PART_MAX && /^\x1b(?:\[[0-9;?]*[ -/]*|O)?$/.test(rest)) { esc = rest; break; } continue; } // cortado no fim do pedaço: espera o resto
+      i += m[0].length - 1; continue; // CSI, SS3 ou ESC+tecla
+    }
+    if (ch === '\r' || ch === '\n') {
+      if (paste) { buf += ' '; continue; }
+      const ln = buf.replace(/\s+/g, ' ').trim(); if (ln) lines.push(ln.slice(0, USER_LINE_CHARS)); buf = ''; continue;
+    }
+    if (ch === '\x7f' || ch === '\b') { buf = [...buf].slice(0, -1).join(''); continue; }
+    if (ch === '\x15') { buf = ''; continue; } // Ctrl+U apaga a linha
+    if (ch < ' ') continue;
+    if (buf.length < USER_BUF_CHARS) buf += ch;
+  }
+  return { state: { buf, paste, osc, oscLen, esc }, lines };
+}
+const foldText = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const NEGATIONS = new Set(['nao', 'nunca', 'sem', 'not', 'never']); // "no" fica de fora: em português é contração ("manda no Livre 2")
+/**
+ * O texto cita a agulha como palavra inteira (sem acento, sem caixa)? "livre 2" casa em "usa o Livre 2" e não em "livre 20". Agulha com menos de 3 caracteres não conta.
+ * Menção negada não conta: "não", "nunca" ou "sem" até 3 palavras antes ("não use o Livre 2").
+ */
+export function mentions(text, needle) {
+  const t = foldText(text), n = foldText(needle);
+  if (n.length < 3) return false;
+  for (let i = t.indexOf(n); i >= 0; i = t.indexOf(n, i + 1)) {
+    const before = t[i - 1], after = t[i + n.length];
+    if (!((before === undefined || !/[\p{L}\p{N}_]/u.test(before)) && (after === undefined || !/[\p{L}\p{N}_]/u.test(after)))) continue;
+    const prev = t.slice(0, i).split(/[^\p{L}\p{N}_]+/u).filter(Boolean).slice(-3);
+    if (!prev.some((wd) => NEGATIONS.has(wd))) return true;
+  }
+  return false;
+}
+
 export function createTerminalManager({ db, ptyLib = null, provider = getProvider(), loadouts = null, agentStatus = null, resolveCommand = provider.resolve, resolveCommands = {}, trustFolders = null, autoFullAccess = null, allowBypass = () => false, chat = null, track = null, worktrees = null, maxSessions = MAX_SESSIONS, now = store.now, uid = store.uid, killTree = killTreeSync, waitFor = waitGone, usage = null, defaults = null, newSessionId = randomUUID, mcp = null, inspectConfig = inspectProjectConfig, persist = null, isChildAlive = null, transcriptExists = null, pidIsAlive = pidAlive, maxRecords = MAX_RECORDS, sweepMs = SWEEP_MS, setTimer = setInterval, clearTimer = clearInterval, onEnd = null, accounts = null, limitsView = null, statusLine = null, findTemplate = null, paneFilesDir = null, lockDir = restrictDir, hookNode = process.execPath, homeDir = os.homedir() } = {}) {
   // Provedor de cada pane: o padrão do gerenciador ou o registrado no pane/registro (id desconhecido cai no padrão: nunca lança numa leitura).
   const provOf = (id) => (id === undefined || id === null || id === provider.id ? provider : isProvider(id) ? getProvider(id) : provider);
@@ -106,8 +167,8 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
   // tarefas às IAs não verificadas); 'waiting' = recebeu a credencial e ainda não falou com o Maestro; null = sem coordenação (IA de terminal livre) ou o terminal já acabou.
   const maestroLink = (s) => { if (s.status !== 'running' || s.usesMcp !== true) return null; try { return mcp?.connected?.(s.id) === true ? 'connected' : 'waiting'; } catch { return 'waiting'; } };
   const describe = (s) => describeNamed(s, safeUsage(s));
-  const describeNamed = (s, use) => (transcriptNames(s), { id: s.id, role: s.role, joined: s.joined === true, provider: s.provider ?? provider.id, providerLabel: provOf(s.provider).label, roleLabel: ROLES[s.role]?.label ?? s.role, color: ROLES[s.role]?.color ?? null, title: s.title, workspaceId: s.workspaceId, topicId: s.topicId ?? null, cwd: s.cwd, worktreeId: s.worktreeId, branch: branchOf(s.worktreeId), recordId: s.recordId ?? null, accountId: s.accountId ?? null, model: s.model ?? null, effort: s.effort ?? null, fullAccess: s.fullAccess === true,
-    usage: use, status: s.status, pid: s.pid, cols: s.cols, rows: s.rows, startedAt: s.startedAt, endedAt: s.endedAt, exitCode: s.exitCode, lastOutputAt: s.lastOutputAt, bytes: s.bytes, agent: s.status === 'running' ? safeAgent(s) : null, squadId: s.squadKey ?? null,
+  const describeNamed = (s, use) => (transcriptNames(s), { id: s.id, role: s.role, joined: s.joined === true, titleSource: s.titleSource ?? 'auto' /* origem do nome (auto|input|osc|ai|given): o Maestro só aceita o título como prova do pedido do usuário se for dado por ele ou o provisório */, provider: s.provider ?? provider.id, providerLabel: provOf(s.provider).label, roleLabel: ROLES[s.role]?.label ?? s.role, color: ROLES[s.role]?.color ?? null, title: s.title, workspaceId: s.workspaceId, topicId: s.topicId ?? null, cwd: s.cwd, worktreeId: s.worktreeId, branch: branchOf(s.worktreeId), recordId: s.recordId ?? null, accountId: s.accountId ?? null, model: s.model ?? null, effort: s.effort ?? null, fullAccess: s.fullAccess === true,
+    usage: use, status: s.status, pid: s.pid, cols: s.cols, rows: s.rows, startedAt: s.startedAt, endedAt: s.endedAt, exitCode: s.exitCode, lastOutputAt: s.lastOutputAt, bytes: s.bytes, agent: s.status === 'running' ? shownAgent(s) : null, squadId: s.squadKey ?? null,
     skills: [...(s.skills ?? [])], templateId: s.templateId ?? null, slotIndex: s.slotIndex ?? null, maestro: maestroLink(s), view: viewOf(s.view), chat: chatOf(s), permission: s.permission ?? 'default' }); // skills EFETIVAS do pane (o que o plugin dele recebeu; [] no Codex) e o time/vaga de onde ele veio
   /**
    * Time e vaga de um pane (POST /api/terminals com templateId + slotIndex). Tudo conferido aqui, contra o estado do SERVIDOR (times salvos ou prontos): o cliente só aponta.
@@ -159,6 +220,8 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
       return at ? { state: 'waiting', at, event: 'PermissionRequest' } : cur;
     } catch { return null; }
   };
+  /** O que a TELA mostra: o "concluído" sinaliza o fim da tarefa por um tempo e depois o terminal fica ocioso (senão o verde ficava para sempre até o agente voltar a trabalhar). O Maestro usa o estado cru (peek). */
+  const shownAgent = (s) => { const a = safeAgent(s), t = a?.state === 'completed' ? Date.parse(a.at) : NaN; return Number.isFinite(t) && Date.now() - t > DONE_SHOW_MS ? { ...a, state: 'idle' } : a; };
   const flowPane = (s) => !!(s.worktreeId && (db.worktrees ?? []).find((w) => w && w.id === s.worktreeId)?.flow);
   // capacidade explícita: provedor sem a chave não tem chat; terminal de missão e planejador ficam sempre no modo terminal
   const chatOf = (s) => (provOf(s.provider).capabilities?.chat === true && !READ_ONLY_ROLES.includes(s.role) && !flowPane(s) ? 'full' : 'none');
@@ -264,7 +327,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
   const readOutput = (id, chars) => { const s = get(id); return s ? s.chunks.join('').slice(-Math.max(1, Math.min(chars | 0 || 4000, BUFFER_BYTES))) : ''; };
   const get = (id) => (ID_RE.test(String(id)) ? sessions.get(id) ?? null : null);
   /** Estado leve de um terminal (sem ler o transcript de uso): para quem só precisa saber se está ativo. */
-  const peek = (id) => { const s = get(id); return s ? { id: s.id, role: s.role, provider: s.provider ?? provider.id, model: s.model ?? null, effort: s.effort ?? null, title: s.title, status: s.status, lastOutputAt: s.lastOutputAt, agent: s.status === 'running' ? safeAgent(s) : null, skills: [...(s.skills ?? [])] } : null; }; // `agent`: estado real (hooks ou OSC), que o Maestro usa para entregar com segurança; `skills`: as que o pane tem de fato (o hint do send_task só cita essas)
+  const peek = (id) => { const s = get(id); return s ? { id: s.id, role: s.role, provider: s.provider ?? provider.id, model: s.model ?? null, effort: s.effort ?? null, permission: s.permission ?? 'default', fullAccess: s.fullAccess === true /* teto de permissão do Maestro (permissionOk) lê daqui */, title: s.title, status: s.status, lastOutputAt: s.lastOutputAt, agent: s.status === 'running' ? safeAgent(s) : null, skills: [...(s.skills ?? [])] } : null; }; // `agent`: estado real (hooks ou OSC), que o Maestro usa para entregar com segurança; `skills`: as que o pane tem de fato (o hint do send_task só cita essas)
   // ---- nome do terminal (terminal-titles.js): provisório único até o assunto aparecer; o assunto vem da 1ª mensagem, do título da CLI ou do ai-title, nunca de uma chamada de IA ----
   const ROLE_LABELS = Object.values(ROLES).map((r) => r.label);
   const pendingTitles = new Set(); // nomes provisórios de terminais ainda em preparo
@@ -922,6 +985,26 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     noteInput(s, data);
     return { ok: true, status: 200 };
   }
+  /** Entrada do USUÁRIO (só a rota POST /api/terminals/:id/input chama isto): digita como write() e guarda, em memória, as linhas que ele fechou com Enter. */
+  function userInput(id, data) {
+    const r = write(id, data);
+    if (!r.ok) return r;
+    const s = get(id);
+    try {
+      const fed = feedUserKeys(data, s.userKeys); s.userKeys = fed.state;
+      if (fed.lines.length) { const at = Date.now(); s.userLines = [...(s.userLines ?? []).filter((x) => at - x.at < USER_LINES_TTL_MS), ...fed.lines.map((text) => ({ text, at }))].slice(-USER_LINES_MAX); }
+    } catch { s.userKeys = null; } // registro é um extra: nunca derruba a digitação
+    return r;
+  }
+  /**
+   * O usuário digitou NESTE terminal, nos últimos `withinMs` (no máximo USER_LINES_TTL_MS), uma linha que cita alguma das `needles` (título ou id de outro terminal)?
+   * Só vê o que veio pela rota do usuário; devolve só verdadeiro/falso (o texto digitado não sai daqui).
+   */
+  function userSaid(id, needles, withinMs = USER_LINES_TTL_MS) {
+    const s = get(id); if (!s || s.status !== 'running' || !Array.isArray(needles)) return false;
+    const win = Math.min(Math.max(0, Number(withinMs) || 0), USER_LINES_TTL_MS), at = Date.now();
+    return (s.userLines ?? []).some((x) => at - x.at <= win && needles.some((n) => typeof n === 'string' && mentions(x.text, n)));
+  }
   /** Fallback do assunto (qualquer IA): a 1ª linha enviada que pareça um pedido. Para de olhar depois de achar um assunto ou de 8 envios. */
   function noteInput(s, data) {
     if (s.titleSource !== 'auto' || (s.inputSent ?? 0) >= 8) { s.input = null; return; }
@@ -1037,7 +1120,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     for (const id of [ws?.provider, readUi(db).provider]) if (typeof id === 'string' && isProvider(id)) { try { if (cmdOf(provOf(id))) return id; } catch { /* tenta a próxima */ } }
     return provider.id;
   }
-  return { previewAccounts, setTeamRole, defaultProvider, bypassAvailable: () => allowBypass() === true, create, resume, switchModel, switchAccount, recordInfo, chatPane, announceChat, setView, noteHook, adoptSession, history, write, resize, readOutput, peek, close, subscribe, subscribeAll, killAllSync, get: (id) => { const s = get(id); return s ? describe(s) : null; }, list: () => [...sessions.values()].map(describe), count: () => live().length, usesAccount: (accountId) => typeof accountId === 'string' && (live().some((x) => x.accountId === accountId) || [...lingering.values()].some((l) => l.accountId === accountId)), roles: () => roleIds().map((k) => ({ id: k, label: ROLES[k].label, color: ROLES[k].color, edits: ROLES[k].edits === true, team: TEAM_ROLES.includes(k) })), providers: () => providerIdsList().map((id) => { const p = provOf(id); let ok = false; try { ok = !!cmdOf(p); } catch { ok = false; } return { id: p.id, label: p.label, available: ok, capabilities: { resume: can(p, 'resume'), plugins: can(p, 'plugins'), mcp: can(p, 'mcp'), readOnly: can(p, 'readOnly'), ...(p.capabilities?.chat === true ? { chat: true } : {}), ...(p.capabilities?.modelOnResume === true ? { modelOnResume: true } : {}), ...Object.fromEntries(['mcpVerified', 'planner', 'state', 'rolePrompt'].filter((k) => p.capabilities?.[k] === false).map((k) => [k, false])) }, ...(typeof p.install === 'string' ? { install: p.install } : {}), ...(typeof p.permissionsNote === 'string' ? { note: p.permissionsNote } : {}) }; }) };
+  return { previewAccounts, setTeamRole, userInput, userSaid, defaultProvider, bypassAvailable: () => allowBypass() === true, create, resume, switchModel, switchAccount, recordInfo, chatPane, announceChat, setView, noteHook, adoptSession, history, write, resize, readOutput, peek, close, subscribe, subscribeAll, killAllSync, get: (id) => { const s = get(id); return s ? describe(s) : null; }, list: () => [...sessions.values()].map(describe), count: () => live().length, usesAccount: (accountId) => typeof accountId === 'string' && (live().some((x) => x.accountId === accountId) || [...lingering.values()].some((l) => l.accountId === accountId)), roles: () => roleIds().map((k) => ({ id: k, label: ROLES[k].label, color: ROLES[k].color, edits: ROLES[k].edits === true, team: TEAM_ROLES.includes(k) })), providers: () => providerIdsList().map((id) => { const p = provOf(id); let ok = false; try { ok = !!cmdOf(p); } catch { ok = false; } return { id: p.id, label: p.label, available: ok, capabilities: { resume: can(p, 'resume'), plugins: can(p, 'plugins'), mcp: can(p, 'mcp'), readOnly: can(p, 'readOnly'), ...(p.capabilities?.chat === true ? { chat: true } : {}), ...(p.capabilities?.modelOnResume === true ? { modelOnResume: true } : {}), ...Object.fromEntries(['mcpVerified', 'planner', 'state', 'rolePrompt'].filter((k) => p.capabilities?.[k] === false).map((k) => [k, false])) }, ...(typeof p.install === 'string' ? { install: p.install } : {}), ...(typeof p.permissionsNote === 'string' ? { note: p.permissionsNote } : {}) }; }) };
 }
 
 /** Retomada/reabertura RECUSADA fica no registro de atividade. Quem restaura sozinho ao abrir só mostra um aviso passageiro: sem isto uma sessão que não voltou ficava sem explicação, para qualquer IA. */
@@ -1078,7 +1161,7 @@ export function setupTerminals(app, { manager }) {
     logRefusedResume(manager, b, done); out(res, done, (r) => ({ session: r.session })); }));
   app.post('/api/terminals/:id/switch-account', asyncRoute(async (req, res) => { const b = body(req); out(res, await manager.switchAccount(req.params.id, { accountId: b.accountId, acknowledgeProjectConfig: b.acknowledgeProjectConfig === true }), (r) => ({ session: r.session })); })); // troca a conta da conversa mantendo a sessão (limite estourado)
   app.post('/api/terminals/:id/team',(req, res) => out(res, manager.setTeamRole(req.params.id, body(req).role ?? null, { announce: true }), (r) => ({ session: r.session })));
-  app.post('/api/terminals/:id/input', (req, res) => out(res, manager.write(req.params.id, body(req).data)));
+  app.post('/api/terminals/:id/input', (req, res) => out(res, (manager.userInput ?? manager.write)(req.params.id, body(req).data))); // só esta rota registra o que o USUÁRIO digitou (prova do pedido para o Maestro)
   app.post('/api/terminals/:id/resize', (req, res) => out(res, manager.resize(req.params.id, body(req).cols, body(req).rows), (r) => ({ session: r.session })));
   app.post('/api/terminals/:id/close', (req, res) => out(res, manager.close(req.params.id), (r) => ({ closed: r.closed, wasRunning: r.wasRunning, worktreeId: r.worktreeId, stillAlive: r.stillAlive === true })));
 }

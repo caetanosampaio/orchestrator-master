@@ -51,6 +51,8 @@ test('preset: a vaga do Construtor abre com as skills do papel + as da vaga, a i
   assert.doesNotMatch(prompt, /[&|<>^%"`]/);
   const rec = w.db.terminalSessions[0]; assert.equal(rec.templateId, 'preset:web'); assert.equal(rec.slotIndex, 1);
   assert.deepEqual(w.mgr.get(r.session.id).skills, want); assert.deepEqual(w.mgr.peek(r.session.id).skills, want);
+  // o teto de permissão do Maestro (permissionOk) lê o peek: sem estes campos um terminal com bypass pareceria 'padrão'
+  const pk = w.mgr.peek(r.session.id); assert.equal(pk.permission, w.mgr.get(r.session.id).permission); assert.equal(pk.fullAccess, w.mgr.get(r.session.id).fullAccess === true);
 });
 
 test('sem time: tudo como antes (skills só do papel, prompt do papel, templateId e slotIndex nulos, registro sem os campos)', async () => {

@@ -107,7 +107,7 @@ export function createOpenings({ paneOf, workspaceOf, isCoordinator, isAutonomou
       else if (slot) choice.teamNote = `a vaga do time ${team.name} é de ${provs.find((v) => v.id === slot.provider)?.label ?? slot.provider}: este vai sem as skills e a instrução do time`;
       const permNote = typeof port.permissionNote === 'function' ? port.permissionNote(p.id, from) : null; if (permNote) choice.permNote = `${p.label} ${permNote}`;
       const task = cleanLine(x.task, maxTask + 1); if (!task) return { error: `${at}: a tarefa está vazia.` }; if (task.length > maxTask) return { error: `${at}: a tarefa passa de ${maxTask} caracteres.` };
-      out.push({ provider: p.id, providerLabel: p.label, role, ...choice, title: x.title === undefined ? '' : cleanLine(x.title, MAX_TITLE), task });
+      out.push({ provider: p.id, providerLabel: p.label, ...(asked ? { providerAsked: true } : {}), role, ...choice, title: x.title === undefined ? '' : cleanLine(x.title, MAX_TITLE), task });
     }
     const room = port.room() + (typeof port.idle === 'function' ? (port.idle({ workspaceId, from }) ?? []).length : 0); if (out.length > room) return { error: room > 0 ? `Só há ${room} ${room === 1 ? 'vaga' : 'vagas'} para terminais agora.` : 'Não há vagas para terminais agora.' };
     return { agents: out };
@@ -134,7 +134,7 @@ export function createOpenings({ paneOf, workspaceOf, isCoordinator, isAutonomou
   const reserved = new Set(); // panes já escolhidos (para receber tarefa ou fechar) por um pedido em andamento: outro pedido não os escolhe ao mesmo tempo
   function plan(o, { allowClose = true } = {}) {
     const idle = typeof port?.idle === 'function' ? (port.idle({ workspaceId: o.workspaceId, from: o.from }) ?? []).filter((x) => !reserved.has(x.id)) : [], taken = new Set(), pick = o.agents.map(() => null);
-    o.agents.forEach((a, i) => { if (a.templateId) return; const cand = idle.filter((x) => !taken.has(x.id) && x.role === a.role), hit = cand.find((x) => x.provider === a.provider) ?? cand[0]; if (hit) { taken.add(hit.id); pick[i] = hit; } });
+    o.agents.forEach((a, i) => { if (a.templateId) return; const cand = idle.filter((x) => !taken.has(x.id) && x.role === a.role), hit = cand.find((x) => x.provider === a.provider) ?? (a.providerAsked ? undefined : cand[0]); /* IA PEDIDA de propósito (ex.: Copilot na revisão de código): só um parado dessa IA serve; senão abre outro */ if (hit) { taken.add(hit.id); pick[i] = hit; } });
     const toOpen = o.agents.map((_, i) => i).filter((i) => !pick[i]), short = Math.max(0, toOpen.length - (port?.room?.() ?? 0));
     const pool = allowClose && typeof port?.close === 'function' ? idle.filter((x) => !taken.has(x.id) && mine.has(x.id)) : [];
     return { pick, toOpen, short, pool, closes: pool.slice(0, short) };
