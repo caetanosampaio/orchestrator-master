@@ -246,3 +246,35 @@ export function usageRows(usage) {
   return list.map((r) => ({ provider: str(r.provider), model: str(r.model), effort: str(r.effort), input: r.inputTokens || 0, output: r.outputTokens || 0, total: (r.inputTokens || 0) + (r.outputTokens || 0), runs: r.runs || 0 })).sort((a, b) => b.total - a.total);
 }
 export const usageEmpty = (usage) => !usage || ((usage.inputTokens || 0) + (usage.outputTokens || 0) === 0 && !(usage.runs > 0));
+
+/* ---------------- Fase 1b, parte C: movimento e UX ---------------- */
+/** FLIP: quanto cada item da lista andou na vertical entre duas medidas ({ id: top }). Só os que mudaram (> 0,5 px) e existem nas duas. */
+export function flipDeltas(prev, next) {
+  const out = [];
+  for (const [id, top] of Object.entries(next ?? {})) {
+    if (!prev || !Object.hasOwn(prev, id)) continue;
+    const dy = Math.round((prev[id] - top) * 10) / 10;
+    if (Math.abs(dy) > 0.5) out.push({ id, dy });
+  }
+  return out;
+}
+/** Ids que entraram na lista (para a animação de entrada); a primeira carga (prev vazio) não anima. */
+export const enteredIds = (prevIds, nextIds) => (prevIds && prevIds.length ? nextIds.filter((id) => !prevIds.includes(id)) : []);
+/** Trocar de bot (ou criar um novo) com alteração não salva pergunta antes: 'go' = pode ir, 'ask' = mostrar a pergunta. */
+export const navigationGuard = (dirty, currentId, nextId) => (dirty && currentId !== nextId ? 'ask' : 'go');
+/** Posição (coluna, linha) da opção `index` numa grade de `cols` colunas: o anel de seleção desliza até lá. */
+export const ringCell = (index, cols) => { const i = Math.max(0, Number(index) || 0), c = Math.max(1, Number(cols) || 1); return { col: i % c, row: Math.floor(i / c) }; };
+/** Resumos do cabeçalho das seções do painel. */
+export const foldersSummary = (folders) => { const n = Array.isArray(folders) ? folders.length : 0; return n ? `${n} ${n === 1 ? 'pasta' : 'pastas'}` : 'Só a do agente'; };
+export function routinesSummary(routines, now = Date.now()) {
+  const l = Array.isArray(routines) ? routines : [], n = l.length; if (!n) return null;
+  const on = sortRoutines(l).filter((r) => r.enabled === true && Number.isFinite(Date.parse(r.nextRunAt)));
+  const head = `${n} ${n === 1 ? 'rotina' : 'rotinas'}`;
+  if (!on.length) return `${head}, ${n === 1 ? 'desligada' : 'todas desligadas'}`;
+  const next = nextRunLabel(on[0], now);
+  return `${head}, a próxima ${next.charAt(0).toLowerCase()}${next.slice(1)}`;
+}
+/** Texto do botão Salvar: 'Salvando…', 'Salvo ✓' (logo depois de salvar) ou 'Salvar'. */
+export const saveLabel = ({ busy = false, justSaved = false } = {}) => (busy ? 'Salvando…' : justSaved ? 'Salvo ✓' : 'Salvar');
+/** A barra Salvar/Descartar aparece com mudança (ou por um instante, mostrando "Salvo ✓"). */
+export const showSaveBar = ({ dirty = false, busy = false, justSaved = false } = {}) => dirty || busy || justSaved;

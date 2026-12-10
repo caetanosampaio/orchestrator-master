@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { folderRows, availableWorkspaces, canAddFolder, foldersBody, MAX_FOLDERS } from '../../bots-view.js';
+import { folderRows, availableWorkspaces, canAddFolder, foldersBody, foldersSummary, MAX_FOLDERS } from '../../bots-view.js';
 import { shortPath } from '../../forge-shell.js';
 import { Icon } from '../ui.jsx';
 import Section from './Section.jsx';
@@ -11,7 +11,7 @@ export default function FoldersSection({ bot, workspaces, onPatch }) {
   const save = async (next) => { setBusy(true); setErr(''); try { await onPatch(foldersBody(next)); setAdding(false); } catch (e) { setErr(e?.message || 'Não foi possível salvar as pastas.'); } finally { setBusy(false); } };
   const can = canAddFolder(folders);
   return (
-    <Section id="bt-fold" title="Pastas" summary={folders.length ? `${folders.length} de ${MAX_FOLDERS}` : 'Só a do agente'}
+    <Section id="bt-fold" title="Pastas" summary={foldersSummary(folders)}
       action={<button type="button" className="fx-ibtn" onClick={() => setAdding((a) => !a)} disabled={busy || !can || free.length === 0} aria-expanded={adding} aria-label="Adicionar pasta" title={!can ? `No máximo ${MAX_FOLDERS} pastas` : free.length === 0 ? 'Todos os workspaces já estão vinculados' : 'Adicionar pasta'}><Icon name="plus" size={18} /></button>}>
       {rows.length === 0 && <p className="bt-note-s">Sem pastas liberadas, o agente usa só a própria pasta, que o FORGE cria para ele. Adicione um workspace para ele ler e alterar arquivos de um projeto.</p>}
       {rows.length > 0 && (

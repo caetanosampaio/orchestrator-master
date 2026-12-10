@@ -1,6 +1,6 @@
 import React, { useId, useLayoutEffect, useRef } from 'react';
 import { CAST, castFor, shades } from '../../cast.mjs';
-import { BOT_COLORS, growHeight } from '../../bots-view.js';
+import { BOT_COLORS, growHeight, ringCell } from '../../bots-view.js';
 import { Icon } from '../ui.jsx';
 import ModelSwitch from '../chat/ModelSwitch.jsx';
 
@@ -20,29 +20,31 @@ export function BIcon({ name, size = 15 }) {
  * Boneco do elenco (cast.mjs) na cor ESCOLHIDA para o bot (a do elenco é só o padrão): mesma forma, degradê e olhos do Boneco.jsx, parado e sem animação
  * (a lista tem vários e o movimento ficaria ruidoso). Decorativo.
  */
-export function BotBoneco({ cast, color, size = 40 }) {
+export function BotBoneco({ cast, color, size = 40, live = false, hop = false }) {
   const c = { ...castFor(cast), ...(color ? { color } : {}) }, s = shades(c), uid = useId().replace(/[^a-zA-Z0-9_-]/g, ''), g = `bt${uid}`, hl = `bth${uid}`, clip = `btc${uid}`;
   return (
-    <svg className="bt-boneco" width={size} height={size} viewBox="0 0 100 100" focusable="false" aria-hidden="true">
+    <svg className={`bt-boneco${live ? ' live' : ''}${hop ? ' hop' : ''}`} width={size} height={size} viewBox="0 0 100 100" focusable="false" aria-hidden="true">
       <defs>
-        <linearGradient id={g} x1="0.15" y1="0" x2="0.5" y2="1"><stop offset="0" stopColor={s.light} /><stop offset=".55" stopColor={s.base} /><stop offset="1" stopColor={s.dark} /></linearGradient>
+        <linearGradient id={g} x1="0.15" y1="0" x2="0.5" y2="1"><stop offset="0" style={{ stopColor: s.light }} /><stop offset=".55" style={{ stopColor: s.base }} /><stop offset="1" style={{ stopColor: s.dark }} /></linearGradient>
         <radialGradient id={hl} cx=".34" cy=".3" r=".34"><stop offset="0" stopColor="#fff" stopOpacity=".5" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
         <clipPath id={clip}><path d={c.d} /></clipPath>
       </defs>
       <g transform={`rotate(${c.tilt} 50 90)`}>
         <path d={c.d} fill={`url(#${g})`} />
-        <g clipPath={`url(#${clip})`}><path d={c.d} fill="none" stroke={s.dark} strokeWidth="9" opacity=".35" transform="translate(-2 -3)" /><rect width="100" height="100" fill={`url(#${hl})`} /></g>
-        {c.eyes.map(([x, y], i) => <rect key={i} x={x - 3.75} y={y - 8.5} width="7.5" height="17" rx="3.75" fill={s.eye} />)}
+        <g clipPath={`url(#${clip})`}><path d={c.d} fill="none" stroke={s.dark} strokeWidth="9" opacity=".35" transform="translate(-2 -3)" style={{ stroke: s.dark }} /><rect width="100" height="100" fill={`url(#${hl})`} /></g>
+        <g className="bt-eyes">{c.eyes.map(([x, y], i) => <rect key={i} x={x - 3.75} y={y - 8.5} width="7.5" height="17" rx="3.75" style={{ fill: s.eye }} />)}</g>
       </g>
     </svg>
   );
 }
 
 /** Escolha do boneco (fila do elenco) e da cor (grade): botões de rádio, o escolhido marcado. */
-export function AvatarPicker({ cast, color, onCast, onColor, size = 30 }) {
+export function AvatarPicker({ cast, color, onCast, onColor, size = 30, cols = 9 }) {
+  const cell = ringCell(Math.max(0, BOT_COLORS.indexOf(color)), cols);
   return (
     <div className="bt-pick">
-      <div className="bt-colors" role="radiogroup" aria-label="Cor">
+      <div className="bt-colors" role="radiogroup" aria-label="Cor" style={{ '--cols': cols }}>
+        <i className="bt-ring" aria-hidden="true" style={{ '--cx': cell.col, '--cy': cell.row }} />
         {BOT_COLORS.map((c) => <button key={c} type="button" role="radio" aria-checked={c === color} aria-label={`Cor ${c}`} className={`bt-color${c === color ? ' on' : ''}`} style={{ '--c': c }} onClick={() => onColor(c)} />)}
       </div>
       <div className="bt-casts" role="radiogroup" aria-label="Boneco">

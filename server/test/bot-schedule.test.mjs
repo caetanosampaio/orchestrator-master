@@ -72,7 +72,7 @@ test('cron inválido: valores fora da faixa, faixas invertidas, passo zero, camp
   assert.deepEqual(S.validateSchedule({ kind: 'cron', expr: '  0   9 * *  1-5 ' }).value, { kind: 'cron', expr: '0 9 * * 1-5' });
 });
 
-test('horário de verão: horário inexistente anda para o válido (daily/monthly) e é pulado no cron; intervalo é em horas reais', () => {
+test('horário de verão: horário inexistente anda para o válido (daily) e é pulado no cron; intervalo é em horas reais; horário repetido dispara uma vez', () => {
   // 2026-03-08: 02:00 vira 03:00 em Nova York
   assert.equal(next({ kind: 'daily', time: '02:30' }, at(2026, 3, 8, 0)), '2026-03-08 03:30');
   assert.equal(next({ kind: 'daily', time: '02:30' }, at(2026, 3, 8, 4)), '2026-03-09 02:30');
@@ -101,4 +101,27 @@ test('validateSchedule: formatos estritos de cada tipo', () => {
   for (const s of bad) assert.ok(S.validateSchedule(s).error, JSON.stringify(s));
   assert.equal(S.readSchedule({ kind: 'nada' }), null);
   assert.equal(S.nextRun(null, Date.now()), null);
+});
+
+test('cron: campo que começa com * (inclusive */2) conta como livre na regra dia do mês OU dia da semana', () => {
+  // dia do mês */2 (livre) e dia da semana segunda: só segundas; antes, */2 virava OU e disparava também nos dias ímpares
+  assert.equal(cron('0 9 */2 * 1', at(2026, 6, 1, 0)), '2026-06-01 09:00'); // segunda, 1º de junho
+  assert.equal(cron('0 9 */2 * 1', at(2026, 6, 1, 10)), '2026-06-08 09:00', 'depois de segunda, só a próxima segunda (não os dias 3, 5, 7...)');
+  // os dois restritos de verdade: vale qualquer um (cron clássico)
+  assert.equal(cron('0 9 15 * 1', at(2026, 6, 1, 10)), '2026-06-08 09:00');
+});
+
+test('cron raro: 29 de fevereiro a partir de 2097 é válido (o próximo é 2104) e leituras repetidas não refazem a conta', () => {
+  assert.equal(cron('0 0 29 2 *', at(2097, 3, 1)), '2104-02-29 00:00');
+  assert.ok(S.validateSchedule({ kind: 'cron', expr: '0 0 29 2 *' }).value);
+  assert.match(S.validateSchedule({ kind: 'cron', expr: '0 0 31 4 *' }).error, /nunca dispara/);
+  const t0 = process.hrtime.bigint(); for (let i = 0; i < 2000; i++) S.nextRun({ kind: 'cron', expr: '0 0 29 2 *' }, at(2026, 3, 1, 0, i % 7));
+  assert.ok(Number(process.hrtime.bigint() - t0) / 1e6 < 800, 'o cache por minuto evita refazer a conta a cada leitura');
+});
+
+test('leitura do banco só confere o formato: não paga a conta de nunca dispara; gravar continua exigindo uma expressão que dispara', () => {
+  const read = S.readSchedule({ kind: 'cron', expr: '0 0 31 2 *' });
+  assert.deepEqual(read, { kind: 'cron', expr: '0 0 31 2 *' });
+  assert.equal(S.nextRun(read, at(2026, 1, 1)), null);
+  assert.match(S.validateSchedule({ kind: 'cron', expr: '0 0 31 2 *' }).error, /nunca dispara/);
 });

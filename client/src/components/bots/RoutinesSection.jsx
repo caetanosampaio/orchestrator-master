@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { api } from '../../api.js';
-import { describeSchedule, nextRunLabel, sortRoutines, MAX_ROUTINES } from '../../bots-view.js';
+import { describeSchedule, nextRunLabel, sortRoutines, routinesSummary, MAX_ROUTINES } from '../../bots-view.js';
 import Dialog from '../Dialog.jsx';
 import { Icon } from '../ui.jsx';
 import Section from './Section.jsx';
@@ -13,7 +13,7 @@ export default function RoutinesSection({ bot, onReload }) {
   const run = async (fn) => { setBusy(true); setErr(''); try { await fn(); await onReload(); return true; } catch (e) { setErr(e?.message || 'Não foi possível concluir.'); return false; } finally { setBusy(false); } };
   const full = routines.length >= MAX_ROUTINES;
   return (
-    <Section id="bt-rout" title="Rotinas" summary={routines.length ? `${routines.length} configurada${routines.length === 1 ? '' : 's'}` : null}
+    <Section id="bt-rout" title="Rotinas" summary={routinesSummary(routines)}
       action={<button type="button" className="fx-ibtn" onClick={() => setDlg({})} disabled={busy || full} aria-label="Nova rotina" title={full ? `No máximo ${MAX_ROUTINES} rotinas` : 'Nova rotina'}><Icon name="plus" size={18} /></button>}>
       {routines.length === 0 && <p className="bt-note-s">Nenhuma rotina. Uma rotina pede ao agente uma tarefa em um horário fixo.</p>}
       {routines.length > 0 && (

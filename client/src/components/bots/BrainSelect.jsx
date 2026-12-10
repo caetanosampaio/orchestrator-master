@@ -27,7 +27,7 @@ export default function BrainSelect({ draft, providers, options, onProvider, onP
   useLayoutEffect(() => { // fixo na tela, abaixo do botão (ou acima se faltar espaço), sempre dentro da janela
     if (!open) return;
     const r = btn.current.getBoundingClientRect(), w = Math.min(500, window.innerWidth - 16), below = window.innerHeight - r.bottom - 12, above = r.top - 12, up = below < 320 && above > below;
-    setPos({ left: Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)), width: w, ...(up ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 }), maxHeight: Math.max(220, Math.min(up ? above : below, 460)) });
+    setPos({ left: Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)), width: w, ...(up ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 }), maxHeight: Math.max(220, Math.min(up ? above : below, 460)), transformOrigin: up ? 'bottom right' : 'top right' });
   }, [open]);
   useEffect(() => {
     if (!open) return undefined;

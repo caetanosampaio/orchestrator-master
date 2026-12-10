@@ -229,3 +229,28 @@ test('usageRows ordena por gasto; usageEmpty reconhece o zerado', () => {
   assert.deepEqual(V.usageRows(u).map((r) => [r.provider, r.total]), [['codex', 13], ['claude', 2]]); assert.deepEqual(V.usageRows(null), []);
   assert.equal(V.usageEmpty({ inputTokens: 0, outputTokens: 0, runs: 0 }), true); assert.equal(V.usageEmpty(null), true); assert.equal(V.usageEmpty(u), false); assert.equal(V.usageEmpty({ inputTokens: 0, outputTokens: 0, runs: 1 }), false);
 });
+
+// ---- Fase 1b, parte C ----
+test('flipDeltas: só quem existe nas duas medidas e andou mais de meio pixel', () => {
+  assert.deepEqual(V.flipDeltas({ a: 100, b: 150, c: 200 }, { a: 150, b: 100, c: 200, d: 10 }), [{ id: 'a', dy: -50 }, { id: 'b', dy: 50 }]);
+  assert.deepEqual(V.flipDeltas({ a: 10 }, { a: 10.3 }), []); assert.deepEqual(V.flipDeltas(null, { a: 1 }), []); assert.deepEqual(V.flipDeltas({ a: 1 }, null), []);
+});
+test('enteredIds: novos ids; a primeira carga não anima', () => {
+  assert.deepEqual(V.enteredIds(['a'], ['a', 'b']), ['b']); assert.deepEqual(V.enteredIds([], ['a']), []); assert.deepEqual(V.enteredIds(null, ['a']), []); assert.deepEqual(V.enteredIds(['a', 'b'], ['a']), []);
+});
+test('navigationGuard: pergunta só com alteração não salva e destino diferente', () => {
+  assert.equal(V.navigationGuard(true, 'a', 'b'), 'ask'); assert.equal(V.navigationGuard(true, 'a', 'a'), 'go'); assert.equal(V.navigationGuard(false, 'a', 'b'), 'go'); assert.equal(V.navigationGuard(true, 'a', null), 'ask');
+});
+test('ringCell: coluna e linha na grade', () => {
+  assert.deepEqual(V.ringCell(0, 9), { col: 0, row: 0 }); assert.deepEqual(V.ringCell(10, 9), { col: 1, row: 1 }); assert.deepEqual(V.ringCell(17, 6), { col: 5, row: 2 }); assert.deepEqual(V.ringCell(-3, 0), { col: 0, row: 0 });
+});
+test('resumos das seções e rótulos do botão Salvar', () => {
+  const now = Date.parse('2026-12-10T15:00:00');
+  assert.equal(V.foldersSummary([]), 'Só a do agente'); assert.equal(V.foldersSummary([{}]), '1 pasta'); assert.equal(V.foldersSummary([{}, {}]), '2 pastas');
+  assert.equal(V.routinesSummary([], now), null);
+  assert.equal(V.routinesSummary([{ enabled: true, nextRunAt: '2026-12-10T18:05:00', title: 'a' }, { enabled: true, nextRunAt: '2026-12-11T09:00:00', title: 'b' }, { enabled: false, nextRunAt: null, title: 'c' }], now), '3 rotinas, a próxima hoje às 18:05');
+  assert.equal(V.routinesSummary([{ enabled: false, nextRunAt: null, title: 'c' }], now), '1 rotina, desligada');
+  assert.equal(V.routinesSummary([{ enabled: false, title: 'a' }, { enabled: false, title: 'b' }], now), '2 rotinas, todas desligadas');
+  assert.deepEqual([V.saveLabel({ busy: true }), V.saveLabel({ justSaved: true }), V.saveLabel()], ['Salvando…', 'Salvo ✓', 'Salvar']);
+  assert.deepEqual([V.showSaveBar({}), V.showSaveBar({ dirty: true }), V.showSaveBar({ justSaved: true }), V.showSaveBar({ busy: true })], [false, true, true, true]);
+});

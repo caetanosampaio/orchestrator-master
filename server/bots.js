@@ -178,7 +178,7 @@ export function readBot(r, { nowMs = Date.now(), workspaceExists = null } = {}) 
     folders: (Array.isArray(r.folders) ? r.folders : [])
       .filter((f) => isObj(f) && typeof f.workspaceId === 'string' && !seen.has(f.workspaceId) && seen.add(f.workspaceId) && (!workspaceExists || workspaceExists(f.workspaceId)))
       .slice(0, MAX_FOLDERS).map((f) => ({ workspaceId: f.workspaceId })),
-    routines: (Array.isArray(r.routines) ? r.routines : []).map((x) => readRoutine(x, nowMs)).filter((x) => x && !routineIds.has(x.id) && routineIds.add(x.id)).slice(0, MAX_ROUTINES),
+    routines: (Array.isArray(r.routines) ? r.routines : []).slice(0, MAX_ROUTINES * 2).map((x) => readRoutine(x, nowMs)).filter((x) => x && !routineIds.has(x.id) && routineIds.add(x.id)).slice(0, MAX_ROUTINES),
     pinned: r.pinned === true, hidden: r.hidden === true, muted: r.muted === true, unread: r.unread === true,
     lastMessage: null, createdAt: created, updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : created,
     usage: readUsage(r.usage),

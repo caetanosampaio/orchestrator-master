@@ -20,7 +20,7 @@ export default function BotCreate({ providers, options, defaultProvider, onCreat
   return (
     <div className="bt-create">
       <form className="bt-create-form" onSubmit={submit} noValidate aria-label="Novo agente">
-        <BotBoneco cast={d.cast} color={d.color} size={84} />
+        <BotBoneco cast={d.cast} color={d.color} size={84} live />
         <AvatarPicker cast={d.cast} color={d.color} onCast={(cast) => set({ cast })} onColor={(color) => set({ color })} />
         <label className="bt-field"><span>Nome <em aria-hidden="true">*</em></span>
           <input type="text" value={d.name} maxLength={LIMITS.name + 20} onChange={(e) => set({ name: e.target.value })} placeholder="Novo agente" aria-invalid={!!bad('name')} aria-describedby={bad('name') ? 'bt-e-name' : undefined} data-autofocus autoFocus />

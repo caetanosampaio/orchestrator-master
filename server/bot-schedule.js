@@ -6,7 +6,7 @@ const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 export const KINDS = Object.freeze(['interval', 'daily', 'weekly', 'monthly', 'cron']);
 const HOUR_MS = 3600_000;
-const CRON_HORIZON_DAYS = 366 * 5; // cron sem disparo em 5 anos (ex.: 30 de fevereiro) é recusado
+const CRON_HORIZON_DAYS = 366 * 9; // cron sem disparo em 9 anos (ex.: 30 de fevereiro) é recusado; 9 cobre o maior intervalo entre dois 29 de fevereiro (8 anos, na virada de século)
 
 // ---------- cron de 5 campos ----------
 const FIELDS = [['minuto', 0, 59], ['hora', 0, 23], ['dia do mês', 1, 31], ['mês', 1, 12], ['dia da semana', 0, 7]];
@@ -39,15 +39,15 @@ export function parseCron(expr) {
   for (let i = 0; i < 5; i++) { const r = parseField(parts[i], FIELDS[i]); if (r.error) return r; sets.push(r.set); }
   if (sets[4].has(7)) { sets[4].delete(7); sets[4].add(0); }
   const [minutes, hours, dom, months, dow] = sets;
-  // como no cron clássico: com dia do mês E dia da semana restritos, vale qualquer um dos dois
-  return { cron: { minutes: [...minutes].sort((a, b) => a - b), hours: [...hours].sort((a, b) => a - b), dom, months, dow, domAny: parts[2] === '*', dowAny: parts[4] === '*' } };
+  // como no cron clássico: com dia do mês E dia da semana restritos, vale qualquer um dos dois; campo que COMEÇA com * (inclusive */2) conta como livre
+  return { cron: { minutes: [...minutes].sort((a, b) => a - b), hours: [...hours].sort((a, b) => a - b), dom, months, dow, domAny: parts[2].startsWith('*'), dowAny: parts[4].startsWith('*') } };
 }
 
 function cronNext(c, fromMs) {
   const start = new Date(fromMs);
   for (let i = 0; i <= CRON_HORIZON_DAYS; i++) {
     const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-    if (!c.months.has(day.getMonth() + 1)) continue;
+    if (!c.months.has(day.getMonth() + 1)) { i += Math.round((new Date(day.getFullYear(), day.getMonth() + 1, 1) - day) / 86_400_000) - 1; continue; } // mês fora da lista: pula para o dia 1 do próximo (poupa CPU)
     const domOk = c.dom.has(day.getDate()), dowOk = c.dow.has(day.getDay());
     if (!(c.domAny && c.dowAny) && !(c.domAny ? dowOk : c.dowAny ? domOk : domOk || dowOk)) continue;
     for (const h of c.hours) for (const m of c.minutes) {
@@ -57,6 +57,17 @@ function cronNext(c, fromMs) {
     }
   }
   return null;
+}
+
+// Cada leitura de bot recalcula o próximo horário de todas as rotinas: guarda o resultado por expressão e minuto (os horários são sempre em minutos cheios).
+const cronCache = new Map();
+function cronNextCached(expr, fromMs) {
+  const minute = Math.floor(fromMs / 60_000), key = `${minute}|${expr}`;
+  if (cronCache.has(key)) return cronCache.get(key);
+  const r = parseCron(expr), v = r.error ? null : cronNext(r.cron, minute * 60_000);
+  if (cronCache.size >= 512) cronCache.clear();
+  cronCache.set(key, v);
+  return v;
 }
 
 // ---------- horários simples ----------
@@ -95,13 +106,13 @@ export function nextRun(schedule, fromMs) {
       }
       return null;
     }
-    case 'cron': { const r = parseCron(schedule.expr); return r.error ? null : cronNext(r.cron, fromMs); }
+    case 'cron': return cronNextCached(schedule.expr, fromMs);
     default: return null;
   }
 }
 
-/** Validação ESTRITA da agenda (corpo da API). Devolve { value } normalizado ou { error }. */
-export function validateSchedule(s) {
+/** Validação ESTRITA da agenda (corpo da API). Devolve { value } normalizado ou { error }. `strict: false` (leitura do banco) só confere o formato: a conta de "nunca dispara" fica para quem grava. */
+export function validateSchedule(s, { strict = true } = {}) {
   if (!isObj(s)) return { error: 'schedule deve ser um objeto com kind.' };
   if (!KINDS.includes(s.kind)) return { error: `schedule.kind deve ser um destes: ${KINDS.join(', ')}.` };
   const keys = { interval: ['everyHours'], daily: ['time'], weekly: ['days', 'time'], monthly: ['dayOfMonth', 'time'], cron: ['expr'] }[s.kind];
@@ -122,7 +133,7 @@ export function validateSchedule(s) {
     case 'cron': {
       const r = parseCron(s.expr);
       if (r.error) return r;
-      if (cronNext(r.cron, Date.now()) === null) return { error: 'cron: esta expressão nunca dispara.' };
+      if (strict && cronNext(r.cron, Date.now()) === null) return { error: 'cron: esta expressão nunca dispara.' };
       return { value: { kind: 'cron', expr: s.expr.trim().split(/\s+/).join(' ') } };
     }
   }
@@ -130,4 +141,4 @@ export function validateSchedule(s) {
 }
 
 /** Leitura tolerante (banco): a agenda válida ou null. */
-export const readSchedule = (s) => { const r = validateSchedule(s); return r.error ? null : r.value; };
+export const readSchedule = (s) => { const r = validateSchedule(s, { strict: false }); return r.error ? null : r.value; };
