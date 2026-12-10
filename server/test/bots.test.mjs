@@ -53,11 +53,12 @@ test('banco novo tem db.bots = [] e GET devolve lista vazia', async () => {
 test('criar: formato do contrato, pasta criada, persistido no disco', async () => {
   const bot = await mk({ name: '  Pesquisador  ', description: 'Pesquisa\nna web', title: 'Ajudante', avatar: { cast: 'codex', color: '#ABCDEF' }, brain: { provider: 'claude' } });
   assert.match(bot.id, /^bot_[0-9a-f]{8}$/);
-  assert.deepEqual(Object.keys(bot).sort(), ['avatar', 'brain', 'canTalkTo', 'createdAt', 'description', 'hidden', 'id', 'instructions', 'lastMessage', 'muted', 'name', 'permission', 'pinned', 'routines', 'title', 'unread', 'updatedAt'].sort());
+  assert.deepEqual(Object.keys(bot).sort(), ['avatar', 'brain', 'canTalkTo', 'createdAt', 'description', 'folders', 'hidden', 'id', 'instructions', 'lastMessage', 'muted', 'name', 'permission', 'pinned', 'routines', 'title', 'unread', 'updatedAt', 'usage'].sort());
   assert.equal(bot.name, 'Pesquisador'); assert.equal(bot.description, 'Pesquisa\nna web'); assert.equal(bot.instructions, '');
   assert.deepEqual(bot.avatar, { cast: 'codex', color: '#abcdef' });
   assert.deepEqual(bot.brain, { provider: 'claude', model: null, effort: null, accountId: null, fallbacks: [] });
   assert.equal(bot.permission, 'ask'); assert.deepEqual([bot.canTalkTo, bot.routines], [[], []]);
+  assert.deepEqual(bot.folders, []); assert.deepEqual(bot.usage, { inputTokens: 0, outputTokens: 0, runs: 0 });
   assert.deepEqual([bot.pinned, bot.hidden, bot.muted, bot.unread, bot.lastMessage], [false, false, false, false, null]);
   assert.ok(fs.statSync(dirOf(bot.id)).isDirectory());
   assert.equal(disk().bots.find((b) => b.id === bot.id).name, 'Pesquisador');
@@ -111,7 +112,7 @@ test('PATCH: subconjunto aplicado; campos desconhecidos e imutáveis recusados; 
   assert.equal(r.j.bot.name, 'Editado'); assert.equal(r.j.bot.title, ''); assert.deepEqual(r.j.bot.avatar, { cast: 'claude', color: '#222222' });
   assert.equal(r.j.bot.pinned, true); assert.equal(r.j.bot.muted, true);
   assert.equal(r.j.bot.createdAt, bot.createdAt); assert.ok(r.j.bot.updatedAt > bot.updatedAt);
-  for (const body of [{ permission: 'full' }, { routines: [{}] }, { canTalkTo: ['bot_00000000'] }, { id: 'bot_11111111' }, { createdAt: 'x' }, { updatedAt: 'x' }, { lastMessage: null }, { foo: 1 }]) {
+  for (const body of [{ routines: [{}] }, { canTalkTo: ['bot_00000000'] }, { id: 'bot_11111111' }, { createdAt: 'x' }, { updatedAt: 'x' }, { lastMessage: null }, { foo: 1 }]) {
     const x = await call(`/api/bots/${bot.id}`, 'PATCH', body);
     assert.equal(x.status, 400, JSON.stringify(body)); assert.equal(x.j.code, 'invalid'); assert.match(x.j.error, /não permitidas/);
   }
@@ -211,11 +212,12 @@ test('excluir: remove o registro e a pasta (com conteúdo), nunca fora de bots/'
 });
 
 test('leitura tolerante: registro torto no banco não derruba a lista', async () => {
-  db.bots.push(null, { id: 'ruim' }, { id: 'bot_0000abcd', name: 5, avatar: { cast: 'x', color: 'y' }, brain: { provider: 'nada', model: 'm' }, pinned: 'sim', permission: 'full', routines: [1] });
+  db.bots.push(null, { id: 'ruim' }, { id: 'bot_0000abcd', name: 5, avatar: { cast: 'x', color: 'y' }, brain: { provider: 'nada', model: 'm' }, pinned: 'sim', permission: 'tudo', folders: [{ workspaceId: 'sumiu' }, 3], routines: [1, { id: 'rt_00000001', schedule: { kind: 'nada' } }], usage: { inputTokens: -1, runs: 'x' } });
   const r = await call('/api/bots');
   assert.equal(r.status, 200); assert.equal(r.j.bots.length, 1);
   const b = r.j.bots[0];
   assert.equal(b.name, 'Bot'); assert.equal(b.permission, 'ask'); assert.deepEqual(b.routines, []); assert.equal(b.pinned, false);
+  assert.deepEqual(b.folders, []); assert.deepEqual(b.usage, { inputTokens: 0, outputTokens: 0, runs: 0 });
   assert.ok(B.CAST_IDS.includes(b.avatar.cast)); assert.equal(b.brain.provider, 'claude'); assert.equal(b.brain.model, null);
   db.bots = [];
   store.saveOrThrow();
@@ -225,8 +227,9 @@ test('token de sessão: leitura e escrita de /api/bots exigem o token quando ele
   const { createTokenGuard } = await import('../session-token.js');
   const tok = 'a'.repeat(40), g = createTokenGuard(tok);
   const run = (method, p, headers = {}) => { let out = 'next'; g({ method, path: p, get: (h) => headers[h.toLowerCase()] }, { status: (c) => ({ json: () => { out = c; } }) }, () => { out = 'next'; }); return out; };
-  for (const p of ['/bots', '/bots/', '/bots/bot_0123abcd', '/bots/bot_0123abcd/duplicate']) { assert.equal(run('GET', p), 403, `GET ${p} sem token`); assert.equal(run('GET', p, { 'x-orch-token': tok }), 'next', `GET ${p} com token`); }
+  for (const p of ['/bots', '/bots/', '/bots/bot_0123abcd', '/bots/bot_0123abcd/duplicate', '/bots/bot_0123abcd/routines', '/bots/bot_0123abcd/routines/rt_0123abcd', '/bots/bot_0123abcd/usage']) { assert.equal(run('GET', p), 403, `GET ${p} sem token`); assert.equal(run('GET', p, { 'x-orch-token': tok }), 'next', `GET ${p} com token`); }
   assert.equal(run('POST', '/bots'), 403); assert.equal(run('DELETE', '/bots/bot_0123abcd'), 403);
+  for (const [m, p] of [['POST', '/bots/bot_0123abcd/routines'], ['PATCH', '/bots/bot_0123abcd/routines/rt_0123abcd'], ['DELETE', '/bots/bot_0123abcd/routines/rt_0123abcd'], ['PATCH', '/bots/bot_0123abcd']]) { assert.equal(run(m, p), 403, `${m} ${p} sem token`); assert.equal(run(m, p, { 'x-orch-token': tok }), 'next'); }
 });
 
 test('excluir: se a pasta não puder ser apagada, o agente NÃO é excluído (nada de sucesso com pasta órfã) e dá para tentar de novo', async () => {
@@ -244,5 +247,141 @@ test('excluir: se a pasta não puder ser apagada, o agente NÃO é excluído (na
   }
   fs.renameSync(parked, real);
   assert.equal((await call(`/api/bots/${bot.id}`, 'DELETE')).status, 200, 'com a pasta de volta, exclui');
+  reset();
+});
+
+// ---------- Fase 1b: permissão, pastas, rotinas e uso ----------
+const ensureWs = (...ids) => { for (const id of ids) if (!db.workspaces.some((w) => w.id === id)) db.workspaces.push({ id, name: id, path: path.join(root, id) }); };
+const DAILY = { kind: 'daily', time: '08:30' };
+
+test('permission: full só com acknowledgeFull; voltar para ask não pede nada', async () => {
+  const bot = await mk({ name: 'Perm' });
+  for (const body of [{ permission: 'full' }, { permission: 'full', acknowledgeFull: false }, { permission: 'tudo' }, { acknowledgeFull: 'sim' }, { acknowledgeFull: true }]) {
+    const r = await call(`/api/bots/${bot.id}`, 'PATCH', body);
+    assert.equal(r.status, 400, JSON.stringify(body)); assert.equal(r.j.code, 'invalid');
+  }
+  assert.match((await call(`/api/bots/${bot.id}`, 'PATCH', { permission: 'full' })).j.error, /acknowledgeFull/);
+  const full = await call(`/api/bots/${bot.id}`, 'PATCH', { permission: 'full', acknowledgeFull: true });
+  assert.equal(full.status, 200); assert.equal(full.j.bot.permission, 'full');
+  assert.equal(disk().bots.find((b) => b.id === bot.id).permission, 'full');
+  assert.equal(Object.hasOwn(disk().bots.find((b) => b.id === bot.id), 'acknowledgeFull'), false, 'a confirmação não é gravada');
+  const back = await call(`/api/bots/${bot.id}`, 'PATCH', { permission: 'ask' });
+  assert.equal(back.status, 200); assert.equal(back.j.bot.permission, 'ask');
+  assert.equal((await call('/api/bots', 'POST', { name: 'x', permission: 'full' })).status, 400, 'POST não aceita permission');
+  reset();
+});
+
+test('folders: só workspaces existentes, no máximo 5, sem repetir; workspace removido some da leitura', async () => {
+  ensureWs('wsA', 'wsB', 'wsC', 'wsD', 'wsE', 'wsF');
+  const bot = await mk({ name: 'Pastas' });
+  const ok = await call(`/api/bots/${bot.id}`, 'PATCH', { folders: [{ workspaceId: 'wsA' }, { workspaceId: 'wsB' }] });
+  assert.equal(ok.status, 200); assert.deepEqual(ok.j.bot.folders, [{ workspaceId: 'wsA' }, { workspaceId: 'wsB' }]);
+  const cases = [
+    [[{ workspaceId: 'naoexiste' }], /não existe/], [[{ workspaceId: 'wsA' }, { workspaceId: 'wsA' }], /repetido/],
+    [['wsA', 'wsB', 'wsC', 'wsD', 'wsE', 'wsF'].map((workspaceId) => ({ workspaceId })), /até 5/], [[{ workspaceId: 'wsA', path: 'C:/' }], /workspaceId/], [{ workspaceId: 'wsA' }, /lista/], [['wsA'], /workspaceId/],
+  ];
+  for (const [folders, re] of cases) { const r = await call(`/api/bots/${bot.id}`, 'PATCH', { folders }); assert.equal(r.status, 400, JSON.stringify(folders)); assert.match(r.j.error, re); }
+  assert.equal((await call(`/api/bots/${bot.id}`, 'PATCH', { folders: ['wsA', 'wsB', 'wsC', 'wsD', 'wsE'].map((workspaceId) => ({ workspaceId })) })).status, 200, '5 passa');
+  assert.deepEqual((await call(`/api/bots/${bot.id}`, 'PATCH', { folders: [] })).j.bot.folders, []);
+  await call(`/api/bots/${bot.id}`, 'PATCH', { folders: [{ workspaceId: 'wsF' }, { workspaceId: 'wsA' }] });
+  db.workspaces = db.workspaces.filter((w) => w.id !== 'wsF');
+  assert.deepEqual((await call(`/api/bots/${bot.id}`)).j.bot.folders, [{ workspaceId: 'wsA' }]);
+  reset();
+});
+
+test('rotinas: CRUD, nextRunAt calculado, desligada sem nextRunAt, validação e 404', async () => {
+  const bot = await mk({ name: 'Rotineiro' });
+  assert.deepEqual((await call(`/api/bots/${bot.id}/routines`)).j, { routines: [] });
+  const c = await call(`/api/bots/${bot.id}/routines`, 'POST', { title: ' Resumo ', prompt: 'Resuma\nos e-mails', schedule: DAILY });
+  assert.equal(c.status, 201);
+  const rt = c.j.routine;
+  assert.match(rt.id, /^rt_[0-9a-f]{8}$/);
+  assert.deepEqual(Object.keys(rt).sort(), ['createdAt', 'enabled', 'id', 'nextRunAt', 'prompt', 'schedule', 'title', 'updatedAt']);
+  assert.equal(rt.title, 'Resumo'); assert.equal(rt.enabled, true); assert.deepEqual(rt.schedule, DAILY);
+  const next = new Date(rt.nextRunAt);
+  assert.ok(next.getTime() > Date.now() && next.getTime() <= Date.now() + 25 * 3600e3); assert.equal(next.getHours(), 8); assert.equal(next.getMinutes(), 30);
+  assert.equal(Object.hasOwn(disk().bots.find((b) => b.id === bot.id).routines[0], 'nextRunAt'), false, 'nextRunAt não é gravado');
+  assert.equal((await call(`/api/bots/${bot.id}`)).j.bot.routines[0].id, rt.id);
+  // desligar: sem nextRunAt; religar volta
+  const off = await call(`/api/bots/${bot.id}/routines/${rt.id}`, 'PATCH', { enabled: false });
+  assert.equal(off.status, 200); assert.equal(off.j.routine.enabled, false); assert.equal(off.j.routine.nextRunAt, null);
+  assert.equal(off.j.routine.title, 'Resumo', 'PATCH parcial mantém o resto');
+  const on = await call(`/api/bots/${bot.id}/routines/${rt.id}`, 'PATCH', { enabled: true, schedule: { kind: 'weekly', days: [5, 1, 3], time: '18:00' } });
+  assert.deepEqual(on.j.routine.schedule, { kind: 'weekly', days: [1, 3, 5], time: '18:00' }); assert.ok([1, 3, 5].includes(new Date(on.j.routine.nextRunAt).getDay()));
+  // desligada já na criação
+  const d = await call(`/api/bots/${bot.id}/routines`, 'POST', { title: 'Parada', prompt: 'x', enabled: false, schedule: { kind: 'cron', expr: '*/15 9-17 * * 1-5' } });
+  assert.equal(d.status, 201); assert.equal(d.j.routine.nextRunAt, null);
+  // validação
+  const bad = [
+    {}, { title: '', prompt: 'p', schedule: DAILY }, { title: 't'.repeat(81), prompt: 'p', schedule: DAILY }, { title: 't', prompt: 'p'.repeat(4001), schedule: DAILY }, { title: 't', prompt: 'p' },
+    { title: 't', prompt: 'p', schedule: { kind: 'daily', time: '24:00' } }, { title: 't', prompt: 'p', schedule: { kind: 'interval', everyHours: 0 } }, { title: 't', prompt: 'p', schedule: { kind: 'interval', everyHours: 169 } },
+    { title: 't', prompt: 'p', schedule: { kind: 'monthly', dayOfMonth: 29, time: '10:00' } }, { title: 't', prompt: 'p', schedule: { kind: 'weekly', days: [], time: '10:00' } }, { title: 't', prompt: 'p', schedule: { kind: 'cron', expr: '* * * *' } },
+    { title: 't', prompt: 'p', schedule: { kind: 'daily', time: '10:00', extra: 1 } }, { title: 't', prompt: 'p', schedule: DAILY, nextRunAt: 'x' }, { title: 't', prompt: 'p', schedule: DAILY, enabled: 'sim' },
+  ];
+  for (const body of bad) { const r = await call(`/api/bots/${bot.id}/routines`, 'POST', body); assert.equal(r.status, 400, JSON.stringify(body)); assert.equal(r.j.code, 'invalid'); }
+  assert.equal((await call(`/api/bots/${bot.id}/routines/${rt.id}`, 'PATCH', {})).status, 400);
+  assert.equal((await call(`/api/bots/${bot.id}/routines/${rt.id}`, 'PATCH', { id: 'rt_00000000' })).status, 400);
+  for (const [m, u, b] of [['PATCH', `/api/bots/${bot.id}/routines/rt_ffffffff`, { enabled: false }], ['DELETE', `/api/bots/${bot.id}/routines/rt_ffffffff`], ['GET', '/api/bots/bot_ffffffff/routines'], ['POST', '/api/bots/bot_ffffffff/routines', { title: 't', prompt: 'p', schedule: DAILY }]]) {
+    const r = await call(u, m, b); assert.equal(r.status, 404, `${m} ${u}`); assert.equal(r.j.code, 'not_found');
+  }
+  // excluir
+  assert.deepEqual((await call(`/api/bots/${bot.id}/routines/${rt.id}`, 'DELETE')).j, { deleted: true });
+  assert.deepEqual((await call(`/api/bots/${bot.id}/routines`)).j.routines.map((x) => x.title), ['Parada']);
+  reset();
+});
+
+test('rotinas: limite de 20 por bot (409 limit)', async () => {
+  const bot = await mk({ name: 'Cheio' });
+  for (let i = 0; i < B.MAX_ROUTINES; i++) bots.addRoutine(bot.id, { title: `R${i}`, prompt: 'p', schedule: { kind: 'interval', everyHours: 1 + i } });
+  const r = await call(`/api/bots/${bot.id}/routines`, 'POST', { title: 'Demais', prompt: 'p', schedule: DAILY });
+  assert.equal(r.status, 409); assert.equal(r.j.code, 'limit');
+  assert.equal(disk().bots.find((b) => b.id === bot.id).routines.length, 20);
+  reset();
+});
+
+test('duplicar (1b): nunca herda acesso completo, copia pastas e rotinas desligadas com ids novos, uso zerado', async () => {
+  ensureWs('wsA');
+  const src = await mk({ name: 'Fonte' });
+  await call(`/api/bots/${src.id}`, 'PATCH', { permission: 'full', acknowledgeFull: true, folders: [{ workspaceId: 'wsA' }] });
+  const rt = bots.addRoutine(src.id, { title: 'Diária', prompt: 'p', schedule: DAILY });
+  db.bots.find((b) => b.id === src.id).usage = { inputTokens: 10, outputTokens: 5, runs: 2, updatedAt: new Date().toISOString(), byModel: [] };
+  const d = (await call(`/api/bots/${src.id}/duplicate`, 'POST')).j.bot;
+  assert.equal(d.permission, 'ask'); assert.deepEqual(d.folders, [{ workspaceId: 'wsA' }]);
+  assert.equal(d.routines.length, 1); assert.notEqual(d.routines[0].id, rt.id); assert.match(d.routines[0].id, /^rt_[0-9a-f]{8}$/);
+  assert.equal(d.routines[0].enabled, false); assert.equal(d.routines[0].nextRunAt, null); assert.deepEqual(d.routines[0].schedule, DAILY);
+  assert.deepEqual(d.usage, { inputTokens: 0, outputTokens: 0, runs: 0 });
+  assert.equal((await call(`/api/bots/${src.id}`)).j.bot.routines[0].enabled, true, 'a original continua ligada');
+  reset();
+});
+
+test('uso: GET /usage devolve o formato completo; listas trazem o resumo', async () => {
+  const bot = await mk({ name: 'Uso' });
+  assert.deepEqual((await call(`/api/bots/${bot.id}/usage`)).j, { usage: { inputTokens: 0, outputTokens: 0, runs: 0, updatedAt: null, byModel: [] } });
+  const at = new Date().toISOString();
+  db.bots.find((b) => b.id === bot.id).usage = { inputTokens: 1200, outputTokens: 300, runs: 3, updatedAt: at, byModel: [{ provider: 'claude', model: null, effort: null, inputTokens: 1200, outputTokens: 300, runs: 3 }, { provider: 'nada' }] };
+  const u = (await call(`/api/bots/${bot.id}/usage`)).j.usage;
+  assert.deepEqual(u, { inputTokens: 1200, outputTokens: 300, runs: 3, updatedAt: at, byModel: [{ provider: 'claude', model: null, effort: null, inputTokens: 1200, outputTokens: 300, runs: 3 }] });
+  assert.deepEqual((await call('/api/bots')).j.bots[0].usage, { inputTokens: 1200, outputTokens: 300, runs: 3 });
+  assert.deepEqual((await call(`/api/bots/${bot.id}`)).j.bot.usage, { inputTokens: 1200, outputTokens: 300, runs: 3 });
+  assert.equal((await call('/api/bots/bot_ffffffff/usage')).status, 404);
+  reset();
+});
+
+test('rollback (1b): falha de gravação em permissão, pastas e rotinas deixa tudo como estava', async () => {
+  ensureWs('wsA');
+  const bot = await mk({ name: 'Firme 1b' });
+  const rt = bots.addRoutine(bot.id, { title: 'R', prompt: 'p', schedule: DAILY });
+  const before = JSON.stringify(db.bots);
+  await failSaves(async () => {
+    for (const [url, method, body] of [
+      [`/api/bots/${bot.id}`, 'PATCH', { permission: 'full', acknowledgeFull: true }], [`/api/bots/${bot.id}`, 'PATCH', { folders: [{ workspaceId: 'wsA' }] }],
+      [`/api/bots/${bot.id}/routines`, 'POST', { title: 'N', prompt: 'p', schedule: DAILY }], [`/api/bots/${bot.id}/routines/${rt.id}`, 'PATCH', { enabled: false }], [`/api/bots/${bot.id}/routines/${rt.id}`, 'DELETE'],
+    ]) {
+      const r = await call(url, method, body);
+      assert.equal(r.status, 500, `${method} ${url}`); assert.equal(r.j.code, 'persistence');
+      assert.equal(JSON.stringify(db.bots), before, `${method} ${url}: memória intacta`);
+    }
+  });
+  assert.equal(disk().bots.find((b) => b.id === bot.id).routines.length, 1);
   reset();
 });

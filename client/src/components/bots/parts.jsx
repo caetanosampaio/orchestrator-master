@@ -1,6 +1,6 @@
-import React, { useId } from 'react';
+import React, { useId, useLayoutEffect, useRef } from 'react';
 import { CAST, castFor, shades } from '../../cast.mjs';
-import { BOT_COLORS } from '../../bots-view.js';
+import { BOT_COLORS, growHeight } from '../../bots-view.js';
 import { Icon } from '../ui.jsx';
 import ModelSwitch from '../chat/ModelSwitch.jsx';
 
@@ -8,7 +8,7 @@ const PATHS = {
   pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7',
   bell: 'M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
-  dot: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  dot: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
 };
 /** Ícone do menu do bot: os poucos que o `Icon` do app não tem (fixar, sino, olho, ponto) e os demais dele. */
 export function BIcon({ name, size = 15 }) {
@@ -72,4 +72,11 @@ export function BrainPicker({ draft, providers, options, onProvider, onPick }) {
       <div className="bt-row"><span>Modelo</span><ModelSwitch mode="pick" provider={cur.id} providerLabel={cur.label} model={draft.model} effort={draft.effort} options={options} onSwitch={onPick} /></div>
     </div>
   );
+}
+
+/** Campo de texto que cresce com o conteúdo (até `max` px; passando disso rola sem barra visível). */
+export function GrowText({ value, min = 72, max = 240, ...rest }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => { const el = ref.current; if (!el) return; el.style.height = 'auto'; el.style.height = `${growHeight(el.scrollHeight + 2, min, max)}px`; el.style.overflowY = el.scrollHeight + 2 > max ? 'auto' : 'hidden'; }, [value, min, max]);
+  return <textarea ref={ref} value={value} {...rest} />;
 }

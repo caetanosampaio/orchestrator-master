@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { LIMITS, draftFromBot, validateDraft, patchBody, withBrainPick, withProvider } from '../../bots-view.js';
-import { slotOptions } from '../../squads.js';
 import { Icon } from '../ui.jsx';
-import { AvatarPicker, BotBoneco, BrainPicker } from './parts.jsx';
+import { AvatarPicker, BotBoneco, GrowText } from './parts.jsx';
+import BrainSelect from './BrainSelect.jsx';
 
 /**
  * Painel de edição do bot (direita): boneco e cor, Nome, Título, Descrição e Cérebro (IA, modelo e esforço). Só salva o que mudou (PATCH);
@@ -21,13 +21,13 @@ export default function BotPanel({ bot, providers, options, onSave, onMenu, onCl
   return (
     <aside className="bt-panel" aria-label={`Editar ${bot.name}`}>
       <div className="bt-panel-top">
-        <button type="button" className="fx-ibtn bt-back" onClick={onClose} aria-label="Voltar à lista" title="Voltar à lista"><Icon name="chevronLeft" size={15} /></button>
+        <button type="button" className="fx-ibtn bt-back" onClick={onClose} aria-label="Voltar à lista" title="Voltar à lista"><Icon name="chevronLeft" size={18} /></button>
         <span className="grow" />
-        <button type="button" className="fx-ibtn" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onMenu({ x: r.right - 8, y: r.bottom + 4, opener: e.currentTarget }); }} aria-haspopup="menu" aria-label="Ações do agente" title="Ações"><Icon name="more" size={15} /></button>
+        <button type="button" className="fx-ibtn" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onMenu({ x: r.right - 8, y: r.bottom + 4, opener: e.currentTarget }); }} aria-haspopup="menu" aria-label="Ações do agente" title="Ações"><Icon name="more" size={18} /></button>
       </div>
       <form onSubmit={save} noValidate>
         <div className="bt-panel-av">
-          <button type="button" className="bt-av-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Trocar boneco e cor" title="Trocar boneco e cor"><BotBoneco cast={d.cast} color={d.color} size={64} /><span className="bt-av-edit"><Icon name="pencil" size={11} /></span></button>
+          <button type="button" className="bt-av-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Trocar boneco e cor" title="Trocar boneco e cor"><BotBoneco cast={d.cast} color={d.color} size={64} /><span className="bt-av-edit"><Icon name="pencil" size={13} /></span></button>
           {open && <AvatarPicker cast={d.cast} color={d.color} size={26} onCast={(cast) => set({ cast })} onColor={(color) => set({ color })} />}
         </div>
         <label className="bt-field"><span>Nome</span>
@@ -39,17 +39,17 @@ export default function BotPanel({ bot, providers, options, onSave, onMenu, onCl
           {bad('title') && <small className="bt-err" role="alert">{bad('title')}</small>}
         </label>
         <label className="bt-field"><span>Descrição</span>
-          <textarea rows={6} value={d.description} onChange={(e) => set({ description: e.target.value })} placeholder="Quem é este agente e qual é o papel dele." aria-invalid={!!bad('description')} />
+          <GrowText min={96} value={d.description} onChange={(e) => set({ description: e.target.value })} placeholder="Quem é este agente e qual é o papel dele." aria-invalid={!!bad('description')} />
           <small className="bt-count">{d.description.length}/{LIMITS.description}</small>
           {bad('description') && <small className="bt-err" role="alert">{bad('description')}</small>}
         </label>
         <label className="bt-field"><span>Instruções</span>
-          <textarea rows={5} value={d.instructions} onChange={(e) => set({ instructions: e.target.value })} placeholder="Regras, tom de voz e o que o agente nunca deve fazer." aria-invalid={!!bad('instructions')} />
+          <GrowText min={88} value={d.instructions} onChange={(e) => set({ instructions: e.target.value })} placeholder="Regras, tom de voz e o que o agente nunca deve fazer." aria-invalid={!!bad('instructions')} />
           <small className="bt-count">{d.instructions.length}/{LIMITS.instructions}</small>
           {bad('instructions') && <small className="bt-err" role="alert">{bad('instructions')}</small>}
         </label>
         <h3 className="bt-h">Cérebro</h3>
-        <BrainPicker draft={d} providers={providers} options={slotOptions(options, d.provider)} onProvider={(p) => setD((x) => withProvider(x, p))} onPick={(p) => setD((x) => withBrainPick(x, p))} />
+        <BrainSelect draft={d} providers={providers} options={options} onProvider={(p) => setD((x) => withProvider(x, p))} onPick={(p) => setD((x) => withBrainPick(x, p))} />
         {err && <p className="bt-err" role="alert">{err}</p>}
         <div className="bt-actions">
           <button type="button" className="btn ghost" disabled={!body || busy} onClick={() => { setD(draftFromBot(bot)); setShown(false); setErr(''); }}>Descartar</button>

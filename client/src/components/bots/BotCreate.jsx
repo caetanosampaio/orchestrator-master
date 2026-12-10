@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { SUGGESTIONS, LIMITS, newDraft, applySuggestion, validateDraft, createBody, withBrainPick, withProvider } from '../../bots-view.js';
-import { slotOptions } from '../../squads.js';
-import { AvatarPicker, BotBoneco, BrainPicker } from './parts.jsx';
+import { AvatarPicker, BotBoneco, GrowText } from './parts.jsx';
+import BrainSelect from './BrainSelect.jsx';
 
 /**
  * Criar bot: boneco grande, grade de cores, fila do elenco, nome, "em que ajudar", modelo e esforço (o seletor do chat) e, embaixo, sugestões prontas.
@@ -27,10 +27,10 @@ export default function BotCreate({ providers, options, defaultProvider, onCreat
           {bad('name') && <small id="bt-e-name" className="bt-err" role="alert">{bad('name')}</small>}
         </label>
         <label className="bt-field"><span>Em que este agente deve ajudar? <em aria-hidden="true">*</em></span>
-          <textarea rows={3} value={d.description} onChange={(e) => set({ description: e.target.value })} placeholder="Planejar viagens, comparar opções ou ajudar no trabalho diário." aria-invalid={!!bad('description')} aria-describedby={bad('description') ? 'bt-e-desc' : undefined} />
+          <GrowText min={56} value={d.description} onChange={(e) => set({ description: e.target.value })} placeholder="Planejar viagens, comparar opções ou ajudar no trabalho diário." aria-invalid={!!bad('description')} aria-describedby={bad('description') ? 'bt-e-desc' : undefined} />
           {bad('description') && <small id="bt-e-desc" className="bt-err" role="alert">{bad('description')}</small>}
         </label>
-        <BrainPicker draft={d} providers={providers} options={slotOptions(options, d.provider)} onProvider={(p) => setD((x) => withProvider(x, p))} onPick={(p) => setD((x) => withBrainPick(x, p))} />
+        <BrainSelect draft={d} providers={providers} options={options} onProvider={(p) => setD((x) => withProvider(x, p))} onPick={(p) => setD((x) => withBrainPick(x, p))} />
         {err && <p className="bt-err" role="alert">{err}</p>}
         <div className="bt-actions">
           {canCancel && <button type="button" className="btn ghost" onClick={onCancel}>Cancelar</button>}

@@ -133,3 +133,11 @@ export const deleteWarning = (bot) => `Excluir “${str(bot?.name)}” apaga o a
 export const withBrainPick = (d, pick) => ({ ...d, ...(Object.hasOwn(pick ?? {}, 'model') ? { model: str(pick.model) } : {}), ...(Object.hasOwn(pick ?? {}, 'effort') ? { effort: str(pick.effort) } : {}) });
 /** Trocar de IA zera modelo e esforço (as listas são de cada IA). */
 export const withProvider = (d, provider) => (provider === d.provider ? d : { ...d, provider, model: '', effort: '' });
+
+/** Filtra a lista de modelos pela busca (sem acento nem maiúsculas), pelo nome legível (`labelOf`) ou pelo id. */
+export function filterModels(models, query, labelOf = (m) => m.label ?? m.id) {
+  const list = Array.isArray(models) ? models : [], q = fold(query).trim();
+  return q ? list.filter((m) => fold(labelOf(m)).includes(q) || fold(m.id).includes(q)) : list;
+}
+/** Altura de um campo de texto que cresce com o conteúdo, entre `min` e `max` (px). `scroll` = a altura do conteúdo. */
+export const growHeight = (scroll, min = 72, max = 240) => Math.round(Math.max(min, Math.min(Number(scroll) || 0, max)));

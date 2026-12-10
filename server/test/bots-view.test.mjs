@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { CAST } from '../../client/src/cast.mjs';
 import {
   BOT_COLORS, HEX, SUGGESTIONS, LIMITS, newDraft, draftFromBot, applySuggestion, validateDraft, createBody, patchBody, isDirty,
-  sortBots, filterBots, shortDate, botRows, menuItems, deleteWarning, withBrainPick, withProvider,
+  sortBots, filterBots, shortDate, botRows, menuItems, deleteWarning, withBrainPick, withProvider, filterModels, growHeight,
 } from '../../client/src/bots-view.js';
 
 const bot = (o = {}) => ({
@@ -129,4 +129,18 @@ test('menuItems: ordem da spec, rótulos conforme o estado e exclusão como peri
 
 test('deleteWarning cita o agente e avisa que não desfaz', () => {
   assert.match(deleteWarning(bot({ name: 'Ana' })), /“Ana”.*não pode ser desfeito/);
+});
+
+test('filterModels: busca pelo nome legível ou pelo id, sem acento nem maiúsculas', () => {
+  const models = [{ id: 'claude-opus-5-5', label: 'Opus 5.5' }, { id: 'claude-haiku-5-5', label: 'Haiku 5.5' }, { id: 'gpt-x' }];
+  assert.deepEqual(filterModels(models, 'HAIKU').map((m) => m.id), ['claude-haiku-5-5']);
+  assert.deepEqual(filterModels(models, '5.5').map((m) => m.id), ['claude-opus-5-5', 'claude-haiku-5-5']);
+  assert.deepEqual(filterModels(models, 'gpt').map((m) => m.id), ['gpt-x']);
+  assert.equal(filterModels(models, ' ').length, 3); assert.deepEqual(filterModels(models, 'zzz'), []); assert.deepEqual(filterModels(null, 'a'), []);
+  assert.deepEqual(filterModels(models, 'opus', (m) => `Claude ${m.id}`).map((m) => m.id), ['claude-opus-5-5']);
+});
+
+test('growHeight: o campo cresce com o conteúdo entre o mínimo e o máximo', () => {
+  assert.equal(growHeight(10, 72, 240), 72); assert.equal(growHeight(100, 72, 240), 100); assert.equal(growHeight(999, 72, 240), 240);
+  assert.equal(growHeight(undefined, 56, 240), 56); assert.equal(growHeight('abc'), 72);
 });

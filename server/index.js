@@ -266,7 +266,7 @@ setupUiSettings(app, { db }); // preferências da interface (db.settings.ui): GE
 setupGolem(app, { db }); // o ferreiro (db.golem: nome e o último nível visto); ele sobe de nível com os tokens de GET /api/provider-activity, calculado no cliente
 setupLayouts(app, { db }); // layout da grade por workspace
 setupHarness(app, { db }); // "Quem faz cada tarefa": a tabela de tipos de tarefa, o piloto (Maestro) e os agentes do usuário: /api/harness
-setupBots(app, { bots: createBots({ db, dataDir: store.dataDir }) }); // Automações (bots), fase 1: GET/POST /api/bots, GET/PATCH/DELETE /api/bots/:id, POST /api/bots/:id/duplicate; pasta <dataDir>/bots/<id>
+setupBots(app, { bots: createBots({ db, dataDir: store.dataDir }) }); // Automações (bots), fases 1 e 1b: GET/POST /api/bots, GET/PATCH/DELETE /api/bots/:id, POST …/duplicate, GET …/usage, GET/POST …/routines, PATCH/DELETE …/routines/:rid; pasta <dataDir>/bots/<id>
 setupTeamTemplates(app, { db }); // squads salvos (equipes nomeadas com o agente de cada vaga): GET/POST /api/team-templates, PUT/DELETE /api/team-templates/:id
 setupConversations(app, { db, conversations }); // GET/DELETE /api/workspaces/:id/conversations[/:rec]
 { const capture = startConversationCapture({ db, conversations }); setTimeout(() => { capture.sweep().catch(() => {}); }, 3000).unref?.(); } // captura ao vivo das sessões rodando + varredura única das interrompidas // layout da grade de terminais por workspace (db.settings.layouts): GET /api/layouts, PUT /api/workspaces/:id/layout

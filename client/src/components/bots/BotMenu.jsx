@@ -33,7 +33,7 @@ export default function BotMenu({ bot, at, opener = null, onPick, onClose }) {
       {items.map((it) => (
         <React.Fragment key={it.id}>
           {it.kind === 'danger' && <hr />}
-          <button type="button" role="menuitem" className={it.kind === 'danger' ? 'danger' : ''} onClick={() => onPick(it)}><BIcon name={it.icon} size={14} />{it.label}</button>
+          <button type="button" role="menuitem" className={it.kind === 'danger' ? 'danger' : ''} onClick={() => onPick(it)}><BIcon name={it.icon} size={16} />{it.label}</button>
         </React.Fragment>
       ))}
     </div>
