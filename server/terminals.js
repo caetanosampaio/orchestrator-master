@@ -193,13 +193,13 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
    * como livre). Ambiente sem arquivos (ex.: o endereço do MCP do Cursor) não precisa da pasta do pane.
    */
   let paneDirLocked = false;
-  function writePaneFiles(prov, id, { prompt, mcp: mcpArg, cwd }) {
+  function writePaneFiles(prov, id, { prompt, mcp: mcpArg, cwd, command = null }) {
     if (typeof prov.paneFiles !== 'function') return {};
     const done = (out) => ({ env: envOf(out), args: Array.isArray(out?.args) ? out.args.filter((a) => typeof a === 'string' && a && !/[\u0000-\u001f]/.test(a)) : [] });
     const d = paneDirOf(id);
     try {
       if (typeof prov.prepare === 'function' && prov.prepare({ mcp: mcpArg, homeDir, node: hookNode, cwd })?.ok !== true) return {};
-      const out = prov.paneFiles({ dir: d, prompt, mcp: mcpArg, node: hookNode, platform: process.platform }) ?? {};
+      const out = prov.paneFiles({ dir: d, prompt, mcp: mcpArg, node: hookNode, platform: process.platform, command }) ?? {};
       const files = out.files && typeof out.files === 'object' ? out.files : {};
       if (!Object.keys(files).length) return done(out);
       if (!d) return {}; // há arquivos a gravar, mas sem pasta de arquivos do pane (servidor sem paneFilesDir): sem a coordenação
@@ -555,15 +555,18 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     const ownDelegation = db?.settings?.ui?.forgeDelegation === false; // o usuario escolheu seguir as proprias regras: sem a precedencia no prompt e sem o bloqueio dos subagentes
     const rolePrompt = extraPrompt ? `${(ownDelegation ? ROLES_TERSE : ROLES)[role].prompt} Instrucao do agente escolhido pelo usuario para este papel: ${extraPrompt}` : (ownDelegation ? ROLES_TERSE : ROLES)[role].prompt;
     const prompt = team?.instruction ? `${rolePrompt} Instrucao do time escolhido pelo usuario: ${team.instruction}` : rolePrompt; // a do time vem por último: vale para todas as vagas dele
-    const pf = writePaneFiles(prov, id, { cwd, prompt, mcp: mcpArg && mcpCfg?.token ? { ...mcpArg, token: mcpCfg.token } : mcpArg }); // o token só vai para quem grava o próprio arquivo (Copilot)
+    const pf = writePaneFiles(prov, id, { cwd, command: cmd, prompt, mcp: mcpArg && mcpCfg?.token ? { ...mcpArg, token: mcpCfg.token } : mcpArg }); // o token só vai para quem grava o próprio arquivo (Copilot)
     Object.assign(env, pf.env ?? {});
     const extraArgs = (pf.args ?? []).filter((a) => !cmd.viaShell || !/[&|<>^%"!()]/.test(a)); // wrapper .cmd: argumento com metacaractere ficaria fora (o pane abre sem a coordenação)
     // A coordenação CHEGOU à CLI? Credencial emitida e, para quem a recebe por arquivo do pane (Gemini, Cursor, Copilot), o ambiente ou os argumentos que apontam para ela.
     // Sem isso o pane abre sem o Maestro: o campo `maestro` da listagem fica null (não 'waiting' para sempre, o que o "Testar integração" leria como "não conectou").
     const pfArgs = pf.args ?? [];
     const coordinated = !!mcpCfg && (typeof prov.paneFiles !== 'function' || (pfArgs.length ? extraArgs.length === pfArgs.length : Object.keys(pf.env ?? {}).length > 0));
+    // Coordenação que NÃO chegou à CLI (ex.: OpenCode 1.x ou de versão desconhecida): a credencial não fica no ambiente do processo. O terminal abre mesmo assim, como livre;
+    // Maestro, time e etapa o recusam pelo `usesMcp` da sessão (= coordinated).
+    if (mcpCfg && !coordinated) { delete env[prov.mcpTokenEnv]; revokeMcp(id); }
     const args = [...prov.paneArgs({ mode, prompt, label, sessionId: claudeSessionId, resumeSessionId: rec?.claudeSessionId, mcp: mcpArg, pluginDir, chatPluginDir, settingsFile, model, effort, fullAccess: full, readOnly, noSubagents: !ownDelegation && (TEAM_ROLES.includes(role) || JOIN_ROLES.includes(rec?.teamRole)), // Livre retomado com a marca de time (rec.teamRole) volta ao time com o bloqueio; quem entra num time AO VIVO ja esta rodando e so recebe o bloqueio na proxima retomada (nao ha como mudar flags de um processo em andamento)
- permission, switchPermission: switchPermission === true && mode === 'resume', quote: !cmd.viaShell, trustDir: typeof trustFolders === 'function' ? cwd : null, env }), ...extraArgs]; // env: o Codex lê dele o CODEX_HOME da conta
+ permission, switchPermission: switchPermission === true && mode === 'resume', quote: !cmd.viaShell, command: cmd, trustDir: typeof trustFolders === 'function' ? cwd : null, env }), ...extraArgs]; // env: o Codex lê dele o CODEX_HOME da conta
     let p;
     try {
       // wrapper .cmd com ESPAÇO no caminho (perfil "Joe Smith"): o cmd.exe /s cortaria o caminho; a linha vai inteira entre aspas externas (win-cmdline.js). null = caractere que o cmd.exe interpretaria
@@ -583,7 +586,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
     const list = records(true), before = [...list], links = list.map((x) => [x, x.forkedFrom]), prev = mode === 'resume' ? { ...rec } : null;
     let nrec;
     if (mode === 'resume') { nrec = rec; Object.assign(rec, { terminalId: id, title: label, titleSource, topicId, ...(accountId ? { accountId } : {}), state: 'running', endedAt: null, exitCode: null, lastResumedAt: s.startedAt, resumes: (rec.resumes ?? 0) + 1 }); delete rec.interruptedAt; delete rec.closedReason; delete rec.unconfirmedExit; }
-    else { nrec = { id: uid('ses'), terminalId: id, ...(view === 'chat' ? { view } : {}), ...(permission !== 'default' ? { permission } : {}), provider: prov.id, accountId, ...(model ? { model } : {}), ...(effort ? { effort } : {}), claudeSessionId, role, title: label, titleSource, ...(s.cliName ? { cliName: s.cliName } : {}), workspaceId: ws.id, topicId, cwd, worktreeId: wt?.id ?? null, ...(wt && worktreeUsers(wt.id, id).length ? { sharedWorktree: true } : {}), usesMcp: !!mcpCfg, state: 'running', startedAt: s.startedAt, endedAt: null, exitCode: null, resumes: 0, forkedFrom: mode === 'fork' ? rec.id : null, ...(team ? { templateId: team.templateId, slotIndex: team.slotIndex } : {}), ...(fullAccess === true ? { fullAccess: true } : {}) }; list.push(nrec); trimRecords(list, rec); }
+    else { nrec = { id: uid('ses'), terminalId: id, ...(view === 'chat' ? { view } : {}), ...(permission !== 'default' ? { permission } : {}), provider: prov.id, accountId, ...(model ? { model } : {}), ...(effort ? { effort } : {}), claudeSessionId, role, title: label, titleSource, ...(s.cliName ? { cliName: s.cliName } : {}), workspaceId: ws.id, topicId, cwd, worktreeId: wt?.id ?? null, ...(wt && worktreeUsers(wt.id, id).length ? { sharedWorktree: true } : {}), usesMcp: coordinated, state: 'running', startedAt: s.startedAt, endedAt: null, exitCode: null, resumes: 0, forkedFrom: mode === 'fork' ? rec.id : null, ...(team ? { templateId: team.templateId, slotIndex: team.slotIndex } : {}), ...(fullAccess === true ? { fullAccess: true } : {}) }; list.push(nrec); trimRecords(list, rec); }
     try { persistStrict(); } catch (e) {
       if (prev) { for (const k of Object.keys(rec)) delete rec[k]; Object.assign(rec, prev); } else db.terminalSessions = before;
       for (const [x, f] of links) { if (f === undefined) delete x.forkedFrom; else x.forkedFrom = f; }

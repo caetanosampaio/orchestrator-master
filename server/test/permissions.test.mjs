@@ -26,7 +26,7 @@ function world({ ws = {}, allowBypass = true, autoFullAccess = null, persist = (
 }
 
 test('modos por IA: só o que a CLI oferece de fato; `default` vale para todas e nunca acrescenta flag', async () => {
-  assert.deepEqual(P.modesOf(getProvider('claude')), ['default', 'ask', 'edits', 'auto', 'plan', 'bypass']); assert.deepEqual(P.modesOf(getProvider('codex')), ['default', 'auto', 'plan', 'bypass']); assert.deepEqual(P.modesOf(getProvider('opencode')), ['default']); assert.deepEqual(P.modesOf(null), ['default']);
+  assert.deepEqual(P.modesOf(getProvider('claude')), ['default', 'ask', 'edits', 'auto', 'plan', 'bypass']); assert.deepEqual(P.modesOf(getProvider('codex')), ['default', 'auto', 'plan', 'bypass']); assert.deepEqual(P.modesOf(getProvider('opencode')), ['default', 'bypass']); assert.deepEqual(P.modesOf(null), ['default']);
   for (const id of providerIds()) { const prov = getProvider(id), modes = P.modesOf(prov); assert.equal(modes[0], 'default', id); for (const m of modes) assert.ok(P.isPermission(m)); const a = world(), r1 = await a.open({ provider: id }), b = world(), r2 = await b.open({ provider: id, permission: 'default' }); if (!r1.ok) continue; const norm = (s) => s.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'SID').replace(/w\d+/g, 'w').replace(/Construtor \d+/g, 'C'); assert.ok(r2.ok); assert.equal(norm(a.args()), norm(b.args()), id); assert.ok(!/bypass|yolo|skip-permissions|trust-all|always-approve|allow-all|--force/.test(a.args().replace(/developer_instructions=.*?(?= -c |$)/, '')), `${id}: o padrão nunca é acesso total`); }
 });
 
@@ -40,7 +40,7 @@ test('outras IAs: Codex automático e só leitura, Gemini, Cursor, Kimi; modo qu
   const run = async (provider, permission, ack) => { const w = world(), r = await w.open({ provider, permission, acknowledgeBypass: ack }); return r.ok ? w.args() : r.code; };
   assert.match(await run('codex', 'auto'), /--approve-for-me/); assert.doesNotMatch(await run('codex', 'auto'), / -a on-request/); assert.match(await run('codex', 'plan'), /-s read-only -a on-request/); assert.match(await run('codex', 'bypass', true), /--dangerously-bypass-approvals-and-sandbox/);
   assert.match(await run('gemini', 'edits'), /--approval-mode auto_edit/); assert.match(await run('gemini', 'plan'), /--approval-mode plan/); assert.match(await run('cursor', 'plan'), /--mode ask/); assert.match(await run('kimi', 'plan'), /--plan/); assert.match(await run('kiro', 'bypass', true), /--trust-all-tools/);
-  for (const [p, m] of [['codex', 'edits'], ['opencode', 'bypass'], ['kiro', 'plan'], ['grok', 'auto']]) assert.equal(await run(p, m, true), 'permission_unsupported', `${p} ${m}`);
+  for (const [p, m] of [['codex', 'edits'], ['opencode', 'plan'], ['kiro', 'plan'], ['grok', 'auto']]) assert.equal(await run(p, m, true), 'permission_unsupported', `${p} ${m}`);
   for (const bad of ['yolo', '', 7, {}, ['auto'], '__proto__', 'manual; rm']) { const w = world(), r = await w.open({ permission: bad }); assert.equal(r.code, 'permission_invalid', JSON.stringify(bad)); assert.equal(w.ptys.length, 0); }
 });
 

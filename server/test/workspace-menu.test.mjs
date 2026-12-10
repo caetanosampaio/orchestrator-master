@@ -18,7 +18,7 @@ test('os modos da tela são exatamente os do servidor, na mesma ordem, e só o a
 
 test('modos do workspace: os de alguma IA instalada; e quem não oferece aparece na tela', () => {
   const list = [prov('claude'), prov('codex'), prov('gemini', false)];
-  assert.deepEqual(M.permsOfWorkspace(list).map((p) => p.id), ['default', 'ask', 'edits', 'auto', 'plan', 'bypass']); assert.deepEqual(M.permsOfWorkspace([prov('opencode')]).map((p) => p.id), ['default']); assert.deepEqual(M.permsOfWorkspace(null).map((p) => p.id), ['default']);
+  assert.deepEqual(M.permsOfWorkspace(list).map((p) => p.id), ['default', 'ask', 'edits', 'auto', 'plan', 'bypass']); assert.deepEqual(M.permsOfWorkspace([prov('opencode')]).map((p) => p.id), ['default', 'bypass'], 'OpenCode: acesso total (--auto)'); assert.deepEqual(M.permsOfWorkspace(null).map((p) => p.id), ['default']);
   assert.deepEqual(M.withoutPerm(list, 'edits').map((p) => p.id), ['codex'], 'só as instaladas'); assert.deepEqual(M.withoutPerm(list, 'default'), []); assert.deepEqual(M.withoutPerm(list, 'bypass'), []);
 });
 

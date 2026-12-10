@@ -68,7 +68,7 @@ test('status do sistema: IA nova só aparece quando instalada ou em uso', () => 
 
 test('Quem faz cada tarefa: só oferece IAs com o Maestro (o piloto e as linhas viram Maestro e etapas de missão)', () => {
   const v = H.harnessView({});
-  assert.deepEqual(v.providers, ['claude', 'codex', 'gemini'], 'o Gemini (nível 2) entra; OpenCode e Cursor não');
+  assert.deepEqual(v.providers, ['claude', 'codex', 'gemini', 'opencode'], 'Gemini e OpenCode (nível 2) entram; o Cursor não');
 });
 
 test('missões: as etapas oferecem as IAs que o servidor aceita em etapa (com o Maestro); o planejador, só as que podem planejar', () => {

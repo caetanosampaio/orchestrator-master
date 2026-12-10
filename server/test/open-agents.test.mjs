@@ -118,7 +118,7 @@ test('modo padrão: vale onde o workspace não escolheu; pedido explícito vence
 
 test('papel Assistente: edita, conversa, coordena; não é vaga de time nem etapa de missão; IA sem coordenação não o abre', async () => {
   assert.equal(T.ROLES.assistant.edits, true); assert.ok(!T.TEAM_ROLES.includes('assistant')); assert.ok(!(await import('../flows.js')).STEP_ROLES.includes('assistant')); assert.ok(/^[\x20-\x7e]+$/.test(T.ROLES.assistant.prompt) && !/[&|<>^%"`]/.test(T.ROLES.assistant.prompt), 'sem acentos nem metacaracteres de shell');
-  const r = await mgr().create({ workspaceId: 'ws_aaaaaaaa', role: 'assistant', view: 'chat' }); assert.ok(r.ok, r.error); assert.equal(r.session.chat, 'full'); assert.equal((await mgr().create({ workspaceId: 'ws_aaaaaaaa', role: 'assistant', provider: 'opencode' })).code, 'provider_no_coordination');
+  const r = await mgr().create({ workspaceId: 'ws_aaaaaaaa', role: 'assistant', view: 'chat' }); assert.ok(r.ok, r.error); assert.equal(r.session.chat, 'full'); assert.equal((await mgr().create({ workspaceId: 'ws_aaaaaaaa', role: 'assistant', provider: 'kimi' })).code, 'provider_no_coordination');
 });
 
 test('com o gerente de terminais REAL: o pedido conhece o workspace de quem pediu e abre nele', async () => {
