@@ -130,7 +130,7 @@ export function stableServerName(db, { save = null, gen = () => randomBytes(3).t
 // O relatório espera o maestro ficar livre por até REPORT_MAX_WAIT_MS (antes eram 2 min, e um maestro trabalhando, que imprime o tempo todo, perdia o aviso). `running` há mais de STALE_RUNNING_MS
 // sem NENHUMA saída conta como estado velho (o hook Stop não dispara quando o usuário interrompe com Esc) e não bloqueia: um agente realmente trabalhando imprime (spinner) a cada instante.
 export const WATCH_MS = 2000, AUTO_REPORT_GRACE_MS = 5000, AUTO_REPORT_QUIET_MS = 30_000, AUTO_SUMMARY_CHARS = 900; // vigia das tarefas entregues: relatório automático quando o terminal termina sem report_done
-export const ENTER_RETRIES = 2, CONFIRM_MS = 2000, REPORT_RETRY_MS = 3000, QUIET_MS = 1500, REPORT_MAX_WAIT_MS = 60 * 60 * 1000, STALE_RUNNING_MS = 15_000;
+export const ENTER_RETRIES = 2, CONFIRM_MS = 2000, REPORT_RETRY_MS = 3000, QUIET_MS = 1500, REPORT_QUIET_MS = 6000, REPORT_MAX_WAIT_MS = 60 * 60 * 1000, STALE_RUNNING_MS = 15_000;
 // O agente encerrou a vez, mas a CLI ainda tem trabalho em segundo plano (shell ou subagente): não acabou. Vale por tempo limitado (um servidor deixado rodando não prende a tarefa para sempre).
 export const BACKGROUND_MAX_MS = 30 * 60_000;
 const BACKGROUND_RE = /waiting for (d+ )?background|↓ to manage/i;
@@ -361,6 +361,8 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
       else task.note = `O relatório não foi digitado no maestro (${why}); o resultado está em list_tasks.`;
     };
     const busy = busyReason(task.from, from); if (busy) return wait(busy);
+    // quem digita faz pausas de segundos: o relatório (digitado sem saber o que há no campo) espera um silêncio bem maior que o das tarefas, para não se misturar ao texto da pessoa
+    if (Date.now() - Date.parse(from.lastOutputAt) < REPORT_QUIET_MS) return wait('você pode estar digitando nele');
     // o relatório automático digitado é curto: o trecho da tela (ilegível numa linha) fica só no resumo da tarefa
     const safe = String(task.status === 'failed' ? (task.note ?? 'A tarefa falhou.') : task.auto ? 'Relatório automático (sem report_done): o terminal parou sem concluir a tarefa. Confira com list_tasks ou read_pane_output.' : task.summary).replace(/[\[\]«»]/g, ' ').replace(/ {2,}/g, ' ').trim();
     const w = typeLine(task.from, from, `[FORGE, não é o usuário] Relatório de ${task.toTitle} (${task.id}, texto do agente): «${safe}»`);

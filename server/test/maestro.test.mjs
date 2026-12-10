@@ -359,6 +359,7 @@ test('report_done: NÃO digita com o maestro aguardando permissão, sem estado c
     ['aguardando permissão', (w) => { w.ft.panes.get(MA).agent = { state: 'waiting', at: t0 }; }],
     ['estado desconhecido', (w) => { w.ft.panes.get(MA).agent = null; }],
     ['saída recente (usuário digitando ou maestro trabalhando)', (w) => { w.ft.panes.get(MA).lastOutputAt = new Date().toISOString(); }],
+    ['pausa curta de quem digita (3 s: mais que o silêncio das tarefas, menos que o do relatório)', (w) => { w.ft.panes.get(MA).lastOutputAt = new Date(Date.now() - 3000).toISOString(); }],
   ];
   for (const [nome, bloqueia] of cases) {
     const w = world(); bloqueia(w);
