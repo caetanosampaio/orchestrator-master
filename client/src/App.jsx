@@ -6,6 +6,7 @@ import DesktopTitleBar, { desktopInfo } from './components/DesktopTitleBar.jsx';
 import Home from './pages/Home.jsx';
 import Cockpit from './pages/Cockpit.jsx';
 import Missions from './pages/Missions.jsx';
+import Automations from './pages/Automations.jsx';
 import Settings from './pages/Settings.jsx';
 import Setup from './pages/Setup.jsx';
 import AiPrepare from './components/AiPrepare.jsx';
@@ -120,7 +121,7 @@ function ForgeApp() {
   const [prefs, setPref] = usePrefs();
   const auth = useAuth();
   const { error, toast, state, openWorkspaceIds, act, workspaces, terminals, workingIds, setHiddenTerminals, workEnds, notify } = useStore();
-  const [view, setView] = useState(() => (location.hash.startsWith('#/settings') ? 'settings' : location.hash.startsWith('#/missions') ? 'missions' : location.hash.startsWith('#/cockpit') ? 'cockpit' : 'home')); // página: 'home' (Início, a de abertura: #/ ou #/home) | 'cockpit' (terminais) | 'missions' (central de missões) | 'settings' (Configurações; #/settings: link antigo)
+  const [view, setView] = useState(() => (location.hash.startsWith('#/settings') ? 'settings' : location.hash.startsWith('#/missions') ? 'missions' : location.hash.startsWith('#/cockpit') ? 'cockpit' : location.hash.startsWith('#/automations') ? 'automations' : 'home')); // página: 'home' (Início, a de abertura: #/ ou #/home) | 'cockpit' (terminais) | 'missions' (central de missões) | 'settings' (Configurações; #/settings: link antigo)
   const backTo = useRef(view === 'settings' ? 'home' : view); // de onde as Configurações foram abertas: o "Voltar" retorna para lá
   const cockpitFrom = useRef(view === 'cockpit' ? 'cockpit' : 'home'); // última página do Cockpit (Início ou Terminais): o "Voltar ao Cockpit" das Missões retorna para lá
   useEffect(() => { if (view === 'home' || view === 'cockpit') cockpitFrom.current = view; }, [view]);
@@ -137,7 +138,7 @@ function ForgeApp() {
   useLiveAutoOpen({ wsId: state?.activeWorkspace?.id ?? null, flows: flowsData.flows, sessions: terminals?.sessions, workingIds, liveOpen, open: autoOpenLive, hidden: liveHidden });
   const termStream = useMemo(() => createTerminalStream(), []); // UMA conexão SSE de terminais para o Cockpit e para o dock da página Missões (o servidor limita as conexões)
   useEffect(() => () => termStream.close(), [termStream]);
-  const goView = useCallback((v) => { setView(v); setNavOpen(false); history.replaceState(null, '', v === 'missions' ? '#/missions' : v === 'settings' ? '#/settings' : v === 'cockpit' ? '#/cockpit' : location.pathname + location.search); }, []); // Início = sem hash (é o padrão)
+  const goView = useCallback((v) => { setView(v); setNavOpen(false); history.replaceState(null, '', v === 'missions' ? '#/missions' : v === 'automations' ? '#/automations' : v === 'settings' ? '#/settings' : v === 'cockpit' ? '#/cockpit' : location.pathname + location.search); }, []); // Início = sem hash (é o padrão)
   /** "Terminais" de uma missão: abre e ativa o workspace dela e volta ao Cockpit. */
   const openCockpit = useCallback(async (workspaceId) => {
     if (workspaceId) await act(async () => { if (!(openWorkspaceIds ?? []).includes(workspaceId)) await nav.openWorkspace(workspaceId); return nav.activateWorkspace(workspaceId); });
@@ -153,7 +154,7 @@ function ForgeApp() {
   const openSettings = useCallback((tab) => { setNavOpen(false); setSettingsTab(typeof tab === 'string' ? tab : 'perfil'); setSettingsKey((k) => k + 1); if (view !== 'settings') backTo.current = view; goView('settings'); }, [view, goView]); // o botão da engrenagem chama com o evento: só texto vale como aba
   // #/rota vinda de fora (menu da bandeja / barra de menus do app desktop): troca de página sem recarregar
   useEffect(() => {
-    const on = () => { const h = location.hash; if (h.startsWith('#/settings')) openSettings(/^#\/settings\/([a-z-]+)/.exec(h)?.[1]); else if (h.startsWith('#/missions')) goView('missions'); else if (h.startsWith('#/cockpit')) goView('cockpit'); else if (h === '#/home') goView('home'); };
+    const on = () => { const h = location.hash; if (h.startsWith('#/settings')) openSettings(/^#\/settings\/([a-z-]+)/.exec(h)?.[1]); else if (h.startsWith('#/missions')) goView('missions'); else if (h.startsWith('#/automations')) goView('automations'); else if (h.startsWith('#/cockpit')) goView('cockpit'); else if (h === '#/home') goView('home'); };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, [goView, openSettings]);
@@ -195,6 +196,7 @@ function ForgeApp() {
             {view === 'home' && <div className="fx-view fx-page"><AsciiBackdrop className="fx-ascii-bg" scene="forge" themeOnly="ascii" cx={0.8} h={4.6} /><Home onOpenWorkspaces={openWorkspaces} onOpenWorkspace={openCockpit} /></div>}
             {view === 'missions' && <div className="fx-view fx-page"><AsciiBackdrop className="fx-ascii-bg" scene="sword" themeOnly="ascii" cx={0.8} cy={0.73} h={2.8} smoke={0.08} /><Missions onOpenCockpit={openCockpit} data={flowsData} stream={termStream} onBack={backToCockpit} backLabel={cockpitFrom.current === 'cockpit' ? 'Terminais' : 'Início'} narrow={narrow}
               side={{ onView: goView, onOpenSessions: openSessions, onOpenSettings: openSettings, onOpenWorkspaces: openWorkspaces, desktop }} /></div>}
+            {view === 'automations' && <div className="fx-view fx-page"><Automations narrow={narrow} /></div>}
             {settings && <Settings key={settingsKey} initial={settingsTab} onClose={closeSettings} onOpenWorkspaces={openWorkspaces} />}
           </main>
         </div>

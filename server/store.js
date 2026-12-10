@@ -26,6 +26,7 @@ function initial() {
     activity: [],
     flows: [], // Missions v2 (flows.js): definições de missão e execuções. Banco novo não tem `missions` (ciclo antigo removido); num banco antigo o campo fica intacto e inerte
     flowRuns: [],
+    bots: [], // Automações (bots.js): registro dos bots; banco antigo sem o campo é lido como lista vazia
   };
 }
 

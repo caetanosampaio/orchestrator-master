@@ -74,3 +74,8 @@ Bot = { id: 'bot_' + 8 hex, name, title, description, instructions,
 - `DELETE /api/bots/:id` → `{ deleted: true }`; remove também a pasta `<dataDir>/bots/<id>/` (só dentro de `<dataDir>/bots`, nunca fora).
 - `POST /api/bots/:id/duplicate` → 201 `{ bot }` (nome "X (cópia)", mesmo avatar e cérebro, sem fixar, `lastMessage` nulo).
 - Persistência em `db.bots` (array) com `saveOrThrow` + rollback; criar a pasta do bot é parte da criação (falha desfaz). Sem SSE na fase 1: a interface busca de novo depois de cada mudança.
+
+## Adiado da fase 1 (decidido na revisão)
+- Menu do bot: "Abrir em nova janela" e "Mover para" ficam para quando houver pastas de bots e janelas separadas (não fazem sentido sem chat).
+- Seletores de boneco e cor ainda sem setas do teclado entre as opções (cada uma é um botão alcançável por Tab).
+- Se a lista falhar ao recarregar depois de criar, o aviso aparece, mas ainda sem botão "Tentar de novo".

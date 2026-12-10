@@ -1,0 +1,135 @@
+// Automações (bots), fase 1: lógica pura da interface (docs/automacoes-spec.md, "Contrato da fase 1").
+// Lista, busca, ordem, formulário (validação e corpo das chamadas), sugestões, menu do bot. Nada de rede nem de React: testado em server/test/bots-view.test.mjs.
+import { CAST } from './cast.mjs';
+
+export const LIMITS = Object.freeze({ name: 60, title: 120, description: 2000, instructions: 8000, bots: 100 });
+
+/** Grade de cores do boneco (2 linhas de 9, como na referência). `color` do bot é sempre #rrggbb. */
+export const BOT_COLORS = Object.freeze([
+  '#ec4899', '#ef4444', '#f59e0b', '#eab308', '#84cc16', '#22c55e', '#14b8a6', '#06b6d4', '#3b82f6',
+  '#4f46e5', '#6366f1', '#8b5cf6', '#d946ef', '#fb7185', '#be123c', '#92400e', '#d4b483', '#9ca3af',
+]);
+export const HEX = /^#[0-9a-f]{6}$/i;
+const isCast = (id) => CAST.some((c) => c.ai === id);
+
+/** Sugestões prontas da tela de criar: nome + "em que ajudar" + boneco e cor sugeridos. */
+export const SUGGESTIONS = Object.freeze([
+  { id: 'email', name: 'Assistente de e-mail', description: 'Rascunha respostas e não deixa nenhum retorno passar.', cast: 'opencode', color: '#ec4899' },
+  { id: 'research', name: 'Pesquisador', description: 'Pesquisa um tema na web, compara fontes e entrega um resumo com os links.', cast: 'antigravity', color: '#3b82f6' },
+  { id: 'consult', name: 'Consultor', description: 'Analisa uma situação do meu negócio e propõe opções com prós, contras e próximos passos.', cast: 'copilot', color: '#eab308' },
+  { id: 'dispatch', name: 'Disparador de mensagens', description: 'Prepara e envia mensagens para uma lista de contatos, uma por vez, e registra as respostas.', cast: 'codex', color: '#22c55e' },
+  { id: 'organizer', name: 'Organizador pessoal', description: 'Transforma notas, pendências e tarefas em um plano simples.', cast: 'claude', color: '#f59e0b' },
+  { id: 'tutor', name: 'Tutor de estudos', description: 'Explica temas difíceis e cria planos de estudo.', cast: 'gemini', color: '#6366f1' },
+]);
+
+const str = (v) => (typeof v === 'string' ? v : '');
+const pickRand = (list, rand) => list[Math.min(list.length - 1, Math.floor(rand() * list.length))];
+
+/** Formulário novo: boneco e cor sorteados (`rand` injetável nos testes), cérebro no provider padrão, modelo e esforço no padrão. */
+export function newDraft({ provider = 'claude', rand = Math.random } = {}) {
+  return { name: '', title: '', description: '', instructions: '', cast: pickRand(CAST, rand).ai, color: pickRand(BOT_COLORS, rand), provider: str(provider) || 'claude', model: '', effort: '' };
+}
+/** Formulário preenchido a partir de um bot (edição). */
+export function draftFromBot(bot) {
+  const b = bot ?? {};
+  return {
+    name: str(b.name), title: str(b.title), description: str(b.description), instructions: str(b.instructions),
+    cast: isCast(b.avatar?.cast) ? b.avatar.cast : CAST[0].ai, color: HEX.test(str(b.avatar?.color)) ? b.avatar.color.toLowerCase() : BOT_COLORS[0],
+    provider: str(b.brain?.provider) || 'claude', model: str(b.brain?.model), effort: str(b.brain?.effort),
+  };
+}
+/** Aplica uma sugestão: nome, descrição, boneco e cor; o cérebro escolhido fica como está. */
+export function applySuggestion(draft, s) {
+  if (!s) return draft;
+  return { ...draft, name: s.name, description: s.description, cast: isCast(s.cast) ? s.cast : draft.cast, color: HEX.test(s.color) ? s.color : draft.color };
+}
+
+/**
+ * Valida o formulário. Devolve { ok, errors: { campo: 'texto' } } com a mensagem do primeiro problema de cada campo.
+ * Na criação a descrição ("em que ajudar") é obrigatória; na edição só o tamanho conta.
+ */
+export function validateDraft(d, { create = false } = {}) {
+  const errors = {}, name = str(d?.name).trim(), desc = str(d?.description).trim();
+  if (!name) errors.name = 'Dê um nome ao agente.';
+  else if (name.length > LIMITS.name) errors.name = `O nome tem no máximo ${LIMITS.name} letras.`;
+  if (create && !desc) errors.description = 'Conte em que este agente deve ajudar.';
+  else if (str(d?.description).length > LIMITS.description) errors.description = `A descrição tem no máximo ${LIMITS.description} letras.`;
+  if (str(d?.title).trim().length > LIMITS.title) errors.title = `O título tem no máximo ${LIMITS.title} letras.`;
+  if (str(d?.instructions).length > LIMITS.instructions) errors.instructions = `As instruções têm no máximo ${LIMITS.instructions} letras.`;
+  if (!isCast(d?.cast)) errors.cast = 'Escolha um boneco.';
+  if (!HEX.test(str(d?.color))) errors.color = 'Escolha uma cor.';
+  return { ok: Object.keys(errors).length === 0, errors };
+}
+
+/** Corpo do POST /api/bots. Modelo e esforço vazios = padrão (omitidos). */
+export function createBody(d) {
+  const brain = { provider: d.provider || 'claude' };
+  if (d.model) brain.model = d.model;
+  if (d.effort) brain.effort = d.effort;
+  const body = { name: d.name.trim(), description: str(d.description).trim(), avatar: { cast: d.cast, color: d.color.toLowerCase() }, brain };
+  if (str(d.title).trim()) body.title = d.title.trim();
+  if (str(d.instructions).trim()) body.instructions = d.instructions.trim();
+  return body;
+}
+
+/** Corpo do PATCH: só o que mudou em relação ao bot salvo (null = nada a salvar). Campos do contrato; avatar e brain vão inteiros. */
+export function patchBody(bot, d) {
+  const cur = draftFromBot(bot), out = {};
+  for (const k of ['name', 'title', 'description', 'instructions']) { const v = k === 'name' || k === 'title' ? str(d[k]).trim() : str(d[k]); if (v !== cur[k]) out[k] = v; }
+  if (d.cast !== cur.cast || str(d.color).toLowerCase() !== cur.color) out.avatar = { cast: d.cast, color: d.color.toLowerCase() };
+  if (d.provider !== cur.provider || d.model !== cur.model || d.effort !== cur.effort) out.brain = { provider: d.provider || 'claude', model: d.model || null, effort: d.effort || null };
+  return Object.keys(out).length ? out : null;
+}
+export const isDirty = (bot, d) => patchBody(bot, d) !== null;
+
+/** Fixados primeiro, depois o mais recente (updatedAt). A API já ordena; a interface repete para refletir a mudança na hora. */
+export function sortBots(bots) {
+  const t = (b) => Date.parse(b?.updatedAt) || 0;
+  return [...(Array.isArray(bots) ? bots : [])].sort((a, b) => (b.pinned === true) - (a.pinned === true) || t(b) - t(a));
+}
+const fold = (s) => str(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/** Busca por nome, título, descrição ou última mensagem (sem acento, sem maiúsculas). */
+export function filterBots(bots, query) {
+  const q = fold(query).trim(); if (!q) return bots;
+  return bots.filter((b) => [b.name, b.title, b.description, b.lastMessage?.text].some((x) => fold(x).includes(q)));
+}
+
+/** Data curta da linha: hoje = hora; senão "23 de nov."; ano diferente = com o ano. */
+export function shortDate(iso, now = Date.now()) {
+  const t = Date.parse(iso); if (!Number.isFinite(t)) return '';
+  const d = new Date(t), n = new Date(now);
+  if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleDateString('pt-BR', d.getFullYear() === n.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+}
+const oneLine = (s, max = 90) => { const t = str(s).replace(/\s+/g, ' ').trim(); return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t; };
+
+/** Linhas da lista: busca + ordem, com o texto de apoio (última mensagem, senão o título ou o começo da descrição) e a data. */
+export function botRows(bots, { query = '', now = Date.now() } = {}) {
+  return filterBots(sortBots(bots), query).map((b) => ({
+    id: b.id, name: b.name, cast: b.avatar?.cast, color: b.avatar?.color,
+    preview: b.lastMessage?.text ? oneLine(b.lastMessage.text) : oneLine(b.title || b.description) || 'Sem mensagens ainda',
+    date: shortDate(b.lastMessage?.at ?? b.updatedAt, now), pinned: b.pinned === true, unread: b.unread === true, muted: b.muted === true, hidden: b.hidden === true,
+  }));
+}
+
+/** Itens do menu do bot, na ordem da spec. `kind`: 'danger' pede confirmação. `patch` = corpo do PATCH quando é uma troca simples. */
+export function menuItems(bot) {
+  const b = bot ?? {};
+  return [
+    { id: 'pin', label: b.pinned ? 'Desafixar' : 'Fixar', icon: 'pin', patch: { pinned: !b.pinned } },
+    { id: 'unread', label: b.unread ? 'Marcar como lido' : 'Marcar como não lido', icon: 'dot', patch: { unread: !b.unread } },
+    { id: 'mute', label: b.muted ? 'Reativar notificações' : 'Silenciar', icon: 'bell', patch: { muted: !b.muted } },
+    { id: 'edit', label: 'Editar', icon: 'pencil' },
+    { id: 'duplicate', label: 'Duplicar', icon: 'copy' },
+    { id: 'hide', label: b.hidden ? 'Exibir na lista' : 'Ocultar', icon: 'eye', patch: { hidden: !b.hidden } },
+    { id: 'delete', label: 'Excluir', icon: 'trash', kind: 'danger' },
+  ];
+}
+
+/** Texto da confirmação de exclusão. */
+export const deleteWarning = (bot) => `Excluir “${str(bot?.name)}” apaga o agente e a pasta dele (arquivos e memórias). Isto não pode ser desfeito.`;
+
+/** Modelo/esforço vazios = "padrão" nas listas do servidor; converte o par do seletor (`{model}` ou `{effort}`) no formulário. */
+export const withBrainPick = (d, pick) => ({ ...d, ...(Object.hasOwn(pick ?? {}, 'model') ? { model: str(pick.model) } : {}), ...(Object.hasOwn(pick ?? {}, 'effort') ? { effort: str(pick.effort) } : {}) });
+/** Trocar de IA zera modelo e esforço (as listas são de cada IA). */
+export const withProvider = (d, provider) => (provider === d.provider ? d : { ...d, provider, model: '', effort: '' });
