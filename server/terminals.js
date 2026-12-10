@@ -172,7 +172,7 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
   }
   const revokeChat = (id) => { try { chat?.approvals?.revoke?.(id); } catch { /* informativo */ } };
   const revokeMcp = (id) => { try { mcp?.revoke?.(id); } catch { /* informativo */ } };
-  // Arquivos do pane (providers/*.js paneFiles: Gemini, Copilot): uma pasta só do terminal, 0700/0600, apagada quando ele acaba. O Gemini não grava o token (vai no ambiente);
+  // Arquivos do pane (providers/*.js paneFiles: Gemini, OpenCode, Copilot): uma pasta só do terminal, 0700/0600, apagada quando ele acaba. Gemini e OpenCode não gravam o token (vai no ambiente);
   // o Copilot SIM (mcp.json do --additional-mcp-config). No Windows o `mode` não vale: a pasta base recebe a ACL só do usuário (lockDir, a mesma da pasta mcp/ do Maestro)
   // antes do primeiro arquivo. Na partida não há terminal vivo: sobras de uma execução anterior que caiu são apagadas.
   const paneDirOf = (id) => (paneFilesDir && /^term_[A-Za-z0-9]{1,40}$/.test(String(id)) ? path.join(paneFilesDir, id) : null);

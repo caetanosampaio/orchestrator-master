@@ -1,4 +1,4 @@
-// Gemini CLI (NÍVEL 2: com o Maestro, a confirmar pela conexão real), Cursor CLI (NÍVEL 2 parcial: só vagas que recebem tarefas) e OpenCode (NÍVEL 1: só terminal): detecção no PATH, argumentos de cada CLI, estado do Gemini pelo título do terminal, o
+// Gemini CLI (NÍVEL 2: com o Maestro, a confirmar pela conexão real), Cursor CLI e OpenCode (NÍVEL 2: vagas que recebem tarefas): detecção no PATH, argumentos de cada CLI, estado do Gemini pelo título do terminal, o
 // registro (capacidades, opções fechadas) e as recusas (Maestro, time, squad, missão e planejador). PTY SIMULADO (nenhuma CLI real), banco em memória, ORCH_DATA_DIR temporário.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ process.env.CODEX_HOME = path.join(tmp, 'codex-home'); // terminais do Codex sim
 const P = await import('../providers/index.js');
 const { resolveOnPath, withoutClaudeEnv } = await import('../providers/cli-path.js');
 const { geminiProvider, geminiOscState } = await import('../providers/gemini.js');
-const { opencodeProvider } = await import('../providers/opencode.js');
+const { opencodeProvider, opencodePaneFiles } = await import('../providers/opencode.js');
 const { cursorProvider, resolveCursor } = await import('../providers/cursor.js');
 const T = await import('../terminals.js');
 const TT = await import('../team-templates.js');
@@ -23,7 +23,7 @@ const PC = await import('../project-config.js');
 const M = await import('../maestro.js');
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-const NEW = ['gemini', 'opencode', 'cursor'], FREE = ['opencode'];
+const NEW = ['gemini', 'opencode', 'cursor'];
 const bin = (name, files) => { const d = path.join(tmp, name); fs.mkdirSync(d, { recursive: true }); for (const f of files) fs.writeFileSync(path.join(d, f), '#!/bin/sh\n'); return d; };
 
 test('resolveOnPath: primeiro nome achado no PATH, na ordem; .cmd no Windows vai pelo cmd.exe; nome fora do padrão nunca vira executável; ausente = null', () => {
@@ -81,12 +81,12 @@ test('estado do Gemini: o símbolo do título do terminal (◇ pronto, ✦ traba
   assert.equal(geminiOscState('\x1b]0;' + 'x'.repeat(400)).carry, '', 'sequência sem fim e longa demais não fica presa');
 });
 
-test('registro: os cinco provedores; Gemini e Cursor com coordenação a confirmar (o Cursor sem liderar nem ser etapa), OpenCode sem; opções fechadas; ambiente sem variáveis do Claude; configuração de projeto de cada um', () => {
+test('registro: os cinco provedores; Gemini, Cursor e OpenCode com coordenação a confirmar; opções fechadas, ambiente e configuração de projeto', () => {
   assert.deepEqual(P.providerIds().slice(0, 5), ['claude', 'codex', ...NEW], 'as cinco seguintes em more-providers.test.mjs');
   for (const id of NEW) {
     const p = P.getProvider(id);
     assert.ok(Object.isFrozen(p) && Object.isFrozen(p.capabilities), id);
-    assert.equal(P.coordinates(id), id !== 'opencode', `${id}: Gemini e Cursor coordenam`); assert.equal(P.needsProof(id), id !== 'opencode'); assert.equal(P.canLead(id), id === 'gemini', `${id}: Maestro`); assert.equal(P.canStep(id), id === 'gemini', `${id}: etapa`); assert.equal(P.canPlan(id), false, `${id}: não abre o planejador`); assert.equal(p.capabilities.resume, false); assert.equal(p.capabilities.plugins, false); assert.equal(p.capabilities.transcript, false);
+    assert.equal(P.coordinates(id), true, `${id}: coordena`); assert.equal(P.needsProof(id), true); assert.equal(P.canLead(id), id === 'gemini', `${id}: Maestro`); assert.equal(P.canStep(id), id === 'gemini', `${id}: etapa`); assert.equal(P.canPlan(id), false, `${id}: não abre o planejador`); assert.equal(p.capabilities.resume, false); assert.equal(p.capabilities.plugins, false); assert.equal(p.capabilities.transcript, false);
     assert.match(P.noCoordinationMessage(id), new RegExp(p.label.replace(/[()]/g, ''))); assert.equal(typeof p.install, 'string'); assert.match(p.notFoundMessage, /não foi encontrado no PATH/);
     assert.deepEqual(p.envFor({ PATH: '/bin', CLAUDE_CODE_CHILD_SESSION: '1', ANTHROPIC_API_KEY: 'k', GEMINI_API_KEY: 'g' }), { PATH: '/bin', GEMINI_API_KEY: 'g' });
     assert.equal(P.accountSpecOf(id), null, `${id}: sem contas do FORGE`);
@@ -124,43 +124,46 @@ function world(over = {}) {
   return { spawned, db, mgr: mk(), mk, issued, inspected }; // mk: outro gerente sobre o MESMO banco (simula o servidor reiniciado)
 }
 
-test('terminais: OpenCode e Cursor abrem como terminal livre, com os argumentos deles, SEM credencial do Maestro, sem papel e sem token no ambiente', async () => {
-  for (const id of FREE) {
-    const w = world();
-    const r = await w.mgr.create({ role: 'builder', provider: id });
-    assert.equal(r.ok, true, `${id}: ${r.error}`); assert.equal(r.session.provider, id);
-    const p = w.spawned[0];
-    assert.equal(p.file, `/fake/${id}`); assert.deepEqual(p.args, P.getProvider(id).paneArgs({}), `${id}: só os argumentos do adaptador`);
-    assert.equal(w.issued.length, 0, `${id}: nenhuma credencial do Maestro emitida`); assert.equal(w.db.terminalSessions[0].usesMcp, false);
-    assert.equal(p.opts.env.FORGE_MCP_TOKEN, undefined); assert.equal(p.opts.env.CLAUDE_CODE_CHILD_SESSION, undefined);
-    assert.deepEqual(w.inspected[0], P.getProvider(id).projectConfig, `${id}: inspeciona a configuração de projeto dele`);
-    assert.equal(w.mgr.list()[0].usage, null, `${id}: sem leitura de consumo`);
-  }
-  const w = world();
-  const g = await w.mgr.create({ role: 'reviewer', provider: 'gemini', model: 'pro' }); assert.equal(g.ok, true, g.error);
-  assert.equal(w.issued[0].file, false, 'Gemini: credencial sem arquivo (token no ambiente)');
-  assert.deepEqual(w.spawned[0].args, ['--approval-mode', 'default', '-m', 'pro']);
-  assert.equal((await w.mgr.create({ provider: 'gemini', model: 'opus' })).code, 'model_invalid', 'modelo de outra IA é recusado');
-  assert.equal((await w.mgr.create({ provider: 'cursor', role: 'planner' })).code, 'provider_no_planner', 'o Cursor não abre o planejador de missão');
+test('OpenCode: arquivo do pane conecta o MCP do FORGE, entrega o papel e mantém o token só no ambiente', async () => {
+  const mcp = { url: 'http://127.0.0.1:4999/mcp', serverName: 'forge_ab12cd', token: 'segredo' };
+  const out = opencodePaneFiles({ dir: '/tmp/forge/term_x', prompt: 'Voce e o CONSTRUTOR', mcp });
+  assert.deepEqual(out.env, { OPENCODE_CONFIG: path.join('/tmp/forge/term_x', 'opencode.json') });
+  const config = JSON.parse(out.files['opencode.json']);
+  assert.equal(config.default_agent, 'forge_forge_ab12cd');
+  assert.equal(config.agents.forge_forge_ab12cd.system, 'Voce e o CONSTRUTOR');
+  assert.deepEqual(config.mcp.servers.forge_ab12cd, {
+    type: 'remote', url: mcp.url, oauth: false,
+    headers: { Authorization: 'Bearer {env:FORGE_MCP_TOKEN}' }, codemode: false,
+  });
+  assert.ok(!out.files['opencode.json'].includes(mcp.token), 'o token não é gravado');
+  assert.deepEqual(opencodePaneFiles({ dir: '/tmp/forge/term_x', mcp: { ...mcp, url: 'https://example.com/mcp' } }), { files: {}, env: {} }, 'URL externa recusada');
+  assert.deepEqual(opencodePaneFiles({ dir: '/tmp/forge/term_x', mcp: null }), { files: {}, env: {} });
+
+  const dir = fs.mkdtempSync(path.join(tmp, 'opencode-pane-'));
+  const w = world({ paneFilesDir: dir });
+  const r = await w.mgr.create({ role: 'builder', provider: 'opencode' });
+  assert.equal(r.ok, true, r.error); assert.equal(w.db.terminalSessions[0].usesMcp, true);
+  assert.equal(w.issued[0].file, false, 'credencial transportada pelo ambiente');
+  const p = w.spawned[0], configPath = p.opts.env.OPENCODE_CONFIG;
+  assert.equal(p.opts.env.FORGE_MCP_TOKEN, 'e'.repeat(48));
+  assert.equal(configPath, path.join(dir, r.session.id, 'opencode.json'));
+  assert.ok(!fs.readFileSync(configPath, 'utf8').includes('e'.repeat(48)), 'o token não aparece no arquivo');
+  assert.match(fs.readFileSync(configPath, 'utf8'), /CONSTRUTOR/, 'papel incluído no agente do OpenCode');
+  p.exit(0);
+  assert.ok(!fs.existsSync(path.dirname(configPath)), 'arquivos temporários removidos ao fechar o terminal');
 });
 
-test('terminais: sem coordenação, recusa Maestro, vaga de time, squad e etapa de missão (409, nada aberto); OpenCode e Gemini não abrem o planejador', async () => {
-  for (const id of FREE) {
-    const w = world();
-    for (const [opts, second] of [[{ role: 'maestro', provider: id }], [{ role: 'builder', provider: id, squadId: 'sq_1' }], [{ role: 'builder', provider: id }, { flowWorktreeId: 'wt_1' }]]) {
-      const r = await w.mgr.create(opts, second ?? {});
-      assert.equal(r.status, 409, `${id} ${JSON.stringify(opts)}`); assert.equal(r.code, 'provider_no_coordination'); assert.match(r.error, /Maestro/);
-    }
-    assert.equal(w.spawned.length, 0, `${id}: nada foi aberto`); assert.equal(w.issued.length, 0);
-  }
+test('OpenCode e Gemini não abrem o planejador nem lideram; OpenCode participa de tarefas de time', async () => {
   const w = world();
   const r = await w.mgr.create({ role: 'planner', provider: 'opencode' });
   assert.equal(r.status, 409); assert.equal(r.code, 'provider_no_read_only'); assert.equal(w.spawned.length, 0);
   const gp = await w.mgr.create({ role: 'planner', provider: 'gemini' });
   assert.equal(gp.status, 409); assert.equal(gp.code, 'provider_no_planner'); assert.equal(w.spawned.length, 0);
-  const team = world({ findTemplate: () => ({ id: 'tpl_x', name: 'T', slots: [{ role: 'builder', provider: 'opencode' }] }) });
+  const team = world({ paneFilesDir: fs.mkdtempSync(path.join(tmp, 'opencode-team-')), findTemplate: () => ({ id: 'tpl_x', name: 'T', slots: [{ role: 'builder', provider: 'opencode' }] }) });
   const t = await team.mgr.create({ role: 'builder', provider: 'opencode', templateId: 'tpl_x', slotIndex: 0 });
-  assert.equal(t.code, 'provider_no_coordination', 'vaga de time (mesmo de um time antigo gravado) é recusada'); assert.equal(team.spawned.length, 0);
+  assert.equal(t.ok, true, t.error); assert.equal(team.db.terminalSessions[0].usesMcp, true);
+  assert.equal((await w.mgr.create({ role: 'maestro', provider: 'opencode' })).code, 'provider_no_lead');
+  assert.equal((await w.mgr.create({ role: 'builder', provider: 'opencode' }, { flowWorktreeId: 'wt_1' })).code, 'provider_no_step');
 });
 
 test('terminais: providers() traz disponibilidade, capacidades (retomada, skills, coordenação, somente leitura), o comando de instalação e o aviso de permissões', () => {
@@ -170,7 +173,7 @@ test('terminais: providers() traz disponibilidade, capacidades (retomada, skills
   assert.deepEqual(list[0].capabilities, { resume: true, plugins: true, mcp: true, readOnly: true, chat: true, modelOnResume: true }); // chat: só quem tem o modo chat completo; modelOnResume: troca de modelo no meio da conversa
   assert.deepEqual(list[2].capabilities, { resume: false, plugins: false, mcp: true, readOnly: true, mcpVerified: false, planner: false });
   assert.deepEqual(list[4].capabilities, { resume: false, plugins: false, mcp: true, readOnly: true, mcpVerified: false, planner: false, state: false, rolePrompt: false });
-  assert.deepEqual(list[3].capabilities, { resume: false, plugins: false, mcp: false, readOnly: false });
+  assert.deepEqual(list[3].capabilities, { resume: false, plugins: false, mcp: true, mcpVerified: false, state: false, readOnly: false });
   assert.equal(list[2].install, 'npm i -g @google/gemini-cli'); assert.match(list[3].note, /permissões seguem a configuração do próprio OpenCode/);
   assert.equal(list[0].install, undefined, 'Claude e Codex sem install aqui (já têm a tela própria)');
 });
@@ -185,15 +188,12 @@ test('estado do Gemini chega ao terminal pelo título (sem hooks): trabalhando -
   w.spawned[0].feed('\x1b]0;◇  Ready\x07'); assert.equal(state(), 'idle');
 });
 
-test('times e missões: vaga ou etapa com IA sem coordenação é recusada na validação, com a mensagem do Maestro; o Gemini (nível 2) entra', () => {
+test('times e missões: OpenCode e Cursor recebem tarefas em vagas, mas não lideram nem são etapas; Gemini também lidera e entra em missões', () => {
   assert.equal(TT.validateTemplateBody({ name: 'Time', slots: [{ role: 'maestro', provider: 'gemini' }, { role: 'builder', provider: 'gemini', model: 'flash' }] }).error, undefined);
   assert.equal(F.validateSteps([{ title: 'Etapa', prompt: 'Faça algo', provider: 'gemini', role: 'builder' }]).error, undefined);
-  for (const id of FREE) {
-    const t = TT.validateTemplateBody({ name: 'Time', slots: [{ role: 'maestro', provider: 'claude' }, { role: 'builder', provider: id }] });
-    assert.match(t.error ?? '', /slots\[1\]: .*Maestro/, id);
-    const s = F.validateSteps([{ title: 'Etapa', prompt: 'Faça algo', provider: id, role: 'builder' }]);
-    assert.match(s.error ?? '', /Etapa 1: .*Maestro/, id);
-  }
+  assert.equal(TT.validateTemplateBody({ name: 'Time', slots: [{ role: 'maestro', provider: 'claude' }, { role: 'builder', provider: 'opencode' }] }).error, undefined);
+  assert.match(TT.validateTemplateBody({ name: 'Time', slots: [{ role: 'maestro', provider: 'opencode' }] }).error ?? '', /slots\[0\]: OpenCode ainda não pode ser o Maestro/);
+  assert.match(F.validateSteps([{ title: 'Etapa', prompt: 'Faça algo', provider: 'opencode', role: 'builder' }]).error ?? '', /Etapa 1: OpenCode ainda não entra em etapas de missão/);
   // Cursor: vaga que recebe tarefas sim; Maestro e etapa de missão não
   assert.equal(TT.validateTemplateBody({ name: 'Time', slots: [{ role: 'maestro', provider: 'claude' }, { role: 'builder', provider: 'cursor' }, { role: 'reviewer', provider: 'cursor' }] }).error, undefined);
   assert.match(TT.validateTemplateBody({ name: 'Time', slots: [{ role: 'maestro', provider: 'cursor' }] }).error ?? '', /slots\[0\]: Cursor CLI ainda não pode ser o Maestro/);
@@ -202,7 +202,7 @@ test('times e missões: vaga ou etapa com IA sem coordenação é recusada na va
   assert.equal(F.validateSteps([{ title: 'Etapa', prompt: 'Faça algo', provider: 'claude', role: 'builder' }]).error, undefined, 'Claude continua aceito');
 });
 
-test('Maestro: o terminal livre (IA sem coordenação) aparece em list_panes com coordinated:false e NÃO recebe send_task nem dispatch (não teria como avisar o fim)', () => {
+test('Maestro: terminal que ainda não se conectou ao MCP aparece como livre e só recebe tarefas depois da conexão', () => {
   const MA = 'term_aaaaaaaa', GE = 'term_bbbbbbbb', CL = 'term_cccccccc', OC = 'term_dddddddd';
   const panes = new Map([[MA, { id: MA, role: 'maestro', provider: 'claude', title: 'M', status: 'running', workspaceId: 'ws_1' }], [GE, { id: GE, role: 'builder', provider: 'gemini', title: 'G', status: 'running', workspaceId: 'ws_1' }],
     [OC, { id: OC, role: 'builder', provider: 'opencode', title: 'O', status: 'running', workspaceId: 'ws_1' }], [CL, { id: CL, role: 'builder', provider: 'claude', title: 'C', status: 'running', workspaceId: 'ws_1' }]]);
@@ -213,7 +213,7 @@ test('Maestro: o terminal livre (IA sem coordenação) aparece em list_panes com
   m.setAutonomous(true);
   const by = Object.fromEntries(JSON.parse(call('list_panes').content[0].text).map((x) => [x.pane_id, x]));
   assert.equal(by[GE].coordinated, false); assert.equal(by[OC].coordinated, false); assert.equal('coordinated' in by[CL], false, 'pane com coordenação: o campo nem aparece');
-  for (const [id, why] of [[GE, /ainda não se conectou ao Maestro.*NÃO foi enviada/], [OC, /terminal livre.*NÃO foi enviada/]]) {
+  for (const [id, why] of [[GE, /ainda não se conectou ao Maestro.*NÃO foi enviada/], [OC, /ainda não se conectou ao Maestro.*NÃO foi enviada/]]) {
     const r = call('send_task', { pane_id: id, task: 'faça isso' });
     assert.equal(r.isError, true, id); assert.match(r.content[0].text, why);
     const d = m.dispatch({ to: id, text: 'faça isso' }); assert.equal(d.ok, false); assert.notEqual(d.transient, true, 'sem data de início: não é "recém-aberto"');
@@ -232,6 +232,13 @@ test('Maestro: o terminal livre (IA sem coordenação) aparece em list_panes com
   assert.match(call('send_task', { pane_id: GE, task: 'faça isso no gemini' }).content[0].text, /entregue/, 'conectado: recebe a tarefa');
   assert.ok(written.some(([id]) => id === GE));
   m.revoke(GE); assert.equal(m.connected(GE), false, 'a revogação apaga a prova');
+  const oc = m.issue({ terminalId: OC, role: 'builder', file: false });
+  assert.ok(m.authenticate(`Bearer ${oc.token}`)); assert.equal(m.connected(OC), true, 'o OpenCode autentica pelo cabeçalho configurado');
+  const tools = m.rpc({ terminalId: OC, role: 'builder' }, { jsonrpc: '2.0', id: 2, method: 'tools/list' }).result.tools;
+  assert.ok(tools.some((tool) => tool.name === 'report_done'), 'o OpenCode recebe a ferramenta para enviar o relatório');
+  assert.match(call('send_task', { pane_id: OC, task: 'faça isso no opencode' }).content[0].text, /entregue/, 'depois da conexão, o OpenCode recebe a tarefa');
+  assert.ok(written.some(([id]) => id === OC));
+  m.revoke(OC);
 });
 
 test('Gemini: arquivos do pane = padrões do sistema com o MCP do FORGE (token só como ${FORGE_MCP_TOKEN}) e o hook do papel; caminho inseguro não registra o hook', async () => {

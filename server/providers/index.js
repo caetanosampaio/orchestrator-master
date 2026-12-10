@@ -1,5 +1,5 @@
-// Registro de provedores de agentes (CLIs). Claude Code e Codex CLI (integrados por completo); Gemini CLI e Cursor CLI no nível 2 (com o Maestro, a confirmar por conexão real;
-// o Cursor e o Copilot CLI só em vagas que recebem tarefas); OpenCode, Antigravity, Kimi Code, Kiro CLI e Grok Build no nível 1 (só terminal).
+// Registro de provedores de agentes (CLIs). Claude Code e Codex CLI (integrados por completo); Gemini CLI, Cursor CLI e OpenCode no nível 2 (coordenação por MCP, a confirmar por conexão real;
+// OpenCode e Cursor só em vagas que recebem tarefas); Antigravity, Kimi Code, Kiro CLI e Grok Build no nível 1 (só terminal).
 //
 // Interface de um provedor (tudo fixo no servidor; nada vem do cliente):
 //   id          : identificador estável, gravado nas sessões ('claude')
