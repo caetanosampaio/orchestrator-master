@@ -588,7 +588,8 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     const doneAt = (t) => Date.parse(t.doneAt ?? t.decidedAt ?? t.createdAt) || 0;
     const keep = new Set([...[...finished].sort((a, b) => doneAt(a) - doneAt(b)).slice(-LIST_FINISHED), ...finished.filter((t) => FINISHED_UNREAD.test(t.note ?? ''))]), omitted = finished.length - keep.size;
     const shown = mine.filter((t) => t.status === 'pending' || t.status === 'delivered' || keep.has(t));
-    const asked = coordinatesRole(c.role) ? openings.of(c.terminalId) : [];
+    // terminal que o pedido abriu e que depois fechou: marcado como encerrado (senão o histórico parecia ter terminais abertos que não existem mais)
+    const asked = (coordinatesRole(c.role) ? openings.of(c.terminalId) : []).map((o) => ({ ...o, opened: (o.opened ?? []).map((x) => { const p = paneOf(x.id); return p && p.status === 'running' ? x : { ...x, closed: true }; }) }));
     return ok(`${UNTRUSTED_NOTE}${asked.length ? ` Pedidos de open_agents: ${JSON.stringify(asked)}` : ''}${omitted ? ` (${omitted} finalizadas antigas omitidas.)` : ''}\n${JSON.stringify(shown.map((t) => mcpView(t)))}`);
   };
 

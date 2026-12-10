@@ -588,3 +588,12 @@ test('reaproveitar: terminal livre do usuário (livre, ou que entrou no time a p
   const v = world(); v.pane(ID('c'), { role: 'assistant', provider: 'claude', title: 'Livre 3' }); v.pane(ID('d'), { role: 'builder', provider: 'claude', title: 'Construtor parado' });
   v.ask([A({ provider: 'claude', role: 'builder' })]); assert.equal(v.open()[0].agents[0].reuse?.id, ID('d'), 'um construtor comum parado continua reaproveitável');
 });
+
+test('list_tasks marca como encerrado o terminal que o pedido abriu e que depois fechou (o histórico não finge terminais abertos)', async () => {
+  const w = world(); const r = w.ask([A({ role: 'builder' })]); assert.equal(r.err, false, r.text);
+  await w.m.decideOpening(w.open()[0].id, true); await settle();
+  const id = w.open()[0].opened[0].id;
+  assert.doesNotMatch(w.call('list_tasks', {}).text, /"closed":true/, 'aberto: sem marca');
+  w.panes.delete(id); // o usuário fechou o terminal
+  assert.match(w.call('list_tasks', {}).text, new RegExp(`"id":"${id}"[^}]*"closed":true`), 'fechado: marcado como encerrado');
+});
