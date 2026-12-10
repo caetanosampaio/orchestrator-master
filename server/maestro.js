@@ -435,6 +435,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
     const line = `[Tarefa ${task.id} do maestro] ${joined}${task.text}${task.hint ?? ''} (Ao terminar, chame a ferramenta report_done com task_id ${task.id} e um resumo curto com: o que foi feito, arquivos alterados e pendências. Esse resumo é o seu relatório: não o repita no terminal nem escreva outro para o usuário; depois do report_done responda no máximo uma frase.)`;
     const w = typeLine(task.to, target, line); if (!w.ok) { task.status = 'failed'; task.decidedAt = now(); task.note = w.error; return { ok: false, error: w.error }; }
     task.status = 'delivered'; task.decidedAt = now(); task.decidedBy = by; task.note = null; task.sawRunning = false;
+    markPane(task.to, 'UserPromptSubmit');
     watch();
     return { ok: true };
   }
@@ -583,6 +584,7 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
       const full = cleanLine(a?.summary, MAX_SUMMARY + 1); if (!full) return err('Informe um resumo curto.');
       const cut = full.length > MAX_SUMMARY, summary = cut ? `${full.slice(0, MAX_SUMMARY - 17).trimEnd()} (texto cortado)` : full; // o corte aparece no próprio texto
       t.status = 'done'; t.doneAt = now(); t.summary = summary; t.auto = false; t.note = null; // a nota de espera ("parou esperando você...") já não vale; se o aviso falhar, notifyMaestro põe outra
+      markPane(t.to, 'Stop');
       try { notifyMaestro(t); } catch { /* o aviso ao maestro é só um extra: o resultado segue em list_tasks */ }
       return ok(`Concluída. O maestro será avisado.${cut ? ` O resumo passava de ${MAX_SUMMARY} caracteres e foi cortado.` : ''}`);
     },
@@ -608,6 +610,8 @@ export function createMaestro({ getTerminals, harness = null, mcpDir, url, serve
   // porque o usuário aprovou abrir este agente neste workspace (e a configuração do projeto já passou pela conferência do FORGE). No máximo TRUST_ANSWERS vezes, espaçadas. Só a 1ª tarefa (open_agents).
   const TRUST_ANSWERS = 2, trustAnswers = new Map(); // paneId -> { n, at }
   const stateless = (p) => getProvider(p?.provider ?? DEFAULT_PROVIDER)?.capabilities?.state === false;
+  // IA sem hooks: o estado do ícone vem destes dois marcos (tarefa entregue = executando; report_done = concluído)
+  const markPane = (id, event) => { try { if (stateless(paneOf(id))) terms().noteHook?.(id, event); } catch { /* o ícone é informativo */ } };
   function freshReady(paneId, pane) {
     if (sending.has(paneId)) return 'ele estava recebendo outra mensagem';
     if (!seen.has(paneId)) return 'ainda está se conectando';

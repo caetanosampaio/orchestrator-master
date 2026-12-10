@@ -72,6 +72,7 @@ const ROLES_TERSE = Object.freeze(Object.fromEntries(Object.entries(ROLES_BASE).
 export const ROLES = Object.freeze(Object.fromEntries(Object.entries(ROLES_TERSE).map(([k, r]) => [k, Object.freeze(DELEGATING_ROLES.includes(k) ? { ...r, prompt: `${r.prompt} ${HARNESS_PRECEDENCE}` } : { ...r })])));
 export const roleIds = () => Object.keys(ROLES);
 /** Funções que um terminal livre pode assumir ao entrar num time (setTeamRole). */
+const DONE_QUIET_GRACE_MS = 8000; // eco do report_done e redesenho da tela logo depois da marca "concluído"
 export const JOIN_ROLES = Object.freeze(['builder', 'reviewer', 'scout']);
 /** Papéis que entram em vagas de time (team-templates.js) e no seletor de papel do Cockpit (`team` em GET /api/terminals > roles). O planejador fica de fora: só abre por POST /api/flows/briefing. */
 export const TEAM_ROLES = Object.freeze(roleIds().filter((r) => r !== 'planner' && r !== 'assistant'));
@@ -143,7 +144,13 @@ export function createTerminalManager({ db, ptyLib = null, provider = getProvide
   /** Estado real do agente (hooks do Claude Code, ver agent-status.js): só vale para esta execução (eventos anteriores ao início do terminal são sobra). Sem hooks = null e a tela cai na leitura pela saída. */
   const safeAgent = (s) => {
     try {
-      if (!can(provOf(s.provider), 'hooks')) return s.osc ?? null;
+      if (!can(provOf(s.provider), 'hooks')) {
+        // IA sem hooks (Copilot, Cursor...): o Maestro marca "em execução" ao entregar a tarefa e "concluído" no report_done (noteHook). O "concluído" vale só enquanto o terminal fica quieto:
+        // saída nova depois da marca (a pessoa voltou a conversar) a invalida, senão o ícone ficaria verde com o agente trabalhando.
+        const h = s.hookState ?? null, o = s.osc ?? null, newer = h && (!o || Date.parse(h.at) >= Date.parse(o.at)) ? h : o;
+        if (newer === h && h?.state === 'completed' && s.lastOutputAt && Date.parse(s.lastOutputAt) - Date.parse(h.at) > DONE_QUIET_GRACE_MS) return o;
+        return newer;
+      }
       const file = agentStatus?.read(s.claudeSessionId, { since: s.sessionSince ?? s.startedAt }) ?? null, live = s.hookState ?? null; // arquivo (hook de comando) e aviso direto (hook http do chat): vale o mais novo
       const cur = live && (!file || Date.parse(live.at) > Date.parse(file.at)) ? live : file;
       const at = chat?.approvals?.openedAt?.(s.id) ?? null; // pedido aberto no chat = aguardando você, na hora (a notificação da CLI só chega ~6 s depois): o Maestro também respeita
