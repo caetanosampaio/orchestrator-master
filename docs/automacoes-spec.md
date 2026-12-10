@@ -79,3 +79,32 @@ Bot = { id: 'bot_' + 8 hex, name, title, description, instructions,
 - Menu do bot: "Abrir em nova janela" e "Mover para" ficam para quando houver pastas de bots e janelas separadas (não fazem sentido sem chat).
 - Seletores de boneco e cor ainda sem setas do teclado entre as opções (cada uma é um botão alcançável por Tab).
 - Se a lista falhar ao recarregar depois de criar, o aviso aparece, mas ainda sem botão "Tentar de novo".
+
+## Fase 1b: painel completo do bot (contrato novo, 2026-12-10)
+Pedido do usuário depois de ver a fase 1: o painel de edição precisa de **Permissões, Pastas, Rotinas e Uso**, o seletor IA/modelo/esforço fica do jeito do popup de referência, sem barras de rolagem visíveis (rola só com o mouse), ícones maiores e animações fluidas e discretas.
+
+Campos novos do `Bot` (todos entram em `PATCH /api/bots/:id`, exceto `routines`, que tem rotas próprias, e `usage`, só leitura):
+```
+permission: 'ask' | 'full'                 // 'full' só com { permission: 'full', acknowledgeFull: true } no PATCH (opt-in explícito); voltar para 'ask' não pede nada
+folders: [{ workspaceId }]                 // workspaces já cadastrados em que o bot pode trabalhar (máx. 5; vazio = só a pasta do próprio bot); id inexistente => 400
+```
+Rotinas (`routines`; executar vem com o chat do bot; por ora são guardadas, validadas e têm o próximo horário calculado):
+```
+Routine = { id: 'rt_' + 8 hex, title (1–80), prompt (1–4000), enabled: true,
+  schedule: { kind: 'interval', everyHours: 1–168 }
+          | { kind: 'daily', time: 'HH:MM' }
+          | { kind: 'weekly', days: [0–6, domingo = 0], time }
+          | { kind: 'monthly', dayOfMonth: 1–28 | 'last', time }
+          | { kind: 'cron', expr: '5 campos (minuto hora dia-do-mês mês dia-da-semana)' },
+  nextRunAt: ISO | null (calculado pelo servidor a partir de agora; null se desligada), createdAt, updatedAt }
+```
+- `GET /api/bots/:id/routines` → `{ routines }`; `POST` (título, prompt, schedule, enabled?) → 201 `{ routine }`; `PATCH …/:rid` (qualquer subconjunto) → `{ routine }`; `DELETE …/:rid` → `{ deleted: true }`. Máx. 20 por bot. Erros `{ error, code }` (400 `invalid`, 404, 409 `limit`).
+- Horários no fuso do computador; função pura `nextRun(schedule, fromMs)` em `server/bot-schedule.js` (cron de 5 campos com listas, faixas e passos, sem segundos), com testes, inclusive virada de mês, dia 29–31 e horário de verão.
+
+Uso (`GET /api/bots/:id/usage` → `{ usage }`; zerado enquanto o chat não existe, mas o formato já é este):
+```
+usage = { inputTokens, outputTokens, runs, updatedAt,           // entrada + saída, como o terminal mostra; cache fora
+  byModel: [{ provider, model, effort, inputTokens, outputTokens, runs }] }
+```
+`GET /api/bots` e `GET /api/bots/:id` passam a trazer `permission`, `folders`, `routines` e um `usage` resumido (`inputTokens`, `outputTokens`, `runs`).
+Duplicar copia `permission: 'ask'` (nunca herda o acesso completo), `folders` e rotinas desligadas.
