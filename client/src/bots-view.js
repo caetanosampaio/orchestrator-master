@@ -141,3 +141,108 @@ export function filterModels(models, query, labelOf = (m) => m.label ?? m.id) {
 }
 /** Altura de um campo de texto que cresce com o conteúdo, entre `min` e `max` (px). `scroll` = a altura do conteúdo. */
 export const growHeight = (scroll, min = 72, max = 240) => Math.round(Math.max(min, Math.min(Number(scroll) || 0, max)));
+
+/* ---------------- Fase 1b, parte B: permissões, pastas, rotinas e uso ---------------- */
+export const MAX_FOLDERS = 5, MAX_ROUTINES = 20;
+export const WEEKDAYS = Object.freeze([{ n: 0, short: 'Dom', long: 'domingo' }, { n: 1, short: 'Seg', long: 'segunda' }, { n: 2, short: 'Ter', long: 'terça' }, { n: 3, short: 'Qua', long: 'quarta' }, { n: 4, short: 'Qui', long: 'quinta' }, { n: 5, short: 'Sex', long: 'sexta' }, { n: 6, short: 'Sáb', long: 'sábado' }]);
+export const SCHEDULE_KINDS = Object.freeze([{ id: 'interval', label: 'A cada N horas' }, { id: 'daily', label: 'Diária' }, { id: 'weekly', label: 'Semanal' }, { id: 'monthly', label: 'Mensal' }, { id: 'cron', label: 'Cron (avançado)' }]);
+export const CRON_EXAMPLES = Object.freeze([{ expr: '*/15 * * * *', text: 'a cada 15 minutos' }, { expr: '0 9 * * 1-5', text: 'dias úteis às 09:00' }, { expr: '30 18 1 * *', text: 'dia 1 de cada mês às 18:30' }]);
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Corpo do PATCH de permissão: "acesso completo" leva o aceite explícito; voltar para "pergunta antes" não pede nada. */
+export const permissionPatch = (mode) => (mode === 'full' ? { permission: 'full', acknowledgeFull: true } : { permission: 'ask' });
+export const permissionLabel = (p) => (p === 'full' ? 'Acesso completo' : 'Pergunta antes');
+
+/** Horário em linguagem comum: "A cada 6 horas", "Diariamente às 18:05", "Dias úteis às 09:00", "Todo dia 5 às 08:00", cron cru. */
+export function describeSchedule(s) {
+  if (!s || typeof s !== 'object') return '';
+  if (s.kind === 'interval') return s.everyHours === 1 ? 'A cada hora' : `A cada ${s.everyHours} horas`;
+  if (s.kind === 'daily') return `Diariamente às ${s.time}`;
+  if (s.kind === 'weekly') {
+    const days = [...new Set(Array.isArray(s.days) ? s.days : [])].filter((n) => Number.isInteger(n) && n >= 0 && n <= 6).sort((a, b) => a - b), key = days.join(',');
+    if (key === '0,1,2,3,4,5,6') return `Diariamente às ${s.time}`;
+    if (key === '1,2,3,4,5') return `Dias úteis às ${s.time}`;
+    if (key === '0,6') return `Fins de semana às ${s.time}`;
+    const names = days.map((n) => WEEKDAYS[n].short);
+    return `${names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names.at(-1)}` : names[0] ?? 'Sem dias'} às ${s.time}`;
+  }
+  if (s.kind === 'monthly') return s.dayOfMonth === 'last' ? `Último dia do mês às ${s.time}` : `Todo dia ${s.dayOfMonth} às ${s.time}`;
+  if (s.kind === 'cron') return `Cron: ${s.expr}`;
+  return '';
+}
+/** Próxima execução: "Desligada", "Hoje às 18:05", "Amanhã às 09:00" ou "12 de dez. às 08:00". */
+export function nextRunLabel(routine, now = Date.now()) {
+  if (!routine?.enabled) return 'Desligada';
+  const t = Date.parse(routine.nextRunAt); if (!Number.isFinite(t)) return 'Sem próxima execução';
+  const d = new Date(t), n = new Date(now), hm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(d) - day(n)) / 86400000);
+  if (diff === 0) return `Hoje às ${hm}`; if (diff === 1) return `Amanhã às ${hm}`;
+  return `${d.toLocaleDateString('pt-BR', d.getFullYear() === n.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })} às ${hm}`;
+}
+/** Ligadas primeiro, por próxima execução; depois as desligadas por título. */
+export function sortRoutines(list) {
+  const t = (r) => (Number.isFinite(Date.parse(r.nextRunAt)) ? Date.parse(r.nextRunAt) : Infinity);
+  return [...(Array.isArray(list) ? list : [])].sort((a, b) => (b.enabled === true) - (a.enabled === true) || t(a) - t(b) || String(a.title).localeCompare(String(b.title), 'pt-BR'));
+}
+
+/** Rascunho de rotina (formulário do diálogo). `days` como lista de números; `dayOfMonth` como texto ('1'–'28' ou 'last'). */
+export const emptyRoutineDraft = () => ({ title: '', prompt: '', enabled: true, kind: 'daily', everyHours: '6', time: '09:00', days: [1, 2, 3, 4, 5], dayOfMonth: '1', expr: '0 9 * * 1-5' });
+export function draftFromRoutine(r) {
+  const s = r?.schedule ?? {}, d = { ...emptyRoutineDraft(), title: str(r?.title), prompt: str(r?.prompt), enabled: r?.enabled !== false, kind: SCHEDULE_KINDS.some((k) => k.id === s.kind) ? s.kind : 'daily' };
+  if (s.kind === 'interval') d.everyHours = String(s.everyHours ?? '');
+  if (s.time) d.time = s.time;
+  if (s.kind === 'weekly') d.days = [...(Array.isArray(s.days) ? s.days : [])];
+  if (s.kind === 'monthly') d.dayOfMonth = String(s.dayOfMonth ?? '1');
+  if (s.kind === 'cron') d.expr = str(s.expr);
+  return d;
+}
+export const toggleDay = (days, n) => (days.includes(n) ? days.filter((x) => x !== n) : [...days, n].sort((a, b) => a - b));
+/** Valida o rascunho (o servidor valida de novo; aqui só o que dá para saber sem ele). */
+export function validateRoutineDraft(d) {
+  const errors = {}, title = str(d?.title).trim(), prompt = str(d?.prompt).trim();
+  if (!title) errors.title = 'Dê um título à rotina.'; else if (title.length > 80) errors.title = 'O título tem no máximo 80 letras.';
+  if (!prompt) errors.prompt = 'Diga o que o agente deve fazer.'; else if (prompt.length > 4000) errors.prompt = 'O texto tem no máximo 4000 letras.';
+  const k = d?.kind;
+  if (k === 'interval') { const n = Number(d.everyHours); if (!Number.isInteger(n) || n < 1 || n > 168) errors.everyHours = 'Use um número inteiro de 1 a 168 horas.'; }
+  if (k === 'daily' || k === 'weekly' || k === 'monthly') if (!TIME.test(str(d.time))) errors.time = 'Use o horário no formato 09:00.';
+  if (k === 'weekly' && !(Array.isArray(d.days) && d.days.length)) errors.days = 'Marque ao menos um dia.';
+  if (k === 'monthly' && d.dayOfMonth !== 'last') { const n = Number(d.dayOfMonth); if (!Number.isInteger(n) || n < 1 || n > 28) errors.dayOfMonth = 'Use um dia de 1 a 28 ou “último dia”.'; }
+  if (k === 'cron' && str(d.expr).trim().split(/\s+/).filter(Boolean).length !== 5) errors.expr = 'Use 5 campos: minuto hora dia-do-mês mês dia-da-semana.';
+  if (!SCHEDULE_KINDS.some((x) => x.id === k)) errors.kind = 'Escolha o tipo de horário.';
+  return { ok: Object.keys(errors).length === 0, errors };
+}
+export function scheduleOf(d) {
+  if (d.kind === 'interval') return { kind: 'interval', everyHours: Number(d.everyHours) };
+  if (d.kind === 'daily') return { kind: 'daily', time: d.time };
+  if (d.kind === 'weekly') return { kind: 'weekly', days: [...d.days].sort((a, b) => a - b), time: d.time };
+  if (d.kind === 'monthly') return { kind: 'monthly', dayOfMonth: d.dayOfMonth === 'last' ? 'last' : Number(d.dayOfMonth), time: d.time };
+  return { kind: 'cron', expr: str(d.expr).trim().split(/\s+/).join(' ') };
+}
+/** Corpo do POST/PATCH da rotina. */
+export const routineBody = (d) => ({ title: d.title.trim(), prompt: d.prompt.trim(), enabled: d.enabled !== false, schedule: scheduleOf(d) });
+
+/** Pastas: nome e caminho dos workspaces vinculados (id que sumiu do cadastro aparece como "removido"). */
+export function folderRows(folders, workspaces) {
+  const by = new Map((Array.isArray(workspaces) ? workspaces : []).map((w) => [w.id, w]));
+  return (Array.isArray(folders) ? folders : []).map((f) => { const w = by.get(f.workspaceId); return { workspaceId: f.workspaceId, name: w?.name || 'Workspace removido', path: w?.path ?? '', missing: !w }; });
+}
+export function availableWorkspaces(folders, workspaces) {
+  const used = new Set((Array.isArray(folders) ? folders : []).map((f) => f.workspaceId));
+  return (Array.isArray(workspaces) ? workspaces : []).filter((w) => w?.id && !used.has(w.id));
+}
+export const canAddFolder = (folders) => (Array.isArray(folders) ? folders.length : 0) < MAX_FOLDERS;
+export const foldersBody = (folders) => ({ folders: folders.map((f) => ({ workspaceId: f.workspaceId })) });
+
+/** Tokens em formato curto: 842, 12,4 mil, 1,2 mi. */
+export function formatTokens(n) {
+  const v = Math.max(0, Math.round(Number(n) || 0)), f = (x) => x.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  if (v < 1000) return String(v);
+  if (v < 999_950) return `${f(v / 1000)} mil`;
+  return `${f(v / 1_000_000)} mi`;
+}
+/** Linhas do uso por IA, modelo e esforço: as que mais gastaram primeiro (entrada + saída). */
+export function usageRows(usage) {
+  const list = Array.isArray(usage?.byModel) ? usage.byModel : [];
+  return list.map((r) => ({ provider: str(r.provider), model: str(r.model), effort: str(r.effort), input: r.inputTokens || 0, output: r.outputTokens || 0, total: (r.inputTokens || 0) + (r.outputTokens || 0), runs: r.runs || 0 })).sort((a, b) => b.total - a.total);
+}
+export const usageEmpty = (usage) => !usage || ((usage.inputTokens || 0) + (usage.outputTokens || 0) === 0 && !(usage.runs > 0));

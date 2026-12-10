@@ -19,7 +19,7 @@ import { BotBoneco } from '../components/bots/parts.jsx';
  * Não toca em terminais, workspaces nem Missões.
  */
 export default function Automations({ narrow = false }) {
-  const { terminals } = useStore(), [prefs] = usePrefs(), sq = useSquads();
+  const { terminals, workspaces } = useStore(), [prefs] = usePrefs(), sq = useSquads();
   const providers = useMemo(() => (terminals?.providers ?? []).map((p) => ({ id: p.id, label: p.label || p.id })), [terminals?.providers]);
   const [bots, setBots] = useState([]), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState(null), [creating, setCreating] = useState(false), [showHidden, setShowHidden] = useState(false);
@@ -91,7 +91,7 @@ export default function Automations({ narrow = false }) {
               </div>
             )}
       </section>
-      {panelOn && <BotPanel key={selected.id} bot={selected} providers={providers} options={sq.options} onSave={save} onMenu={(at) => openMenu(selected.id, at)} onClose={() => setSelectedId(null)} />}
+      {panelOn && <BotPanel key={selected.id} bot={selected} providers={providers} options={sq.options} workspaces={workspaces ?? []} onSave={save} onReload={load} onMenu={(at) => openMenu(selected.id, at)} onClose={() => setSelectedId(null)} />}
       {menu && menuBot && <BotMenu bot={menuBot} at={menu} opener={menu.opener} onPick={(it) => pick(menuBot, it)} onClose={() => setMenu(null)} />}
       {confirm && (
         <Dialog title="Excluir agente?" onClose={() => { if (!busy) setConfirm(null); }} size="sm" id="bt-del">

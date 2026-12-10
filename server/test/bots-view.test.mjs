@@ -144,3 +144,88 @@ test('growHeight: o campo cresce com o conteúdo entre o mínimo e o máximo', (
   assert.equal(growHeight(10, 72, 240), 72); assert.equal(growHeight(100, 72, 240), 100); assert.equal(growHeight(999, 72, 240), 240);
   assert.equal(growHeight(undefined, 56, 240), 56); assert.equal(growHeight('abc'), 72);
 });
+
+// ---- Fase 1b, parte B ----
+import * as V from '../../client/src/bots-view.js';
+
+test('permissionPatch: acesso completo leva o aceite; voltar não pede nada', () => {
+  assert.deepEqual(V.permissionPatch('full'), { permission: 'full', acknowledgeFull: true });
+  assert.deepEqual(V.permissionPatch('ask'), { permission: 'ask' });
+  assert.deepEqual([V.permissionLabel('full'), V.permissionLabel('ask'), V.permissionLabel(undefined)], ['Acesso completo', 'Pergunta antes', 'Pergunta antes']);
+});
+
+test('describeSchedule: linguagem comum para cada tipo', () => {
+  const d = V.describeSchedule;
+  assert.equal(d({ kind: 'interval', everyHours: 6 }), 'A cada 6 horas'); assert.equal(d({ kind: 'interval', everyHours: 1 }), 'A cada hora');
+  assert.equal(d({ kind: 'daily', time: '18:05' }), 'Diariamente às 18:05');
+  assert.equal(d({ kind: 'weekly', days: [5, 1, 2, 3, 4], time: '09:00' }), 'Dias úteis às 09:00');
+  assert.equal(d({ kind: 'weekly', days: [6, 0], time: '10:00' }), 'Fins de semana às 10:00');
+  assert.equal(d({ kind: 'weekly', days: [0, 1, 2, 3, 4, 5, 6], time: '07:30' }), 'Diariamente às 07:30');
+  assert.equal(d({ kind: 'weekly', days: [1, 3, 5], time: '08:00' }), 'Seg, Qua e Sex às 08:00'); assert.equal(d({ kind: 'weekly', days: [2], time: '08:00' }), 'Ter às 08:00');
+  assert.equal(d({ kind: 'monthly', dayOfMonth: 5, time: '08:00' }), 'Todo dia 5 às 08:00'); assert.equal(d({ kind: 'monthly', dayOfMonth: 'last', time: '20:00' }), 'Último dia do mês às 20:00');
+  assert.equal(d({ kind: 'cron', expr: '*/5 * * * *' }), 'Cron: */5 * * * *'); assert.equal(d(null), ''); assert.equal(d({ kind: 'x' }), '');
+});
+
+test('nextRunLabel: desligada, hoje, amanhã e data', () => {
+  const now = Date.parse('2026-12-10T15:00:00'), r = (iso, enabled = true) => ({ enabled, nextRunAt: iso });
+  assert.equal(V.nextRunLabel(r('2026-12-10T18:05:00', false), now), 'Desligada');
+  assert.equal(V.nextRunLabel(r('2026-12-10T18:05:00'), now), 'Hoje às 18:05'); assert.equal(V.nextRunLabel(r('2026-12-11T09:00:00'), now), 'Amanhã às 09:00');
+  assert.match(V.nextRunLabel(r('2026-12-20T08:00:00'), now), /^20 de dez\.? às 08:00$/); assert.match(V.nextRunLabel(r('2027-01-02T08:00:00'), now), /2027/);
+  assert.equal(V.nextRunLabel(r(null), now), 'Sem próxima execução'); assert.equal(V.nextRunLabel(null, now), 'Desligada');
+});
+
+test('sortRoutines: ligadas por próxima execução, depois desligadas por título', () => {
+  const l = [{ id: 'a', title: 'B', enabled: false, nextRunAt: null }, { id: 'b', title: 'Z', enabled: true, nextRunAt: '2026-12-12T00:00:00Z' }, { id: 'c', title: 'Y', enabled: true, nextRunAt: '2026-12-11T00:00:00Z' }, { id: 'd', title: 'A', enabled: false, nextRunAt: null }];
+  assert.deepEqual(V.sortRoutines(l).map((r) => r.id), ['c', 'b', 'd', 'a']); assert.deepEqual(V.sortRoutines(undefined), []);
+});
+
+test('rascunho de rotina: validação por campo e corpo para a API, por tipo', () => {
+  const ok = { ...V.emptyRoutineDraft(), title: ' Resumo ', prompt: ' Faça ' };
+  assert.deepEqual(V.validateRoutineDraft(ok), { ok: true, errors: {} });
+  assert.ok(V.validateRoutineDraft({ ...ok, title: ' ' }).errors.title); assert.ok(V.validateRoutineDraft({ ...ok, title: 'x'.repeat(81) }).errors.title);
+  assert.ok(V.validateRoutineDraft({ ...ok, prompt: '' }).errors.prompt); assert.ok(V.validateRoutineDraft({ ...ok, prompt: 'x'.repeat(4001) }).errors.prompt);
+  for (const bad of ['0', '169', '1.5', '', 'a']) assert.ok(V.validateRoutineDraft({ ...ok, kind: 'interval', everyHours: bad }).errors.everyHours, bad);
+  assert.ok(V.validateRoutineDraft({ ...ok, kind: 'daily', time: '25:00' }).errors.time); assert.ok(V.validateRoutineDraft({ ...ok, kind: 'daily', time: '' }).errors.time);
+  assert.ok(V.validateRoutineDraft({ ...ok, kind: 'weekly', days: [] }).errors.days);
+  for (const bad of ['0', '29', 'x']) assert.ok(V.validateRoutineDraft({ ...ok, kind: 'monthly', dayOfMonth: bad }).errors.dayOfMonth, bad);
+  assert.ok(V.validateRoutineDraft({ ...ok, kind: 'monthly', dayOfMonth: 'last' }).ok);
+  assert.ok(V.validateRoutineDraft({ ...ok, kind: 'cron', expr: '* * *' }).errors.expr); assert.ok(V.validateRoutineDraft({ ...ok, kind: 'cron', expr: ' 0  9 * * 1-5 ' }).ok);
+  assert.ok(V.validateRoutineDraft({ ...ok, kind: 'zzz' }).errors.kind);
+  assert.deepEqual(V.routineBody({ ...ok, kind: 'interval', everyHours: '6', enabled: false }), { title: 'Resumo', prompt: 'Faça', enabled: false, schedule: { kind: 'interval', everyHours: 6 } });
+  assert.deepEqual(V.routineBody({ ...ok, kind: 'weekly', days: [5, 1], time: '09:00' }).schedule, { kind: 'weekly', days: [1, 5], time: '09:00' });
+  assert.deepEqual(V.routineBody({ ...ok, kind: 'monthly', dayOfMonth: '5', time: '08:00' }).schedule, { kind: 'monthly', dayOfMonth: 5, time: '08:00' });
+  assert.deepEqual(V.routineBody({ ...ok, kind: 'monthly', dayOfMonth: 'last', time: '08:00' }).schedule, { kind: 'monthly', dayOfMonth: 'last', time: '08:00' });
+  assert.deepEqual(V.routineBody({ ...ok, kind: 'cron', expr: ' 0  9 * * 1-5 ' }).schedule, { kind: 'cron', expr: '0 9 * * 1-5' });
+  assert.deepEqual(V.routineBody({ ...ok, kind: 'daily', time: '18:05' }).schedule, { kind: 'daily', time: '18:05' });
+});
+
+test('draftFromRoutine devolve o formulário e toggleDay marca/desmarca em ordem', () => {
+  const r = { title: 'T', prompt: 'P', enabled: false, schedule: { kind: 'monthly', dayOfMonth: 'last', time: '20:00' } }, d = V.draftFromRoutine(r);
+  assert.deepEqual([d.kind, d.dayOfMonth, d.time, d.enabled], ['monthly', 'last', '20:00', false]);
+  assert.deepEqual(V.routineBody(d).schedule, r.schedule);
+  const c = V.draftFromRoutine({ title: 'T', prompt: 'P', enabled: true, schedule: { kind: 'cron', expr: '0 9 * * *' } }); assert.equal(c.expr, '0 9 * * *');
+  assert.equal(V.draftFromRoutine(null).kind, 'daily');
+  assert.deepEqual(V.toggleDay([1, 3], 2), [1, 2, 3]); assert.deepEqual(V.toggleDay([1, 2, 3], 2), [1, 3]);
+});
+
+test('pastas: nomes, disponíveis, limite de 5 e corpo do PATCH', () => {
+  const ws = [{ id: 'w1', name: 'Site', path: 'C:\\p\\site' }, { id: 'w2', name: 'API', path: '/p/api' }, { id: 'w3', name: 'X', path: '/x' }];
+  const f = [{ workspaceId: 'w2' }, { workspaceId: 'gone' }];
+  assert.deepEqual(V.folderRows(f, ws).map((r) => [r.name, r.missing]), [['API', false], ['Workspace removido', true]]);
+  assert.deepEqual(V.availableWorkspaces(f, ws).map((w) => w.id), ['w1', 'w3']); assert.deepEqual(V.availableWorkspaces(null, null), []);
+  assert.equal(V.canAddFolder(Array(4).fill({})), true); assert.equal(V.canAddFolder(Array(V.MAX_FOLDERS).fill({})), false); assert.equal(V.canAddFolder(undefined), true);
+  assert.deepEqual(V.foldersBody([{ workspaceId: 'w1', extra: 1 }]), { folders: [{ workspaceId: 'w1' }] });
+});
+
+test('formatTokens: curto, em português', () => {
+  assert.deepEqual([0, 842, 999].map(V.formatTokens), ['0', '842', '999']);
+  assert.equal(V.formatTokens(12400), '12,4 mil'); assert.equal(V.formatTokens(12000), '12 mil'); assert.equal(V.formatTokens(1000), '1 mil');
+  assert.equal(V.formatTokens(1_250_000), '1,3 mi'); assert.equal(V.formatTokens(999_999), '1 mi');
+  assert.deepEqual([undefined, -5, 'x', null].map(V.formatTokens), ['0', '0', '0', '0']);
+});
+
+test('usageRows ordena por gasto; usageEmpty reconhece o zerado', () => {
+  const u = { inputTokens: 10, outputTokens: 5, runs: 2, byModel: [{ provider: 'claude', model: 'm', effort: 'high', inputTokens: 1, outputTokens: 1, runs: 1 }, { provider: 'codex', model: '', effort: '', inputTokens: 9, outputTokens: 4, runs: 1 }] };
+  assert.deepEqual(V.usageRows(u).map((r) => [r.provider, r.total]), [['codex', 13], ['claude', 2]]); assert.deepEqual(V.usageRows(null), []);
+  assert.equal(V.usageEmpty({ inputTokens: 0, outputTokens: 0, runs: 0 }), true); assert.equal(V.usageEmpty(null), true); assert.equal(V.usageEmpty(u), false); assert.equal(V.usageEmpty({ inputTokens: 0, outputTokens: 0, runs: 1 }), false);
+});

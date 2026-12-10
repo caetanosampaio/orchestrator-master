@@ -3,12 +3,16 @@ import { LIMITS, draftFromBot, validateDraft, patchBody, withBrainPick, withProv
 import { Icon } from '../ui.jsx';
 import { AvatarPicker, BotBoneco, GrowText } from './parts.jsx';
 import BrainSelect from './BrainSelect.jsx';
+import PermissionsSection from './PermissionsSection.jsx';
+import FoldersSection from './FoldersSection.jsx';
+import RoutinesSection from './RoutinesSection.jsx';
+import UsageSection from './UsageSection.jsx';
 
 /**
  * Painel de edição do bot (direita): boneco e cor, Nome, Título, Descrição e Cérebro (IA, modelo e esforço). Só salva o que mudou (PATCH);
  * "Descartar" volta ao salvo. A chave do componente é o id do bot: trocar de bot reinicia o formulário.
  */
-export default function BotPanel({ bot, providers, options, onSave, onMenu, onClose }) {
+export default function BotPanel({ bot, providers, options, workspaces = [], onSave, onReload, onMenu, onClose }) {
   const [d, setD] = useState(() => draftFromBot(bot)), [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [shown, setShown] = useState(false);
   const body = patchBody(bot, d), v = validateDraft(d), set = (p) => setD((x) => ({ ...x, ...p }));
   const save = async (e) => {
@@ -56,6 +60,10 @@ export default function BotPanel({ bot, providers, options, onSave, onMenu, onCl
           <button type="submit" className="btn primary" disabled={!body || busy}>{busy ? 'Salvando…' : 'Salvar'}</button>
         </div>
       </form>
+      <PermissionsSection bot={bot} onPatch={onSave} />
+      <FoldersSection bot={bot} workspaces={workspaces} onPatch={onSave} />
+      <RoutinesSection bot={bot} onReload={onReload} />
+      <UsageSection bot={bot} />
     </aside>
   );
 }
